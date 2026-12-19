@@ -13,7 +13,7 @@ Cold Fox × Vexocode: a hobby project made together with Vexocode. No company, n
 
 ## Built with AI
 
-We use AI to help build Cold Fox. Much of the code is written with the help of an AI assistant (Claude by Anthropic), while the ideas, decisions, design and testing come from the people behind the project.
+We use AI to help build Cold Fox. Much of the code is written with the help of an AI assistant (Claude by Anthropic and ChatGPT by OpenAI), while the ideas, decisions, design and testing come from the people behind the project.
 
 ## What it does today
 
