@@ -22,6 +22,7 @@ const Prefs = {
     { id: "tabs", label: "Tabs & memory", icon: "\uE7C4" },
     { id: "extensions", label: "Extensions", icon: "\uEA86" },
     { id: "import", label: "Import & data", icon: "\uE896" },
+    { id: "agent", label: "AI agent", icon: "\uE99A" },
     { id: "about", label: "About Cold Fox", icon: "\uE946" },
   ],
 
@@ -377,6 +378,29 @@ const Prefs = {
     ];
     // About
     const open = url => () => newTab(url);
+    // AI agent
+    let agentStatus = el("span", { class: "pstatus", text: ColdFoxAgent.status });
+    const agentPaint = () => { agentStatus.textContent = ColdFoxAgent.status; };
+    ColdFoxAgentListeners.push(agentPaint);
+    let agentCmd = this.input("", ColdFoxAgent.command, 340);
+    agentCmd.readOnly = true;
+    const copy = text => Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
+    cats.agent = [
+      this.section("AI agent link",
+        this.row("Let an AI agent see my pages", "Connect an agent such as Claude so it can read the pages you have open. It can only look: it cannot click, type or change anything. Off by default.",
+          this.toggle(() => ColdFoxAgent.enabled, v => { ColdFoxAgent.setEnabled(v); agentCmd.value = ColdFoxAgent.command; agentPaint(); })),
+        this.row("Status", "", agentStatus)),
+      this.section("Connect Claude Code",
+        this.row("Command", "Run this once in a terminal. It contains your secret access key, so do not share it.",
+          el("div", { class: "pstack" }, agentCmd, this.button("Copy command", () => copy(ColdFoxAgent.command), "primary")), true),
+        this.row("New access key", "Makes the old key stop working. Run the command again after.",
+          this.button("Create new key", () => { ColdFoxAgent.newToken(); agentCmd.value = ColdFoxAgent.command; }))),
+      this.section("Privacy",
+        this.row("Pages with a password field", "By default an agent cannot read a page that asks for a password. Turn this on to allow it.",
+          this.toggle(() => Services.prefs.getBoolPref("coldfox.agent.sensitive", false), v => Services.prefs.setBoolPref("coldfox.agent.sensitive", v))),
+        this.row("", "The link only works on this computer and needs the access key. Nothing is sent anywhere by Cold Fox.", "")),
+    ];
+
     cats.about = [
       this.section("Cold Fox \u00d7 Vexocode",
         this.row("Cold Fox " + Services.appinfo.version, "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", ""),

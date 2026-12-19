@@ -433,6 +433,7 @@ function initChrome(urls) {
   };
   initTitlebar();
   initUI();
+  ColdFoxAgent.init();
   $("new-tab").addEventListener("click", () => {
     newTab();
     $("urlbar").focus();
@@ -958,7 +959,7 @@ async function autotest(dir) {
           await log("ext button: " + (btn ? "yes badge=" + (btn.querySelector(".extbadge")?.textContent || "-") + " icon=" + !!btn.querySelector("img") : "no") + " actions=" + ExtBridge.actions.size);
           if (btn) {
             btn.click();
-            await wait(3500);
+            await wait(300);
             await log("ext popup url wanted: " + document.querySelector("#extpopup browser")?.getAttribute("remoteType") + " err=" + (window.__popupErr || "-"));
             await log("ext popup: " + (extPopup ? extPopup.browser.contentTitle + " | " + extPopup.browser.currentURI.spec : "none"));
             closeExtPopup();
@@ -967,6 +968,29 @@ async function autotest(dir) {
           await ext?.uninstall();
           closeTab(page);
         }
+      }
+      {
+        // AI agent link: off by default, then on, read a page through the local MCP server.
+        let offBefore = !ColdFoxAgent.server.running;
+        let t = newTab("https://example.com/");
+        await wait(5000);
+        ColdFoxAgent.setEnabled(true);
+        const call = (body, auth = true) => fetch(ColdFoxAgent.url, { method: "POST", headers: { "Content-Type": "application/json", ...(auth ? { Authorization: "Bearer " + ColdFoxAgent.token } : {}) }, body: JSON.stringify(body) });
+        try {
+          let noKey = await call({ jsonrpc: "2.0", id: 1, method: "ping" }, false);
+          let init = await (await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).json();
+          let list = await (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
+          let read = await (await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "read_page", arguments: { tab_id: t.id } } })).json();
+          let shot = await (await call({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "screenshot", arguments: {} } })).json();
+          await log("agent: offBefore=" + offBefore + " noKey=" + noKey.status + " init=" + init.result?.serverInfo?.name + " tools=" + list.result?.tools?.length +
+            " read=" + (read.result?.content?.[0]?.text || JSON.stringify(read)).slice(0, 260).replace(/\s+/g, " ") + " shot=" + (shot.result?.content?.[0]?.data?.length || JSON.stringify(shot).slice(0, 120)));
+        } catch (e) {
+          await log("agent failed: " + e);
+        }
+        ColdFoxAgent.setEnabled(false);
+        let after = await fetch(ColdFoxAgent.url).then(() => "still answers", () => "closed");
+        await log("agent after off: " + after);
+        closeTab(t);
       }
       {
         // Is the "Add to Firefox" web API there on addons.mozilla.org?
@@ -1072,7 +1096,7 @@ async function bench(dir) {
   await wait(4000);
   for (let u of urls) {
     let t = newTab(u);
-    await wait(3500);
+    await wait(300);
   }
   selectTab(tabs[0]);
   await wait(25000);

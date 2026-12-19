@@ -33,7 +33,7 @@ section{padding:36px 0}h2{font-size:34px;color:#fff;margin-bottom:18px}h3{font-s
 .band{background:#12294A;border-radius:22px;padding:30px;display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:center}
 .page h1{font-size:48px;color:#fff;margin:56px 0 12px}.page p,.page li{color:#cfe6f7;margin-bottom:12px;max-width:760px}.page ul{padding-left:22px}
 .page table{border-collapse:collapse;margin:16px 0;width:100%;max-width:820px}.page td,.page th{border-bottom:1px solid #1d3a63;padding:10px 12px;text-align:left}.page th{color:#7DD3FC;font-family:'Space Grotesk',Inter,sans-serif}
-.note{background:#12294A;border-left:4px solid #7DD3FC;border-radius:10px;padding:12px 16px;color:#9FB6CC;margin:14px 0;max-width:760px}
+.bars{display:grid;gap:8px;max-width:820px;margin:12px 0 24px}.bar{display:grid;grid-template-columns:170px 1fr 80px;gap:12px;align-items:center;font-size:15px}.bar .bt{background:#12294A;border-radius:8px;height:18px;overflow:hidden}.bar .bt i{display:block;height:100%;background:#9FB6CC;border-radius:8px}.bar.me .bt i{background:#7DD3FC}.bar.me{color:#7DD3FC;font-weight:700}.bar b{text-align:right}.page tr.me td{color:#7DD3FC;font-weight:700}.note{background:#12294A;border-left:4px solid #7DD3FC;border-radius:10px;padding:12px 16px;color:#9FB6CC;margin:14px 0;max-width:760px}
 .langgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}.langgrid a{background:#12294A;border-radius:16px;padding:22px;font:600 20px 'Space Grotesk',Inter,sans-serif}.langgrid a:hover,.langgrid a.cur{outline:2px solid #7DD3FC}
 footer{margin-top:60px;border-top:1px solid #1d3a63;background:#0a1830}
 .fcols{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:24px;padding:36px 0;font-size:14px;color:#9FB6CC}
@@ -131,15 +131,50 @@ page("gallery.html", "Gallery", '''<div class="wrap page"><h1><span data-b="en">
 <figure><img src="img/browser-light.png" alt="Light theme"><figcaption><span data-b="en">Light theme</span><span data-b="pl">Jasny motyw</span></figcaption></figure>
 <figure><img src="img/setup-extensions.png" alt="Setup: extensions"><figcaption><span data-b="en">Setup on first launch: extensions and their memory limit</span><span data-b="pl">Kreator przy pierwszym uruchomieniu: rozszerzenia i limit pamięci</span></figcaption></figure></div></div>''', "gallery.html")
 
-page("compare.html", "Numbers", sub("Numbers", "Pomiary", """
-<p>We measure Cold Fox in a real window with 20 real sites open. Numbers are the private memory of all browser processes, in megabytes. Your results will vary with sites and machine.</p>
-<table><tr><th>Setup</th><th>20 tabs awake</th><th>20 tabs asleep</th></tr><tr><td>Cold Fox, first settings</td><td>1327 MB</td><td>195 MB</td></tr><tr><td>Cold Fox, current</td><td>about 490 to 510 MB</td><td>about 170 to 180 MB</td></tr></table>
-<p>An idle start page uses about 150 to 185 MB. CPU use while idle is about 1 to 2 percent.</p>
-<div class="note">We do not publish comparisons with other browsers until we measure them the same way on the same machine.</div>""", """
-<p>Mierzymy Cold Fox w prawdziwym oknie z 20 prawdziwymi stronami. Liczby to pamięć prywatna wszystkich procesów przeglądarki, w megabajtach. U Ciebie wyjdzie inaczej, zależnie od stron i komputera.</p>
-<table><tr><th>Ustawienia</th><th>20 kart aktywnych</th><th>20 kart śpiących</th></tr><tr><td>Cold Fox, pierwsze ustawienia</td><td>1327 MB</td><td>195 MB</td></tr><tr><td>Cold Fox, obecne</td><td>około 490 do 510 MB</td><td>około 170 do 180 MB</td></tr></table>
-<p>Pusta strona startowa zajmuje około 150 do 185 MB. Zużycie procesora w bezczynności to około 1 do 2 procent.</p>
-<div class="note">Porównań z innymi przeglądarkami nie publikujemy, dopóki nie zmierzymy ich tak samo na tym samym komputerze.</div>"""), "compare.html")
+import os
+SUMMARY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "compare", "summary.json"), encoding="utf-8"))
+
+
+def bars(key, label_en, label_pl):
+    mx = max(r[key] for r in SUMMARY)
+    rows = "".join(
+        f'<div class="bar{" me" if r["name"] == "Cold Fox" else ""}"><span class="bn">{r["name"]}</span><span class="bt"><i style="width:{max(2, round(100 * r[key] / mx))}%"></i></span><b>{r[key]} MB</b></div>'
+        for r in sorted(SUMMARY, key=lambda r: r[key]))
+    return rows
+
+
+def table():
+    head = "<tr><th>Browser</th><th>Version</th><th>Empty start page</th><th>20 tabs</th><th>Window minimized</th><th>CPU, 20 tabs</th></tr>"
+    body = "".join(
+        f'<tr{" class=me" if r["name"] == "Cold Fox" else ""}><td>{r["name"]}</td><td>{r.get("version") or "this build"}</td><td>{r["idle"]} MB</td><td>{r["tabs"]} MB</td><td>{r["after"]} MB</td><td>{r["tabs_cpu"]}%</td></tr>'
+        for r in sorted(SUMMARY, key=lambda r: r["tabs"]))
+    return "<table>" + head + body + "</table>"
+
+
+def head_pl(t):
+    return (t.replace("Browser", "Przeglądarka").replace("Version", "Wersja").replace("Empty start page", "Pusta strona startowa")
+            .replace("20 tabs", "20 kart").replace("Window minimized", "Okno zminimalizowane").replace("CPU, 20 kart", "Procesor, 20 kart")
+            .replace("this build", "ta wersja"))
+
+
+EN_INTRO = """<p>We opened the same 20 real websites in 12 browsers, one browser at a time, each with a fresh empty profile and its own visible window, on the same Windows 11 computer. We measured the private memory of all processes of the browser. Numbers are megabytes, measured 60 seconds after opening the tabs, and again 25 seconds after minimizing the window. Your results will vary with sites and machine.</p>"""
+PL_INTRO = """<p>Otworzyliśmy te same 20 prawdziwych stron w 12 przeglądarkach, jedna po drugiej, każda z nowym pustym profilem i widocznym oknem, na tym samym komputerze z Windows 11. Mierzyliśmy pamięć prywatną wszystkich procesów przeglądarki. Liczby są w megabajtach, zmierzone 60 sekund po otwarciu kart i jeszcze raz 25 sekund po zminimalizowaniu okna. U Ciebie wyniki będą inne, zależnie od stron i komputera.</p>"""
+EN_NOTES = """<h3>Read this before you compare</h3><ul>
+<li><b>Cold Fox puts tabs to sleep on purpose.</b> It keeps only a few tabs awake and frees the rest, which is why 20 tabs fit in under 500 MB. A sleeping tab reloads when you click it. Other browsers keep every tab alive unless you turn on their memory saver.</li>
+<li><b>Cold Fox blocks ads and trackers by default.</b> Pages that load fewer ads use less memory. The other browsers ran with their default settings and no extensions.</li>
+<li><b>An empty start page is not our win.</b> Ungoogled Chromium and Brave start lighter than Cold Fox (119 and 171 MB against 185 MB). Cold Fox draws its whole interface with web technology on the Gecko engine, so its main process has a bigger base cost.</li>
+<li>One run per browser, so small differences are noise. Memory counts the whole browser, including helper processes.</li></ul>"""
+PL_NOTES = """<h3>Przeczytaj, zanim porównasz</h3><ul>
+<li><b>Cold Fox usypia karty celowo.</b> Trzyma aktywnych tylko kilka kart, a resztę zwalnia, dlatego 20 kart mieści się poniżej 500 MB. Uśpiona karta wczytuje się ponownie po kliknięciu. Pozostałe przeglądarki trzymają wszystkie karty przy życiu, dopóki nie włączysz ich oszczędzania pamięci.</li>
+<li><b>Cold Fox domyślnie blokuje reklamy i śledzenie.</b> Strony z mniejszą liczbą reklam zużywają mniej pamięci. Pozostałe przeglądarki działały z ustawieniami domyślnymi i bez rozszerzeń.</li>
+<li><b>Pusta strona startowa to nie nasza wygrana.</b> Ungoogled Chromium i Brave startują lżej niż Cold Fox (119 i 171 MB wobec 185 MB). Cold Fox rysuje cały interfejs technologiami webowymi na silniku Gecko, więc jego główny proces ma większy koszt podstawowy.</li>
+<li>Jedno uruchomienie na przeglądarkę, więc małe różnice to szum. Pamięć obejmuje całą przeglądarkę, także procesy pomocnicze.</li></ul>"""
+
+CMP = (lambda en_title, pl_title, intro_en, intro_pl:
+       f'<div class="wrap page"><h1><span data-b="en">{en_title}</span><span data-b="pl">{pl_title}</span></h1><div id="bodynote" class="note" style="display:none"></div>'
+       f'<div data-b="en">{intro_en}<h3>20 tabs, memory in use</h3><div class="bars">{bars("tabs", "", "")}</div><h3>All numbers</h3>{table()}{EN_NOTES}</div>'
+       f'<div data-b="pl">{intro_pl}<h3>20 kart, zajęta pamięć</h3><div class="bars">{bars("tabs", "", "")}</div><h3>Wszystkie liczby</h3>{head_pl(table())}{PL_NOTES}</div></div>')("Numbers", "Pomiary", EN_INTRO, PL_INTRO)
+page("compare.html", "Numbers", CMP, "compare.html")
 
 page("download.html", "Download", sub("Download Cold Fox", "Pobierz Cold Fox", f"""
 <p><a class="btn" href="{GH}/releases/latest">Download for Windows</a></p>

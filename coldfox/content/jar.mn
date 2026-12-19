@@ -23,5 +23,6 @@ coldfox.jar:
   content/coldfox/schemas/windows.json (/browser/components/extensions/schemas/windows.json)
   content/coldfox/ui.js             (ui.js)
   content/coldfox/home.js           (home.js)
+  content/coldfox/agent.js          (agent.js)
   content/coldfox/prefs.js          (prefs.js)
   content/newtab/newtab.html        (newtab.html)

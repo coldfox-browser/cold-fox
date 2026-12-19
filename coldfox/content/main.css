@@ -468,6 +468,9 @@ button.link { color: var(--accent); padding: 4px 0; font-size: 13px; }
 .psection:has(.pdd[open]) { z-index: 10; }
 .psection { animation: none; }
 #ext-btn .pico { font-size: 16px; }
+#agent-btn .pico { font-size: 16px; color: var(--accent); }
+#agent-btn[active] .pico { animation: agentpulse 1.2s ease-in-out infinite; }
+@keyframes agentpulse { 50% { opacity: 0.35; } }
 
 #ext-actions { display: flex; gap: 2px; align-items: center; }
 .extact { position: relative; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; }
