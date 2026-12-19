@@ -1,0 +1,66 @@
+"""Shared strings of the Cold Fox website (shell in 8 languages)."""
+LANGS = [("en", "English"), ("pl", "Polski"), ("de", "Deutsch"), ("fr", "Français"),
+         ("es", "Español"), ("it", "Italiano"), ("uk", "Українська"), ("cs", "Čeština")]
+L = [c for c, _ in LANGS]
+
+
+def T(en, pl, de, fr, es, it, uk, cs):
+    return dict(zip(L, [en, pl, de, fr, es, it, uk, cs]))
+
+
+S = {
+    "nav_about": T("About", "O przeglądarce", "Über", "À propos", "Acerca de", "Informazioni", "Про браузер", "O prohlížeči"),
+    "nav_features": T("Features", "Funkcje", "Funktionen", "Fonctions", "Funciones", "Funzioni", "Функції", "Funkce"),
+    "nav_gallery": T("Gallery", "Galeria", "Galerie", "Galerie", "Galería", "Galleria", "Галерея", "Galerie"),
+    "nav_compare": T("Numbers", "Pomiary", "Messwerte", "Mesures", "Mediciones", "Misure", "Виміри", "Měření"),
+    "nav_help": T("Help", "Pomoc", "Hilfe", "Aide", "Ayuda", "Aiuto", "Допомога", "Pomoc"),
+    "download": T("Download", "Pobierz", "Herunterladen", "Télécharger", "Descargar", "Scarica", "Завантажити", "Stáhnout"),
+    "hero_title": T("Hi, I'm Cold Fox.", "Cześć, jestem Cold Fox.", "Hallo, ich bin Cold Fox.", "Salut, je suis Cold Fox.", "Hola, soy Cold Fox.", "Ciao, sono Cold Fox.", "Привіт, я Cold Fox.", "Ahoj, jsem Cold Fox."),
+    "hero_text": T(
+        "A fast browser that sleeps while you are not looking. Leave tracks in snow, not on the web.",
+        "Szybka przeglądarka, która śpi, gdy ty nie patrzysz. Swój ślad zostawiaj na śniegu, nie w sieci.",
+        "Ein schneller Browser, der schläft, wenn du nicht hinsiehst. Hinterlasse Spuren im Schnee, nicht im Netz.",
+        "Un navigateur rapide qui dort quand vous ne regardez pas. Laissez vos traces dans la neige, pas sur le web.",
+        "Un navegador rápido que duerme cuando no miras. Deja tus huellas en la nieve, no en la red.",
+        "Un browser veloce che dorme quando non guardi. Lascia le tue tracce sulla neve, non sul web.",
+        "Швидкий браузер, який спить, коли ти не дивишся. Залишай сліди на снігу, а не в мережі.",
+        "Rychlý prohlížeč, který spí, když se nedíváš. Stopy nech ve sněhu, ne na webu."),
+    "how": T("How it works", "Jak działam?", "So funktioniert es", "Comment ça marche", "Cómo funciona", "Come funziona", "Як це працює", "Jak to funguje"),
+    "step1": T("Download the installer", "Pobierz instalator", "Installer herunterladen", "Téléchargez l'installateur", "Descarga el instalador", "Scarica il programma di installazione", "Завантажте інсталятор", "Stáhni instalátor"),
+    "step2": T("Pick a look and import your things", "Wybierz wygląd i zaimportuj swoje rzeczy", "Wähle ein Aussehen und importiere deine Daten", "Choisissez un style et importez vos données", "Elige un aspecto e importa tus datos", "Scegli l'aspetto e importa i tuoi dati", "Оберіть вигляд та імпортуйте дані", "Vyber vzhled a importuj svá data"),
+    "step3": T("Leave tracks in snow", "Zostaw ślad na śniegu", "Hinterlasse Spuren im Schnee", "Laissez vos traces dans la neige", "Deja tus huellas en la nieve", "Lascia le tue tracce sulla neve", "Залишай сліди на снігу", "Stopy nech ve sněhu"),
+    "c_mem": T("Memory", "Pamięć", "Speicher", "Mémoire", "Memoria", "Memoria", "Пам'ять", "Paměť"),
+    "c_mem_t": T("Tabs fall asleep.", "Karty zasypiają.", "Tabs schlafen ein.", "Les onglets s'endorment.", "Las pestañas se duermen.", "Le schede vanno in sospensione.", "Вкладки засинають.", "Karty usínají."),
+    "c_priv": T("Privacy", "Prywatność", "Privatsphäre", "Confidentialité", "Privacidad", "Privacy", "Приватність", "Soukromí"),
+    "c_priv_t": T("No tracking, no telemetry.", "Bez śledzenia i telemetrii.", "Kein Tracking, keine Telemetrie.", "Pas de pistage ni de télémétrie.", "Sin rastreo ni telemetría.", "Niente tracciamento né telemetria.", "Без стеження й телеметрії.", "Žádné sledování ani telemetrie."),
+    "c_look": T("Look", "Wygląd", "Aussehen", "Apparence", "Aspecto", "Aspetto", "Вигляд", "Vzhled"),
+    "c_look_t": T("Dark, light and liquid glass.", "Ciemny, jasny i szkło.", "Dunkel, hell und Liquid Glass.", "Sombre, clair et verre liquide.", "Oscuro, claro y cristal líquido.", "Scuro, chiaro e vetro liquido.", "Темна, світла й рідке скло.", "Tmavý, světlý a tekuté sklo."),
+    "c_ext": T("Extensions", "Rozszerzenia", "Erweiterungen", "Extensions", "Extensiones", "Estensioni", "Розширення", "Rozšíření"),
+    "c_ext_t": T("From addons.mozilla.org.", "Z addons.mozilla.org.", "Von addons.mozilla.org.", "Depuis addons.mozilla.org.", "De addons.mozilla.org.", "Da addons.mozilla.org.", "З addons.mozilla.org.", "Z addons.mozilla.org."),
+    "gallery_t": T("From the gallery", "Z galerii", "Aus der Galerie", "De la galerie", "De la galería", "Dalla galleria", "З галереї", "Z galerie"),
+    "see_gallery": T("See the gallery", "Zobacz galerię", "Galerie ansehen", "Voir la galerie", "Ver la galería", "Vedi la galleria", "Дивитися галерею", "Zobrazit galerii"),
+    "vexo": T("Made together with Vexocode", "Tworzone razem z Vexocode", "Gemeinsam mit Vexocode entwickelt", "Créé avec Vexocode", "Creado junto con Vexocode", "Creato insieme a Vexocode", "Створено разом із Vexocode", "Vyvíjeno společně s Vexocode"),
+    "vexo_t": T("A hobby project. No company, no revenue.", "Projekt hobbystyczny. Bez firmy i bez zarobku.", "Ein Hobbyprojekt. Keine Firma, keine Einnahmen.", "Un projet de passion. Pas d'entreprise, pas de revenus.", "Un proyecto de afición. Sin empresa ni ingresos.", "Un progetto per hobby. Nessuna azienda, nessun guadagno.", "Хобі-проєкт. Без компанії та без заробітку.", "Hobby projekt. Bez firmy a bez výdělku."),
+    "f_browser": T("Browser", "Przeglądarka", "Browser", "Navigateur", "Navegador", "Browser", "Браузер", "Prohlížeč"),
+    "f_help": T("Help", "Pomoc", "Hilfe", "Aide", "Ayuda", "Aiuto", "Допомога", "Pomoc"),
+    "f_project": T("Project", "Projekt", "Projekt", "Projet", "Proyecto", "Progetto", "Проєкт", "Projekt"),
+    "f_community": T("Community", "Społeczność", "Community", "Communauté", "Comunidad", "Community", "Спільнота", "Komunita"),
+    "n_faq": T("Help and FAQ", "Pomoc i FAQ", "Hilfe und FAQ", "Aide et FAQ", "Ayuda y FAQ", "Aiuto e FAQ", "Допомога та FAQ", "Pomoc a FAQ"),
+    "n_road": T("Roadmap", "Mapa drogowa", "Roadmap", "Feuille de route", "Hoja de ruta", "Roadmap", "Дорожня карта", "Plán vývoje"),
+    "n_priv": T("Privacy and changes", "Prywatność i zmiany", "Datenschutz und Änderungen", "Confidentialité et changements", "Privacidad y cambios", "Privacy e novità", "Приватність і зміни", "Soukromí a změny"),
+    "n_support": T("Support and contributing", "Wsparcie i współpraca", "Mithelfen", "Aider le projet", "Colaborar", "Contribuire", "Допомога проєкту", "Pomoc projektu"),
+    "n_open": T("Open source (GitHub)", "Open source (GitHub)", "Open Source (GitHub)", "Open source (GitHub)", "Código abierto (GitHub)", "Open source (GitHub)", "Відкритий код (GitHub)", "Open source (GitHub)"),
+    "n_bug": T("Report a problem", "Zgłoś błąd", "Problem melden", "Signaler un problème", "Informar de un problema", "Segnala un problema", "Повідомити про помилку", "Nahlásit chybu"),
+    "n_lic": T("Licenses", "Licencje", "Lizenzen", "Licences", "Licencias", "Licenze", "Ліцензії", "Licence"),
+    "n_gh_vexo": T("Vexocode on GitHub", "Vexocode na GitHubie", "Vexocode auf GitHub", "Vexocode sur GitHub", "Vexocode en GitHub", "Vexocode su GitHub", "Vexocode на GitHub", "Vexocode na GitHubu"),
+    "n_discord": T("Vexocode Discord", "Discord Vexocode", "Vexocode-Discord", "Discord de Vexocode", "Discord de Vexocode", "Discord di Vexocode", "Discord Vexocode", "Discord Vexocode"),
+    "n_langs": T("All languages", "Wszystkie języki", "Alle Sprachen", "Toutes les langues", "Todos los idiomas", "Tutte le lingue", "Усі мови", "Všechny jazyky"),
+    "langs_t": T("The website, installer and browser speak more languages over time.", "Strona, instalator i przeglądarka dostają z czasem kolejne języki.", "Website, Installer und Browser lernen mit der Zeit weitere Sprachen.", "Le site, l'installateur et le navigateur parleront de plus en plus de langues.", "El sitio, el instalador y el navegador irán sumando idiomas.", "Il sito, il programma di installazione e il browser parleranno sempre più lingue.", "Сайт, інсталятор і браузер з часом отримають більше мов.", "Web, instalátor i prohlížeč se časem naučí další jazyky."),
+    "body_note": T("", "",
+                   "The long text of this page is available in English and Polish. The rest of the site is translated.",
+                   "Le texte long de cette page est disponible en anglais et en polonais. Le reste du site est traduit.",
+                   "El texto largo de esta página está en inglés y polaco. El resto del sitio está traducido.",
+                   "Il testo lungo di questa pagina è disponibile in inglese e polacco. Il resto del sito è tradotto.",
+                   "Довгий текст цієї сторінки доступний англійською та польською. Решта сайту перекладена.",
+                   "Dlouhý text této stránky je v angličtině a polštině. Zbytek webu je přeložen."),
+}

@@ -22,6 +22,7 @@ const Prefs = {
     { id: "tabs", label: "Tabs & memory", icon: "\uE7C4" },
     { id: "extensions", label: "Extensions", icon: "\uEA86" },
     { id: "import", label: "Import & data", icon: "\uE896" },
+    { id: "about", label: "About Cold Fox", icon: "\uE946" },
   ],
 
   // ----- controls -----
@@ -373,6 +374,17 @@ const Prefs = {
             }
           }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 40 more.", "")]),
         this.row("", "", importStatus)),
+    ];
+    // About
+    const open = url => () => newTab(url);
+    cats.about = [
+      this.section("Cold Fox \u00d7 Vexocode",
+        this.row("Cold Fox " + Services.appinfo.version, "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", ""),
+        this.row("Made together with Vexocode", "A hobby project: no company, no revenue. Made by Cold Fox and Vexocode.", this.button("Vexocode on Discord", open("https://dsc.gg/vexocode")))),
+      this.section("Project",
+        this.row("Open source", "Cold Fox is open source (MPL 2.0). Code, issues and releases are on GitHub.", this.button("Open GitHub", open("https://github.com/coldfox-browser/cold-fox"))),
+        this.row("Report a problem", "Found a bug or want a feature? Tell us on GitHub.", this.button("Report", open("https://github.com/coldfox-browser/cold-fox/issues"))),
+        this.row("Licenses", "Cold Fox is MPL 2.0. The Gecko engine and its libraries keep their own licenses.", this.button("View licenses", open("https://github.com/coldfox-browser/cold-fox/blob/main/LICENSE")))),
     ];
     return cats;
   },

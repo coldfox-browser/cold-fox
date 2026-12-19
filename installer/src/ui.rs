@@ -12,6 +12,7 @@ use eframe::egui::{
     Margin, Rect, Response, Sense, Stroke, StrokeKind, Ui, ViewportCommand,
 };
 
+use crate::i18n::{self, tr, LANGS};
 use crate::install::{self, Options};
 
 const BG: Color32 = Color32::from_rgb(0x0B, 0x1B, 0x33);
@@ -55,10 +56,11 @@ struct App {
     shared: Arc<Mutex<Shared>>,
     shown: f32,
     error: String,
+    lang: usize,
 }
 
 pub fn run(mode: Mode, opts: Options) {
-    let size = if mode == Mode::Install { [640.0, 470.0] } else { [560.0, 360.0] };
+    let size = if mode == Mode::Install { [640.0, 490.0] } else { [560.0, 360.0] };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
@@ -182,6 +184,7 @@ impl App {
             shared: Arc::new(Mutex::new(Shared::default())),
             shown: 0.0,
             error: String::new(),
+            lang: i18n::detect(),
         }
     }
 
@@ -221,6 +224,17 @@ impl App {
         if ui.interact(drag, Id::new("drag"), Sense::click_and_drag()).drag_started() {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
+        let pick = Rect::from_min_size(pos2(top.x + w - 176.0, top.y - 4.0), vec2(136.0, 30.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(pick), |ui| {
+            egui::ComboBox::from_id_salt("lang")
+                .selected_text(LANGS[self.lang].0)
+                .width(124.0)
+                .show_ui(ui, |ui| {
+                    for (i, (name, _)) in LANGS.iter().enumerate() {
+                        ui.selectable_value(&mut self.lang, i, *name);
+                    }
+                });
+        });
         let close = Rect::from_min_size(pos2(top.x + w - 34.0, top.y - 6.0), vec2(34.0, 34.0));
         let resp = ui.interact(close, Id::new("close"), Sense::click());
         let col = if resp.hovered() { YELLOW } else { MUTED };
@@ -241,7 +255,7 @@ impl App {
     }
 
     fn welcome_install(&mut self, ui: &mut Ui, ctx: &egui::Context) {
-        self.header(ui, "Cold Fox", "Leave tracks in snow, not on the web.");
+        self.header(ui, "Cold Fox", &tr(self.lang, "Leave tracks in snow, not on the web."));
         ui.add_space(14.0);
 
         Frame::new()
@@ -250,7 +264,7 @@ impl App {
             .corner_radius(CornerRadius::same(14))
             .inner_margin(Margin::same(14))
             .show(ui, |ui| {
-                ui.label(egui::RichText::new("Install location").font(body(12.5)).color(MUTED));
+                ui.label(egui::RichText::new(&tr(self.lang, "Install location")).font(body(12.5)).color(MUTED));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let w = ui.available_width() - 96.0;
@@ -260,20 +274,20 @@ impl App {
                             .desired_width(w)
                             .margin(Margin::symmetric(9, 7)),
                     );
-                    if ghost_button(ui, "Browse", vec2(84.0, 32.0)).clicked() {
-                        if let Some(dir) = rfd::FileDialog::new().set_title("Choose where to install Cold Fox").pick_folder() {
+                    if ghost_button(ui, &tr(self.lang, "Browse"), vec2(84.0, 32.0)).clicked() {
+                        if let Some(dir) = rfd::FileDialog::new().set_title(tr(self.lang, "Choose where to install Cold Fox")).pick_folder() {
                             self.path_text = dir.join("Cold Fox").to_string_lossy().into_owned();
                         }
                     }
                 });
                 ui.add_space(8.0);
-                check_row(ui, &mut self.opts.desktop_shortcut, "Add a shortcut on the desktop");
-                check_row(ui, &mut self.opts.launch, "Open Cold Fox when setup finishes");
+                check_row(ui, &mut self.opts.desktop_shortcut, &tr(self.lang, "Add a shortcut on the desktop"));
+                check_row(ui, &mut self.opts.launch, &tr(self.lang, "Open Cold Fox when setup finishes"));
             });
 
         ui.add_space(12.0);
         ui.label(
-            egui::RichText::new("Next, Cold Fox opens a short setup of its own: look, search engine, sleeping tabs, and importing your bookmarks, history and logins from other browsers.")
+            egui::RichText::new(tr(self.lang, "Next, Cold Fox opens a short setup of its own: look, search engine, sleeping tabs, and importing your bookmarks, history and logins from other browsers."))
                 .font(body(13.0))
                 .color(MUTED),
         );
@@ -281,16 +295,22 @@ impl App {
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new(format!("Version {} \u{b7} about {:.0} MB \u{b7} no administrator rights needed", install::VERSION, self.size_mb()))
+                egui::RichText::new(format!("{} {} \u{b7} {} {:.0} MB \u{b7} {}", tr(self.lang, "Version"), install::VERSION, tr(self.lang, "about"), self.size_mb(), tr(self.lang, "no administrator rights needed")))
                     .font(body(12.0))
                     .color(MUTED),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if primary_button(ui, "Install", vec2(150.0, 46.0)).clicked() && !self.path_text.trim().is_empty() {
+                if primary_button(ui, &tr(self.lang, "Install"), vec2(150.0, 46.0)).clicked() && !self.path_text.trim().is_empty() {
                     self.start(ctx);
                 }
             });
         });
+        ui.add_space(2.0);
+        ui.label(
+            egui::RichText::new(format!("Cold Fox \u{d7} Vexocode \u{b7} {}", tr(self.lang, "made together with Vexocode")))
+                .font(bold(12.5))
+                .color(YELLOW),
+        );
     }
 
     fn size_mb(&self) -> f32 {
@@ -299,7 +319,7 @@ impl App {
     }
 
     fn welcome_uninstall(&mut self, ui: &mut Ui, ctx: &egui::Context) {
-        self.header(ui, "Uninstall Cold Fox?", "This removes the browser, its shortcuts and registry entries.");
+        self.header(ui, &tr(self.lang, "Uninstall Cold Fox?"), &tr(self.lang, "This removes the browser, its shortcuts and registry entries."));
         ui.add_space(18.0);
         Frame::new()
             .fill(SURFACE)
@@ -307,15 +327,15 @@ impl App {
             .corner_radius(CornerRadius::same(14))
             .inner_margin(Margin::same(14))
             .show(ui, |ui| {
-                check_row(ui, &mut self.remove_data, "Also delete my bookmarks, history, logins and settings");
+                check_row(ui, &mut self.remove_data, &tr(self.lang, "Also delete my bookmarks, history, logins and settings"));
             });
         ui.add_space(18.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if primary_button(ui, "Uninstall", vec2(150.0, 46.0)).clicked() {
+            if primary_button(ui, &tr(self.lang, "Uninstall"), vec2(150.0, 46.0)).clicked() {
                 self.start(ctx);
             }
             ui.add_space(8.0);
-            if ghost_button(ui, "Cancel", vec2(110.0, 46.0)).clicked() {
+            if ghost_button(ui, &tr(self.lang, "Cancel"), vec2(110.0, 46.0)).clicked() {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
         });
@@ -327,8 +347,9 @@ impl App {
             (s.value, s.text.clone(), s.result.clone())
         };
         self.shown += (target - self.shown) * 0.18;
-        let title = if self.mode == Mode::Install { "Installing Cold Fox" } else { "Uninstalling Cold Fox" };
-        self.header(ui, title, if text.is_empty() { "One moment..." } else { &text });
+        let title = if self.mode == Mode::Install { tr(self.lang, "Installing Cold Fox") } else { tr(self.lang, "Uninstalling Cold Fox") };
+        let sub = if text.is_empty() { tr(self.lang, "One moment...") } else { tr(self.lang, &text) };
+        self.header(ui, &title, &sub);
         ui.add_space(30.0);
 
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
@@ -363,21 +384,22 @@ impl App {
         ui.painter().line_segment([pos2(c.x + 17.0, c.y + 33.0), pos2(c.x + 28.0, c.y + 44.0)], Stroke::new(5.0, BG));
         ui.painter().line_segment([pos2(c.x + 28.0, c.y + 44.0), pos2(c.x + 47.0, c.y + 20.0)], Stroke::new(5.0, BG));
         let (title, sub) = if self.mode == Mode::Install {
-            ("Cold Fox is ready", "Open it to finish a quick setup.")
+            (tr(self.lang, "Cold Fox is ready"), tr(self.lang, "Open it to finish a quick setup."))
         } else {
-            ("Cold Fox was removed", "Thanks for trying it.")
+            (tr(self.lang, "Cold Fox was removed"), tr(self.lang, "Thanks for trying it."))
         };
+        let (title, sub) = (title.as_str(), sub.as_str());
         ui.painter().text(origin + vec2(82.0, 4.0), Align2::LEFT_TOP, title, bold(30.0), PAPER);
         ui.painter().text(origin + vec2(83.0, 44.0), Align2::LEFT_TOP, sub, body(14.0), MUTED);
         ui.advance_cursor_after_rect(Rect::from_min_size(origin, vec2(10.0, 76.0)));
         ui.add_space(30.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if primary_button(ui, "Close", vec2(150.0, 46.0)).clicked() {
+            if primary_button(ui, &tr(self.lang, "Close"), vec2(150.0, 46.0)).clicked() {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             if self.mode == Mode::Install && !self.opts.launch {
                 ui.add_space(8.0);
-                if ghost_button(ui, "Open Cold Fox", vec2(170.0, 46.0)).clicked() {
+                if ghost_button(ui, &tr(self.lang, "Open Cold Fox"), vec2(170.0, 46.0)).clicked() {
                     install::launch(&PathBuf::from(self.path_text.trim()));
                     ctx.send_viewport_cmd(ViewportCommand::Close);
                 }
@@ -386,7 +408,7 @@ impl App {
     }
 
     fn failed(&mut self, ui: &mut Ui, ctx: &egui::Context) {
-        self.header(ui, "Something went wrong", "Nothing was broken. You can try again.");
+        self.header(ui, &tr(self.lang, "Something went wrong"), &tr(self.lang, "Nothing was broken. You can try again."));
         ui.add_space(16.0);
         Frame::new()
             .fill(SURFACE)
@@ -398,11 +420,11 @@ impl App {
             });
         ui.add_space(18.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if primary_button(ui, "Close", vec2(150.0, 46.0)).clicked() {
+            if primary_button(ui, &tr(self.lang, "Close"), vec2(150.0, 46.0)).clicked() {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             ui.add_space(8.0);
-            if ghost_button(ui, "Try again", vec2(190.0, 46.0)).clicked() {
+            if ghost_button(ui, &tr(self.lang, "Try again"), vec2(190.0, 46.0)).clicked() {
                 self.screen = Screen::Welcome;
             }
         });
