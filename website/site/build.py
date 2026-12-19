@@ -137,10 +137,10 @@ import os
 SUMMARY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "compare", "summary.json"), encoding="utf-8"))
 
 
-def bars(key, label_en, label_pl):
+def bars(key, label_en, label_pl, unit="MB"):
     mx = max(r[key] for r in SUMMARY)
     rows = "".join(
-        f'<div class="bar{" me" if r["name"] == "Cold Fox" else ""}"><span class="bn">{r["name"]}</span><span class="bt"><i style="width:{max(2, round(100 * r[key] / mx))}%"></i></span><b>{r[key]} MB</b></div>'
+        f'<div class="bar{" me" if r["name"] == "Cold Fox" else ""}"><span class="bn">{r["name"]}</span><span class="bt"><i style="width:{max(2, round(100 * r[key] / mx))}%"></i></span><b>{r[key]} {unit}</b></div>'
         for r in sorted(SUMMARY, key=lambda r: r[key]))
     return rows
 
@@ -174,8 +174,8 @@ PL_NOTES = """<h3>Przeczytaj, zanim porównasz</h3><ul>
 
 CMP = (lambda en_title, pl_title, intro_en, intro_pl:
        f'<div class="wrap page"><h1><span data-b="en">{en_title}</span><span data-b="pl">{pl_title}</span></h1><div id="bodynote" class="note" style="display:none"></div>'
-       f'<div data-b="en">{intro_en}<h3>20 tabs, memory in use</h3><div class="bars">{bars("tabs", "", "")}</div><h3>All numbers</h3>{table()}{EN_NOTES}</div>'
-       f'<div data-b="pl">{intro_pl}<h3>20 kart, zajęta pamięć</h3><div class="bars">{bars("tabs", "", "")}</div><h3>Wszystkie liczby</h3>{head_pl(table())}{PL_NOTES}</div></div>')("Numbers", "Pomiary", EN_INTRO, PL_INTRO)
+       f'<div data-b="en">{intro_en}<h3>20 tabs, memory in use</h3><div class="bars">{bars("tabs", "", "")}</div><h3>CPU use with 20 tabs</h3><p>Share of one processor core used by the whole browser, averaged over several seconds after the tabs finished loading. Lower is better.</p><div class="bars">{bars("tabs_cpu", "", "", "%")}</div><h3>All numbers</h3>{table()}{EN_NOTES}</div>'
+       f'<div data-b="pl">{intro_pl}<h3>20 kart, zajęta pamięć</h3><div class="bars">{bars("tabs", "", "")}</div><h3>Zużycie procesora przy 20 kartach</h3><p>Ułamek jednego rdzenia procesora zajmowany przez całą przeglądarkę, uśredniony z kilku sekund po wczytaniu kart. Im mniej, tym lepiej.</p><div class="bars">{bars("tabs_cpu", "", "", "%")}</div><h3>Wszystkie liczby</h3>{head_pl(table())}{PL_NOTES}</div></div>')("Numbers", "Pomiary", EN_INTRO, PL_INTRO)
 page("compare.html", "Numbers", CMP, "compare.html")
 
 page("download.html", "Download", sub("Download Cold Fox", "Pobierz Cold Fox", f"""
@@ -199,12 +199,12 @@ page("help.html", "Help", sub("Help and FAQ", "Pomoc i FAQ", """
 <h3>Czy mogę ustawić ją jako domyślną?</h3><p>Tak, w Ustawieniach, Ogólne.</p>"""), "help.html")
 
 page("roadmap.html", "Roadmap", sub("Roadmap", "Mapa drogowa", """
-<h3>Done</h3><ul><li>Own interface on Gecko, own installer</li><li>Sleeping tabs, ad blocking, import from about 40 browsers</li><li>Themes (dark, light, Liquid glass), start page, Settings</li><li>Extensions with toolbar buttons and popups</li></ul>
+<h3>Done</h3><ul><li>Own interface on Gecko, own installer</li><li>Sleeping tabs, ad blocking, import from about 40 browsers</li><li>Themes (dark, light, Liquid glass), start page, Settings</li><li>Extensions with toolbar buttons and popups</li><li>Downloads, pop-up blocking, password manager, AI agent link</li></ul>
 <h3>In progress</h3><ul><li>More languages in the browser</li><li>Website and first public release</li></ul>
-<h3>Planned</h3><ul><li>Downloads window, print, save page, developer tools</li><li>Linux and macOS</li><li>Middle-click on links and more shortcuts</li></ul>""", """
-<h3>Gotowe</h3><ul><li>Własny interfejs na Gecko i własny instalator</li><li>Usypianie kart, blokada reklam, import z około 40 przeglądarek</li><li>Motywy (ciemny, jasny, Liquid glass), strona startowa, Ustawienia</li><li>Rozszerzenia z przyciskami na pasku i okienkami</li></ul>
+<h3>Planned</h3><ul><li>Print, save page, developer tools</li><li>Linux and macOS</li><li>More shortcuts</li></ul>""", """
+<h3>Gotowe</h3><ul><li>Własny interfejs na Gecko i własny instalator</li><li>Usypianie kart, blokada reklam, import z około 40 przeglądarek</li><li>Motywy (ciemny, jasny, Liquid glass), strona startowa, Ustawienia</li><li>Rozszerzenia z przyciskami na pasku i okienkami</li><li>Pobieranie, blokada pop-upów, menedżer haseł, łącze z agentem AI</li></ul>
 <h3>W budowie</h3><ul><li>Więcej języków w przeglądarce</li><li>Strona i pierwsze publiczne wydanie</li></ul>
-<h3>Planowane</h3><ul><li>Okno pobierania, drukowanie, zapis strony, narzędzia deweloperskie</li><li>Linux i macOS</li><li>Środkowy przycisk na linkach i więcej skrótów</li></ul>"""), "roadmap.html")
+<h3>Planowane</h3><ul><li>Drukowanie, zapis strony, narzędzia deweloperskie</li><li>Linux i macOS</li><li>Więcej skrótów</li></ul>"""), "roadmap.html")
 
 page("support.html", "Support", sub("Support and contributing", "Wsparcie i współpraca", f"""
 <p>Cold Fox is free and always will be. We do not take donations. The best ways to help cost nothing:</p>

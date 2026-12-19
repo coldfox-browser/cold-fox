@@ -227,6 +227,9 @@ const Home = {
   },
 
   tick() {
+    if (document.hidden) {
+      return;
+    }
     let d = new Date();
     let t = $("home-time");
     if (t) {

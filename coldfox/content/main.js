@@ -335,6 +335,10 @@ function wake(tab) {
 }
 
 function refresh() {
+  // Nothing to repaint while the window is minimized or hidden.
+  if (document.hidden) {
+    return;
+  }
   renderExtActions();
   renderPopups();
   for (let t of tabs) {
@@ -345,7 +349,11 @@ function refresh() {
     } else if (t.browser) {
       t.title = t.browser.contentTitle || t.title;
     }
-    t.node.querySelector(".title").textContent = t.title || t.url;
+    let label = t.title || t.url;
+    if (t.shownTitle !== label) {
+      t.shownTitle = label;
+      t.node.querySelector(".title").textContent = label;
+    }
   }
   if (!selected) {
     return;
@@ -358,7 +366,10 @@ function refresh() {
   $("forward").disabled = !b?.canGoForward;
   renderStar();
   renderShield();
-  document.title = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
+  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
+  if (document.title !== winTitle) {
+    document.title = winTitle;
+  }
 }
 
 // Sleeping: tabs idle for the chosen time fall asleep, and at most "maxAwake"
@@ -508,6 +519,7 @@ function initChrome(urls) {
   $("urlbar").addEventListener("input", showSuggestions);
   $("urlbar").addEventListener("blur", () => { $("suggest").hidden = true; });
   setInterval(refresh, 1000);
+  document.addEventListener("visibilitychange", () => refresh());
   setInterval(saveSession, 5000);
   setInterval(sleepSweep, 15000);
   if (urls.length) {
@@ -520,14 +532,20 @@ function initChrome(urls) {
 // ---------- bookmarks, history, suggestions ----------
 function renderShield() {
   let n = selected?.browser ? AdBlock.countFor(selected.browser) : 0;
-  $("shield-count").textContent = n ? String(n) : "";
+  let cnt = n ? String(n) : "";
+  if ($("shield-count").textContent !== cnt) {
+    $("shield-count").textContent = cnt;
+  }
   $("shield").toggleAttribute("off", !AdBlock.enabled);
   $("shield").title = AdBlock.enabled ? n + " ads and trackers blocked on this page" : "Ad blocking is off";
 }
 
 function renderStar() {
   let on = selected && ColdFoxStore.isBookmarked(selected.url);
-  $("star").textContent = on ? "\u2605" : "\u2606";
+  let glyph = on ? "\u2605" : "\u2606";
+  if ($("star").textContent !== glyph) {
+    $("star").textContent = glyph;
+  }
   $("star").toggleAttribute("on", !!on);
 }
 
