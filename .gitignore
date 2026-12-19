@@ -16,3 +16,5 @@
 /installer/target/
 /installer/*.exe
 /patches/0002-*
+website/*.zip
+website/*.zip.old
