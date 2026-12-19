@@ -70,9 +70,15 @@ const ColdFoxDefault = {
   },
 
   openWindowsSettings() {
-    let uri = Services.io.newURI("ms-settings:defaultapps");
-    Cc["@mozilla.org/uriloader/external-protocol-service;1"]
-      .getService(Ci.nsIExternalProtocolService)
-      .loadURI(uri, Services.scriptSecurityManager.getSystemPrincipal());
+    // explorer.exe opens the Settings page directly, without the "open external link" prompt.
+    try {
+      let file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      file.initWithPath(Services.env.get("SystemRoot") + "\\explorer.exe");
+      let proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+      proc.init(file);
+      proc.runw(false, ["ms-settings:defaultapps"], 1);
+    } catch (e) {
+      console.error("openWindowsSettings", e);
+    }
   },
 };
