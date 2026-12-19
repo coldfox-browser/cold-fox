@@ -511,3 +511,19 @@ button.link { color: var(--accent); padding: 4px 0; font-size: 13px; }
 .extbadge { position: absolute; right: 0; bottom: 1px; min-width: 14px; padding: 0 3px; font-size: 9px; line-height: 14px; border-radius: 7px; text-align: center; }
 #extpopup { position: fixed; z-index: 60; border-radius: 12px; overflow: hidden; background: var(--panel, #12294A); box-shadow: 0 10px 40px rgba(0,0,0,.45); border: 1px solid rgba(125,211,252,.25); }
 #extpopup browser { min-width: 120px; min-height: 40px; max-width: 800px; max-height: 600px; display: block; }
+
+/* Developer panel (F12) */
+#devpanel { flex: none; height: 280px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--panel); animation: slideIn .18s var(--ease); }
+#devpanel[hidden] { display: none; }
+.devhead { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.devtab { padding: 4px 12px; border-radius: 8px; }
+.devtab[selected] { background: var(--hover); color: var(--accent); }
+.devclose { width: 26px; height: 26px; }
+#dev-out { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; font: 12.5px/1.5 Consolas, monospace; user-select: text; }
+.devline { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+.devline.in { color: var(--muted); }
+.devline.err, .devline.error { color: #E5484D; }
+.devline.warn { color: #D9A100; }
+.devtree { margin: 0; font: inherit; }
+#dev-input { margin: 6px 8px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: 12.5px Consolas, monospace; }
+#dev-input[hidden] { display: none; }

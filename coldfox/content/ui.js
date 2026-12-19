@@ -306,7 +306,8 @@ function pageMenu(browser, d) {
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
       { label: "Save page as...", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
-      { label: "View page source", hint: "Ctrl+U", action: viewSource });
+      { label: "View page source", hint: "Ctrl+U", action: viewSource },
+      { label: "Developer tools", hint: "F12", action: () => ColdFoxDevTools.toggle() });
   }
   showMenu(items, x, y);
 }
@@ -350,7 +351,7 @@ function onKey(e) {
   } else if (ctrl && !e.shiftKey && k.toLowerCase() === "j") {
     ColdFoxDownloads.toggle();
   } else if (k === "F12") {
-    showToast("Developer tools are not in Cold Fox yet");
+    ColdFoxDevTools.toggle();
   } else if (!ctrl) {
     handled = false;
   } else if (!e.shiftKey && k.toLowerCase() === "t") {
@@ -378,6 +379,8 @@ function onKey(e) {
     clearBrowsingData();
   } else if (!e.shiftKey && k.toLowerCase() === "f") {
     openFind();
+  } else if (e.shiftKey && k.toLowerCase() === "i") {
+    ColdFoxDevTools.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "p") {
     ColdFoxPageTools.print();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {

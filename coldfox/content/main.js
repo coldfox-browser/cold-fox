@@ -1126,6 +1126,24 @@ async function autotest(dir) {
         }
       }
       {
+        // Developer panel: console runs code in the page, elements tab lists the DOM.
+        let site = Services.env.get("COLDFOX_TESTSITE");
+        if (site) {
+          let t = newTab(site + "links.html");
+          await wait(3000);
+          ColdFoxDevTools.open("console");
+          await ColdFoxDevTools.run("console.log('hi'); document.title + ' ' + (1 + 2)");
+          await ColdFoxDevTools.run("nope.x");
+          let lines = [...document.querySelectorAll("#dev-out .devline")].map(x => x.className.replace("devline ", "") + ":" + x.textContent);
+          ColdFoxDevTools.open("elements");
+          await wait(800);
+          await log("devtools: console=" + JSON.stringify(lines) + " tree=" + JSON.stringify($("dev-out").textContent.split("\n").slice(0, 4)));
+          ColdFoxDevTools.toggle();
+          await log("devtools: closed=" + $("devpanel").hidden);
+          closeTab(t);
+        }
+      }
+      {
         // Downloads: a file served as octet-stream must be saved without a dialog and listed.
         let site = Services.env.get("COLDFOX_TESTSITE");
         if (site) {

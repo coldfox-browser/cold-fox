@@ -45,6 +45,64 @@ export class ColdFoxContextChild extends JSWindowActorChild {
   receiveMessage({ name, data }) {
     if (name === "cmd" && COMMANDS[data]) {
       this.document.execCommand(COMMANDS[data]);
+    } else if (name === "eval") {
+      return this.evalCode(data);
+    } else if (name === "dom") {
+      return this.domOutline();
     }
+    return undefined;
+  }
+
+  // Developer panel console: runs code with the page's globals, outside the page's CSP.
+  evalCode(code) {
+    let win = this.contentWindow;
+    let logs = [];
+    let fmt = v => {
+      if (typeof v === "string") {
+        return v;
+      }
+      if (v === undefined || typeof v === "function" || typeof v === "symbol") {
+        return String(v);
+      }
+      try {
+        let t = JSON.stringify(v, null, 1);
+        return (t ?? String(v)).slice(0, 4000);
+      } catch (e) {
+        return String(v);
+      }
+    };
+    try {
+      let sb = Cu.Sandbox(win, { sandboxPrototype: win, wantXrays: false });
+      let con = {};
+      for (let level of ["log", "info", "warn", "error"]) {
+        con[level] = (...a) => logs.push({ level, text: a.map(fmt).join(" ") });
+      }
+      sb.console = Cu.cloneInto(con, sb, { cloneFunctions: true });
+      let r = Cu.evalInSandbox(code, sb, "latest");
+      return { ok: true, text: fmt(r), logs };
+    } catch (e) {
+      return { ok: false, text: String(e), logs };
+    }
+  }
+
+  // A plain indented outline of the page's elements.
+  domOutline() {
+    let out = [];
+    let walk = (node, depth) => {
+      if (out.length > 800 || depth > 14) {
+        return;
+      }
+      let id = node.id ? "#" + node.id : "";
+      let cls = typeof node.className === "string" && node.className.trim() ? "." + node.className.trim().split(/\s+/).join(".") : "";
+      let own = [...node.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(" ").slice(0, 60);
+      out.push("  ".repeat(depth) + "<" + node.localName + id + cls + ">" + (own ? " " + own : ""));
+      for (let c of node.children) {
+        walk(c, depth + 1);
+      }
+    };
+    if (this.document.documentElement) {
+      walk(this.document.documentElement, 0);
+    }
+    return out.join("\n");
   }
 }
