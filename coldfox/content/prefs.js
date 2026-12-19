@@ -98,6 +98,21 @@ const Prefs = {
     return box;
   },
 
+  pwList() {
+    let box = el("div", { class: "pstack" });
+    const draw = async () => {
+      let logins = await ColdFoxPasswords.list();
+      box.replaceChildren(...(logins.length ? logins : []).map(l => el("div", { class: "pwrow" },
+        el("span", { text: l.origin.replace(/^https?:\/\//, "") + (l.username ? "  \u2022  " + l.username : "") }),
+        this.button("Remove", async () => { await Services.logins.removeLoginAsync(l); draw(); }))));
+      if (!logins.length) {
+        box.append(el("span", { class: "pstatus", text: "No saved passwords yet." }));
+      }
+    };
+    draw();
+    return box;
+  },
+
   button(label, onClick, cls = "") {
     let b = el("button", { class: "pbtn " + cls, type: "button", text: label });
     b.addEventListener("click", onClick);
@@ -277,6 +292,9 @@ const Prefs = {
             adStatus.textContent = "Update failed: " + e.message;
           }
         }), adStatus))),
+      this.section("Passwords",
+        this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
+        this.row("Saved passwords", "", this.pwList(), true)),
       this.section("History and data",
         this.row("Clear cookies and site data when Cold Fox closes", "Done the next time Cold Fox starts. Bookmarks and history stay.", this.toggle(() => G("clearOnExit"), v => S("clearOnExit", v)))),
     ];

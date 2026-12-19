@@ -1,0 +1,91 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Password manager. The engine finds login forms, fills them and tells us when a
+// form was submitted. This file replaces the Firefox doorhanger with our own bar.
+
+const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
+
+const ColdFoxPasswords = {
+  bar: null,
+
+  init() {
+    this.bar = document.getElementById("pwbar");
+    const self = this;
+    const prompter = {
+      QueryInterface: ChromeUtils.generateQI([Ci.nsILoginManagerPrompter]),
+      init() {},
+      promptToSavePassword(browser, login, dismissed) {
+        return self.ask(browser, login, null, dismissed);
+      },
+      promptToChangePassword(browser, oldLogin, newLogin, dismissed) {
+        return self.ask(browser, newLogin, oldLogin, dismissed);
+      },
+      async promptToChangePasswordWithUsernames(browser, logins, newLogin) {
+        let old = logins.find(l => l.username == newLogin.username) || logins[0];
+        return self.ask(browser, newLogin, old, false);
+      },
+    };
+    try {
+      Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(
+        Components.ID("{3b7e1c52-90d4-4a1f-8e6b-71c2a5d09f43}"), "ColdFoxPasswordPrompter",
+        "@mozilla.org/login-manager/prompter;1",
+        { QueryInterface: ChromeUtils.generateQI([Ci.nsIFactory]), createInstance: iid => prompter.QueryInterface(iid) });
+    } catch (e) {
+      console.error("password prompter", e);
+    }
+    this.bar.querySelector(".pw-no").addEventListener("click", () => this.hide());
+  },
+
+  hide() {
+    this.bar.hidden = true;
+    this.pending = null;
+  },
+
+  // Shows the bar. oldLogin set = update an existing login.
+  ask(browser, login, oldLogin, dismissed) {
+    (window.__cfh ||= []).push("pwask dismissed=" + dismissed + " private=" + PrivateBrowsingUtils?.isBrowserPrivate?.(browser) + " pw=" + !!login.password);
+    if (dismissed || PrivateBrowsingUtils?.isBrowserPrivate?.(browser) || !login.password) {
+      return { dismiss() {} };
+    }
+    let host = login.origin.replace(/^https?:\/\//, "");
+    let update = !!oldLogin;
+    let who = login.username || "this account";
+    this.bar.querySelector(".pw-text").textContent = update
+      ? "Update the saved password for " + who + " on " + host + "?"
+      : "Save the password for " + who + " on " + host + "?";
+    let yes = this.bar.querySelector(".pw-yes");
+    let never = this.bar.querySelector(".pw-never");
+    yes.textContent = update ? "Update" : "Save";
+    never.hidden = update;
+    yes.onclick = async () => {
+      try {
+        if (update) {
+          let n = login.clone();
+          await Services.logins.modifyLoginAsync(oldLogin, n);
+        } else {
+          await Services.logins.addLoginAsync(login);
+        }
+        showToast(update ? "Password updated." : "Password saved.");
+        sfx?.("bookmark");
+      } catch (e) {
+        console.error(e);
+        showToast("Could not save the password.");
+      }
+      this.hide();
+    };
+    never.onclick = () => {
+      Services.logins.setLoginSavingEnabled(login.origin, false);
+      showToast("Cold Fox will not ask again for " + host + ".");
+      this.hide();
+    };
+    this.pending = browser;
+    this.bar.hidden = false;
+    return { dismiss: () => this.hide() };
+  },
+
+  list() {
+    return Services.logins.getAllLogins();
+  },
+};

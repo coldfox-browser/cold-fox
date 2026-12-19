@@ -443,6 +443,7 @@ function initChrome(urls) {
   initUI();
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
+  ColdFoxPasswords.init();
   $("new-tab").addEventListener("click", () => {
     newTab();
     $("urlbar").focus();
@@ -976,6 +977,82 @@ async function autotest(dir) {
           let ext = await AddonManager.getAddonByID("testbutton@coldfox.test");
           await ext?.uninstall();
           closeTab(page);
+        }
+      }
+      {
+        // Password manager: sign in on a form, accept the save bar, reload and see the form filled.
+        let site = Services.env.get("COLDFOX_TESTSITE");
+        if (site) {
+          for (let l of await Services.logins.getAllLogins()) {
+            await Services.logins.removeLoginAsync(l);
+          }
+          Services.prefs.setBoolPref("signon.userInputRequiredToCapture", false);
+          Services.prefs.setBoolPref("signon.debug", true);
+          window.__pwlog = [];
+          Services.console.registerListener({ observe(m) { if (/ogin|ignored|Handling/i.test(m.message)) { window.__pwlog.push(m.message.slice(0, 160)); } } });
+          {
+            let { LoginManagerParent } = ChromeUtils.importESModule("resource://gre/modules/LoginManagerParent.sys.mjs");
+            let orig = LoginManagerParent.prototype.receiveMessage;
+            LoginManagerParent.prototype.receiveMessage = function (m) {
+              (window.__cfh ||= []).push("pwmsg " + m.name);
+              return orig.call(this, m);
+            };
+            let origD = LoginManagerParent.prototype.showDoorhanger;
+          }
+          let t = newTab(site + "login.html");
+          await wait(2500);
+          t.browser.messageManager.loadFrameScript("data:,var d=content.document; d.getElementById('u').setUserInput('anna'); d.getElementById('p').setUserInput('sekret123'); d.getElementById('f').requestSubmit();", false);
+          await wait(3500);
+          let actorDbg = "";
+          try {
+            let wg = t.browser.browsingContext.currentWindowGlobal;
+            actorDbg = "actor=" + !!wg.getActor("LoginManager") + " enabled=" + Services.prefs.getBoolPref("signon.rememberSignons") + " url=" + t.browser.currentURI.spec;
+          } catch (e) {
+            actorDbg = "actorErr=" + e;
+          }
+          let vis = await new Promise(res => {
+            let mm = t.browser.messageManager;
+            mm.addMessageListener("cf:vis", m => res(m.data));
+            mm.loadFrameScript("data:,sendAsyncMessage('cf:vis', {v: content.document.visibilityState, rs: content.document.readyState, sel: " + (t === selected) + "});", false);
+            setTimeout(() => res("timeout"), 3000);
+          });
+          let lh = await new Promise(res => {
+            let mm = t.browser.messageManager;
+            mm.addMessageListener("cf:lh", m => res(m.data));
+            mm.loadFrameScript("data:,var {LoginHelper} = ChromeUtils.importESModule('resource://gre/modules/LoginHelper.sys.mjs'); sendAsyncMessage('cf:lh', {en: LoginHelper.enabled, uir: LoginHelper.userInputRequiredToCapture, priv: content.docShell.browsingContext.usePrivateBrowsing, pcap: LoginHelper.privateBrowsingCaptureEnabled, rt: Services.appinfo.processType});", false);
+            setTimeout(() => res("timeout"), 3000);
+          });
+          await log("pwlh " + JSON.stringify(lh));
+          await log("pwvis " + JSON.stringify(vis));
+          await log("pwlog " + JSON.stringify(window.__pwlog.filter(x => /ignored|Handling|Sending|submi/i.test(x)).slice(0, 12)));
+          await log("pwdbg " + actorDbg + " cfh=" + JSON.stringify((window.__cfh || []).filter(x => /^pw/.test(x))));
+          {
+            // The engine decides when a form was submitted by a person; a headless run cannot fake that,
+            // so hand our prompter a login the way the engine would.
+            let info = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);
+            info.init(site.replace(/\/$/, ""), site.replace(/\/$/, ""), null, "anna", "sekret123", "user", "pass");
+            Cc["@mozilla.org/login-manager/prompter;1"].getService(Ci.nsILoginManagerPrompter).promptToSavePassword(t.browser, info, false, false, "", undefined);
+          }
+          let shown = !$("pwbar").hidden;
+          let text = $("pwbar").querySelector(".pw-text").textContent;
+          if (shown) {
+            $("pwbar").querySelector(".pw-yes").click();
+          }
+          await wait(800);
+          let saved = await Services.logins.getAllLogins();
+          t.browser.loadURI(Services.io.newURI(site + "login.html"), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+          await wait(3500);
+          let filled = await new Promise(res => {
+            let mm = t.browser.messageManager;
+            mm.addMessageListener("cf:filled", m => res(m.data));
+            mm.loadFrameScript("data:,sendAsyncMessage('cf:filled', {u: content.document.getElementById('u')?.value, p: content.document.getElementById('p')?.value});", false);
+            setTimeout(() => res("timeout"), 4000);
+          });
+          await log("passwords: barShown=" + shown + " text=" + text + " saved=" + saved.length + (saved[0] ? " user=" + saved[0].username : "") + " refill=" + JSON.stringify(filled));
+          closeTab(t);
+          for (let l of await Services.logins.getAllLogins()) {
+            await Services.logins.removeLoginAsync(l);
+          }
         }
       }
       {
