@@ -32,7 +32,7 @@ section{padding:36px 0}h2{font-size:34px;color:#fff;margin-bottom:18px}h3{font-s
 .gal{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}.gal figure{margin:0}.gal figcaption{color:#9FB6CC;margin-top:8px}
 .band{background:#12294A;border-radius:22px;padding:30px;display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:center}
 .page h1{font-size:48px;color:#fff;margin:56px 0 12px}.page p,.page li{color:#cfe6f7;margin-bottom:12px;max-width:760px}.page ul{padding-left:22px}
-.page table{border-collapse:collapse;margin:16px 0;width:100%;max-width:820px}.page td,.page th{border-bottom:1px solid #1d3a63;padding:10px 12px;text-align:left}.page th{color:#7DD3FC;font-family:'Space Grotesk',Inter,sans-serif}
+.page table{border-collapse:collapse;margin:16px 0;width:100%;max-width:820px}.page td,.page th{white-space:nowrap;border-bottom:1px solid #1d3a63;padding:10px 12px;text-align:left}.page th{color:#7DD3FC;font-family:'Space Grotesk',Inter,sans-serif}
 .bars{display:grid;gap:8px;max-width:820px;margin:12px 0 24px}.bar{display:grid;grid-template-columns:170px 1fr 80px;gap:12px;align-items:center;font-size:15px}.bar .bt{background:#12294A;border-radius:8px;height:18px;overflow:hidden}.bar .bt i{display:block;height:100%;background:#9FB6CC;border-radius:8px}.bar.me .bt i{background:#7DD3FC}.bar.me{color:#7DD3FC;font-weight:700}.bar b{text-align:right}.page tr.me td{color:#7DD3FC;font-weight:700}.note{background:#12294A;border-left:4px solid #7DD3FC;border-radius:10px;padding:12px 16px;color:#9FB6CC;margin:14px 0;max-width:760px}
 .langgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}.langgrid a{background:#12294A;border-radius:16px;padding:22px;font:600 20px 'Space Grotesk',Inter,sans-serif}.langgrid a:hover,.langgrid a.cur{outline:2px solid #7DD3FC}
 footer{margin-top:60px;border-top:1px solid #1d3a63;background:#0a1830}
@@ -118,12 +118,14 @@ page("features.html", "Features", sub("Features", "Funkcje", """
 <h3>Extensions</h3><p>Install Firefox extensions straight from addons.mozilla.org. Each one gets a memory limit, has a button on the toolbar and opens its popup.</p>
 <h3>Import</h3><p>Bring bookmarks, history and logins from about 40 browsers. Logins can only be copied from Firefox-based browsers.</p>
 <h3>Looks</h3><p>Dark, light and a Liquid glass theme in Apple style. A start page with clock, search, quick links, calendar, weather and notes.</p>
+<h3>AI agent link</h3><p>Connect an agent such as Claude so it can read the pages you have open. It can only look, it cannot click or type, it works only on your computer and it is off until you turn it on.</p>
 <h3>Settings</h3><p>A real settings page with categories and search, plus a short setup on first launch.</p>""", """
 <h3>Usypiające karty</h3><p>Nieużywane karty zasypiają i oddają pamięć. Kliknięcie je budzi. Pamięć zostaje niska nawet przy wielu kartach.</p>
 <h3>Blokada reklam i śledzenia</h3><p>Wbudowana, domyślnie włączona, bez rozszerzenia. Reklamy na stronach są ukrywane, a śledzenie blokowane.</p>
 <h3>Rozszerzenia</h3><p>Instaluj rozszerzenia Firefoksa prosto z addons.mozilla.org. Każde ma limit pamięci, przycisk na pasku i własne okienko.</p>
 <h3>Import</h3><p>Przenieś zakładki, historię i logowania z około 40 przeglądarek. Logowania da się skopiować tylko z przeglądarek opartych na Firefoksie.</p>
 <h3>Wygląd</h3><p>Ciemny, jasny i motyw Liquid glass w stylu Apple. Strona startowa z zegarem, wyszukiwarką, skrótami, kalendarzem, pogodą i notatkami.</p>
+<h3>Łącze z agentem AI</h3><p>Podłącz agenta, na przykład Claude, żeby mógł czytać otwarte strony. Może tylko patrzeć, nie klika ani nie pisze, działa tylko na Twoim komputerze i jest wyłączony, dopóki go nie włączysz.</p>
 <h3>Ustawienia</h3><p>Prawdziwa strona ustawień z kategoriami i wyszukiwarką oraz krótki kreator przy pierwszym uruchomieniu.</p>"""), "features.html")
 
 page("gallery.html", "Gallery", '''<div class="wrap page"><h1><span data-b="en">Gallery</span><span data-b="pl">Galeria</span></h1><div class="gal">

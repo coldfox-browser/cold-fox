@@ -23,6 +23,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Own start page with widgets, real Settings page, first-run setup wizard.
 - Import of bookmarks, history and logins from about 40 browsers.
 - Firefox WebExtensions: install from addons.mozilla.org, toolbar buttons with popups, per-extension memory limit.
+- AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default.
 - Own installer (Rust, `installer/`).
 
 ## Layout
