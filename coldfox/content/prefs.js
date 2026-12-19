@@ -1,0 +1,451 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+// The real Settings page (a tab of its own): categories on the left, a search
+// box, and one row per setting. The first-run wizard in settings.js is separate.
+
+const Prefs = {
+  category: "general",
+  query: "",
+  engines: [],
+  importSources: [],
+
+  CATEGORIES: [
+    { id: "general", label: "General", icon: "\uE713" },
+    { id: "appearance", label: "Appearance", icon: "\uE790" },
+    { id: "newtab", label: "New tab page", icon: "\uE80F" },
+    { id: "search", label: "Search", icon: "\uE721" },
+    { id: "privacy", label: "Privacy & security", icon: "\uE72E" },
+    { id: "tabs", label: "Tabs & memory", icon: "\uE7C4" },
+    { id: "extensions", label: "Extensions", icon: "\uEA86" },
+    { id: "import", label: "Import & data", icon: "\uE896" },
+  ],
+
+  // ----- controls -----
+  toggle(get, set) {
+    let b = el("button", { class: "pswitch", type: "button", role: "switch" }, el("i"));
+    const paint = () => {
+      b.toggleAttribute("on", !!get());
+      b.setAttribute("aria-checked", String(!!get()));
+    };
+    b.addEventListener("click", () => {
+      set(!get());
+      paint();
+    });
+    paint();
+    return b;
+  },
+
+  select(items, get, set) {
+    let box = el("div", { class: "pdd" });
+    let current = get();
+    let btn = el("button", { type: "button" });
+    const label = () => (items.find(x => String(x.value) === String(current)) || items[0]).label;
+    btn.textContent = label();
+    let menu = null;
+    const close = () => {
+      menu?.remove();
+      menu = null;
+      box.removeAttribute("open");
+      document.removeEventListener("mousedown", outside, true);
+    };
+    const outside = e => {
+      if (!box.contains(e.target)) {
+        close();
+      }
+    };
+    btn.addEventListener("click", () => {
+      if (menu) {
+        close();
+        return;
+      }
+      menu = el("div", { class: "pdmenu" }, ...items.map(it => {
+        let o = el("button", { type: "button", text: it.label });
+        o.toggleAttribute("on", String(it.value) === String(current));
+        o.addEventListener("click", () => {
+          current = it.value;
+          btn.textContent = label();
+          close();
+          Promise.resolve(set(it.value)).catch(console.error);
+        });
+        return o;
+      }));
+      box.append(menu);
+      box.setAttribute("open", "");
+      document.addEventListener("mousedown", outside, true);
+    });
+    box.append(btn);
+    return box;
+  },
+
+  radios(name, items, get, set) {
+    let box = el("div", { class: "pradios" });
+    let chosen = get();
+    for (let it of items) {
+      let input = el("input", { type: "radio", name });
+      input.checked = it.value === chosen;
+      input.addEventListener("change", () => {
+        chosen = it.value;
+        Promise.resolve(set(it.value)).catch(console.error);
+      });
+      box.append(el("label", {}, input, el("span", {}, el("b", { text: it.label }), it.hint ? el("em", { text: it.hint }) : "")));
+    }
+    return box;
+  },
+
+  button(label, onClick, cls = "") {
+    let b = el("button", { class: "pbtn " + cls, type: "button", text: label });
+    b.addEventListener("click", onClick);
+    return b;
+  },
+
+  input(placeholder, value = "", width = 260) {
+    let i = el("input", { type: "text", class: "pinput", placeholder, spellcheck: "false", style: "width:" + width + "px" });
+    i.value = value;
+    return i;
+  },
+
+  // A row: title and description on the left, the control on the right. A row with
+  // `wide` puts the control underneath (lists, long forms).
+  row(title, desc, control, wide = false) {
+    let r = el("div", { class: "prow" + (wide ? " wide" : "") },
+      el("div", { class: "ptext" }, el("b", { text: title }), desc ? el("span", { text: desc }) : ""),
+      el("div", { class: "pctl" }, control || ""));
+    r.dataset.text = (title + " " + (desc || "")).toLowerCase();
+    return r;
+  },
+
+  section(title, ...rows) {
+    return el("section", { class: "psection" }, el("h2", { text: title }), ...rows);
+  },
+
+  // ----- content of each category -----
+  build() {
+    const G = getSetting, S = setSetting;
+    const pref = (name, def) => ({
+      get: () => Services.prefs.getBoolPref(name, def),
+      set: v => Services.prefs.setBoolPref(name, v),
+    });
+    const home = pref => this.toggle(pref.get, pref.set);
+    const cats = {};
+
+    // General
+    let homepage = this.input("https://example.com", G("homepage"), 280);
+    homepage.addEventListener("change", () => S("homepage", homepage.value.trim()));
+    let defStatus = el("span", { class: "pstatus" });
+    const paintDefault = () => {
+      defStatus.textContent = ColdFoxDefault.available
+        ? (ColdFoxDefault.isDefault() ? "Cold Fox is your default browser." : "Cold Fox is not your default browser.")
+        : "Setting a default browser is only supported on Windows.";
+    };
+    paintDefault();
+    cats.general = [
+      this.section("Startup",
+        this.row("When Cold Fox opens", "", this.select([
+          { value: "newtab", label: "Show the start page" },
+          { value: "restore", label: "Open my tabs from last time" },
+          { value: "home", label: "Open my home page" },
+        ], () => G("startup"), v => S("startup", v))),
+        this.row("Home page", "The address used by the Home option above.", homepage)),
+      this.section("Default browser",
+        this.row("Make Cold Fox your default browser", "Links from other apps open here. Windows asks you to confirm.",
+          el("div", { class: "pstack" }, this.button("Make default", () => {
+            try {
+              ColdFoxDefault.register();
+              ColdFoxDefault.openWindowsSettings();
+              defStatus.textContent = "Windows Settings is open. Choose Cold Fox under Web browser.";
+            } catch (e) {
+              defStatus.textContent = "Could not register Cold Fox: " + e.message;
+            }
+          }, "primary"), defStatus))),
+      this.section("About",
+        this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", el("span", { class: "pstatus", text: "Version " + Services.appinfo.version }))),
+    ];
+
+    // Appearance
+    cats.appearance = [
+      this.section("Theme",
+        this.row("Theme", "Auto follows Windows. Liquid glass is a frosted, Apple-style look.", this.select([
+          { value: "auto", label: "Auto" },
+          { value: "dark", label: "Dark" },
+          { value: "light", label: "Light" },
+          { value: "glass", label: "Liquid glass" },
+        ], () => G("theme"), v => S("theme", v)))),
+      this.section("Layout",
+        this.row("Tab bar", "Where your tabs live.", this.select([
+          { value: "left", label: "Side" },
+          { value: "top", label: "Top" },
+        ], () => G("layout"), v => S("layout", v))),
+        this.row("Spacing", "How roomy the window feels.", this.select([
+          { value: "comfortable", label: "Comfortable" },
+          { value: "compact", label: "Compact" },
+        ], () => G("density"), v => S("density", v))),
+        this.row("Text size", "Size of Cold Fox's own text, not of web pages.", this.select([
+          { value: 90, label: "Small (90%)" },
+          { value: 100, label: "Normal (100%)" },
+          { value: 115, label: "Large (115%)" },
+          { value: 130, label: "Extra large (130%)" },
+        ], () => G("textSize"), v => S("textSize", v)))),
+      this.section("Sounds",
+        this.row("Interface sounds", "Small sounds for new tabs, sleeping tabs and bookmarks.", this.select([
+          { value: "off", label: "Off" },
+          { value: "low", label: "Quiet" },
+          { value: "normal", label: "Normal" },
+        ], () => G("sounds"), v => { S("sounds", v); sfx("done"); }))),
+    ];
+
+    // New tab page
+    let cityInput = this.input("Your city, for example Warsaw", Home.place()?.name || "", 240);
+    let cityStatus = el("span", { class: "pstatus", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
+    const saveCity = async () => {
+      cityStatus.textContent = "Looking up " + cityInput.value + "...";
+      cityStatus.textContent = await Home.setCity(cityInput.value);
+    };
+    cityInput.addEventListener("keydown", e => e.key === "Enter" && saveCity());
+    const widget = (name, title, desc) => this.row(title, desc, home(pref("coldfox.home." + name, true)));
+    cats.newtab = [
+      this.section("Widgets",
+        widget("clock", "Clock and greeting", "A big clock at the top."),
+        widget("search", "Search box", "Search or type an address."),
+        widget("links", "Quick links", "Your bookmarks and most recent sites."),
+        widget("calendar", "Calendar", "This month at a glance."),
+        widget("stats", "Browser stats", "Ads blocked, memory in use, sleeping tabs."),
+        widget("weather", "Weather", "Uses open-meteo.com. Only the city name is sent."),
+        widget("notes", "Notes", "A small notepad stored on this computer.")),
+      this.section("Weather city",
+        this.row("City", "Type a city and press Enter.", el("div", { class: "pstack" }, cityInput,
+          el("div", { class: "prow-inline" }, this.button("Save city", saveCity, "primary"), this.button("Forget city", () => {
+            Home.clearCity();
+            cityInput.value = "";
+            cityStatus.textContent = "City removed.";
+          })), cityStatus))),
+    ];
+
+    // Search
+    let engineName = this.input("Name, for example Ecosia", "", 200);
+    let engineUrl = this.input("Address with %s where your search goes", "", 280);
+    let engineStatus = el("span", { class: "pstatus" });
+    let engineSelect = this.engines.length
+      ? this.select(this.engines.map(e => ({ value: e.name, label: e.name })), () => SearchService.defaultEngine?.name, v => SearchService.setDefault(SearchService.getEngineByName(v), 0))
+      : el("span", { class: "pstatus", text: "No search engines available right now." });
+    cats.search = [
+      this.section("Search engine",
+        this.row("Default search engine", "Used when you type something that is not an address.", engineSelect)),
+      this.section("Add your own engine",
+        this.row("Name", "", engineName),
+        this.row("Address", "Use %s where the search words go, for example https://example.com/?q=%s.", engineUrl),
+        this.row("", "", el("div", { class: "pstack" }, this.button("Add engine", async () => {
+          try {
+            if (!engineName.value.trim() || !/^https?:\/\/.+%s/.test(engineUrl.value.trim())) {
+              engineStatus.textContent = "Enter a name and an https:// address that contains %s.";
+              return;
+            }
+            let engine = await SearchService.addUserEngine({ name: engineName.value.trim(), url: engineUrl.value.trim().replace("%s", "{searchTerms}") });
+            await SearchService.setDefault(engine, 0);
+            engineStatus.textContent = engineName.value.trim() + " added and set as default.";
+            engineName.value = "";
+            engineUrl.value = "";
+          } catch (e) {
+            engineStatus.textContent = "Could not add the engine: " + e.message;
+          }
+        }, "primary"), engineStatus))),
+    ];
+
+    // Privacy & security
+    let adStatus = el("span", { class: "pstatus", text: AdBlock.ruleCount + " filter rules active." });
+    cats.privacy = [
+      this.section("Tracking protection",
+        this.row("Protection level", "", this.radios("tracking", [
+          { value: "standard", label: "Standard", hint: "Block trackers that follow you across sites." },
+          { value: "strict", label: "Strict", hint: "Also isolate cookies per site. A few sites may break." },
+          { value: "off", label: "Off", hint: "No tracking protection." },
+        ], () => G("tracking"), v => S("tracking", v)), true),
+        this.row("Tell websites not to track me", "Sends the Global Privacy Control and Do Not Track signals.", this.toggle(() => G("gpc"), v => S("gpc", v)))),
+      this.section("Ads",
+        this.row("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory.", this.toggle(() => G("adblock"), v => S("adblock", v))),
+        this.row("Filter lists", "EasyList and EasyPrivacy.", el("div", { class: "pstack" }, this.button("Update filter lists", async () => {
+          adStatus.textContent = "Downloading lists...";
+          try {
+            adStatus.textContent = "Done. " + (await AdBlock.update()) + " filter rules active.";
+          } catch (e) {
+            adStatus.textContent = "Update failed: " + e.message;
+          }
+        }), adStatus))),
+      this.section("History and data",
+        this.row("Clear cookies and site data when Cold Fox closes", "Done the next time Cold Fox starts. Bookmarks and history stay.", this.toggle(() => G("clearOnExit"), v => S("clearOnExit", v)))),
+    ];
+
+    // Tabs & memory
+    cats.tabs = [
+      this.section("Sleeping tabs",
+        this.row("Put unused tabs to sleep after", "A sleeping tab frees its memory. Click it to wake it.", this.select([
+          { value: 1, label: "1 minute" },
+          { value: 3, label: "3 minutes" },
+          { value: 10, label: "10 minutes" },
+          { value: 0, label: "Never" },
+        ], () => G("sleep"), v => S("sleep", v))),
+        this.row("Tabs kept awake at once", "The rest fall asleep, oldest first.", this.select([
+          { value: 3, label: "3 tabs" },
+          { value: 5, label: "5 tabs" },
+          { value: 8, label: "8 tabs" },
+          { value: 0, label: "No limit" },
+        ], () => G("maxAwake"), v => S("maxAwake", v)))),
+    ];
+
+    // Extensions
+    let extList = el("div", { class: "pextlist" });
+    let extStatus = el("span", { class: "pstatus" });
+    const refreshExt = async () => {
+      let items = [];
+      try {
+        items = await ExtManager.list();
+      } catch (e) {
+        extStatus.textContent = "Could not read extensions: " + e.message;
+      }
+      extList.replaceChildren(...(items.length ? items.map(x => {
+        let note = x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        return el("div", { class: "pext" },
+          el("div", { class: "ptext" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })),
+          this.button(x.enabled ? "Turn off" : "Turn on", async () => {
+            await ExtManager.setEnabled(x.id, !x.enabled);
+            refreshExt();
+          }),
+          this.button("Remove", async () => {
+            if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
+              await ExtManager.remove(x.id);
+              refreshExt();
+            }
+          }));
+      }) : [el("p", { class: "pstatus", text: "No extensions yet." })]));
+    };
+    refreshExt();
+    const extConfirm = (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
+      lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions."));
+    const runExt = async p => {
+      try {
+        extStatus.textContent = "Working...";
+        extStatus.textContent = (await p).name + " added.";
+      } catch (e) {
+        extStatus.textContent = e.message;
+      }
+      refreshExt();
+    };
+    let extUrl = this.input("addons.mozilla.org address of the extension", "", 300);
+    cats.extensions = [
+      this.section("Installed", this.row("Your extensions", "Each one gets a memory limit; one that grows past it is switched off.", extList, true)),
+      this.section("Add an extension",
+        this.row("Find extensions", "Opens addons.mozilla.org. Press Add to Firefox on any extension there and Cold Fox installs it.", this.button("Browse extensions", openAmo, "primary")),
+        this.row("From an address", "Or paste the address of an extension's page.", el("div", { class: "pstack" }, extUrl,
+          this.button("Add from address", () => runExt(ExtManager.installFromUrl(extUrl.value, extConfirm)), "primary"))),
+        this.row("From a file", "An .xpi file you downloaded.", this.button("Choose a file...", () => {
+          let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+          fp.init(window.browsingContext, "Choose an extension", Ci.nsIFilePicker.modeOpen);
+          fp.appendFilter("Extensions (*.xpi)", "*.xpi");
+          fp.open(r => r === Ci.nsIFilePicker.returnOK && runExt(ExtManager.installFromFile(fp.file.path, extConfirm)));
+        })),
+        this.row("", "", extStatus)),
+      this.section("Limits",
+        this.row("Memory limit per extension", "Extensions over the limit are switched off.", this.select([
+          { value: 50, label: "50 MB (strict)" },
+          { value: 150, label: "150 MB (balanced)" },
+          { value: 300, label: "300 MB (relaxed)" },
+          { value: 0, label: "No limit" },
+        ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v))),
+        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as toolbar buttons, and will only partly work.", "")),
+    ];
+
+    // Import & data
+    let importStatus = el("span", { class: "pstatus" });
+    cats.import = [
+      this.section("Import from another browser",
+        ...(this.importSources.length ? this.importSources.map(src => this.row(src.label, "Bookmarks, history and logins (cookies). Logins can only be copied from Firefox-based browsers.",
+          this.button("Import", async () => {
+            importStatus.textContent = "Importing from " + src.label + "...";
+            try {
+              let r = await ColdFoxImport.run(src);
+              importStatus.textContent = "Imported " + r.bookmarks + " bookmarks, " + r.history + " history entries and " + r.cookies + " logins from " + src.label + ".";
+              renderBookmarks();
+            } catch (e) {
+              importStatus.textContent = "Import failed: " + e.message;
+            }
+          }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 40 more.", "")]),
+        this.row("", "", importStatus)),
+    ];
+    return cats;
+  },
+
+  // ----- page -----
+  async open() {
+    try {
+      await SearchService.init();
+      this.engines = await SearchService.getVisibleEngines();
+    } catch (e) {
+      this.engines = [];
+    }
+    try {
+      this.importSources = await ColdFoxImport.detect();
+    } catch (e) {
+      this.importSources = [];
+    }
+    this.render();
+  },
+
+  render() {
+    let root = $("prefs");
+    let cats = this.build();
+    let nav = el("nav", { class: "pnav" }, ...this.CATEGORIES.map(c => {
+      let b = el("button", { type: "button", class: "pnavitem" }, el("span", { class: "pico", text: c.icon }), el("span", { text: c.label }));
+      b.toggleAttribute("on", !this.query && c.id === this.category);
+      b.addEventListener("click", () => {
+        this.query = "";
+        this.category = c.id;
+        this.render();
+      });
+      return b;
+    }));
+    let search = el("input", { type: "search", class: "psearch", placeholder: "Find in Settings", spellcheck: "false", id: "prefs-search" });
+    search.value = this.query;
+    search.addEventListener("input", () => {
+      this.query = search.value.trim().toLowerCase();
+      this.paintBody(cats, body);
+      nav.querySelectorAll(".pnavitem").forEach((b, i) => b.toggleAttribute("on", !this.query && this.CATEGORIES[i].id === this.category));
+    });
+    let body = el("div", { class: "pbody" });
+    this.paintBody(cats, body);
+    root.replaceChildren(el("div", { class: "pwrap" },
+      el("aside", { class: "pside" }, el("h1", { text: "Settings" }), nav),
+      el("main", { class: "pmain" }, el("div", { class: "ptop" }, search), body)));
+    if (this.query) {
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+  },
+
+  paintBody(cats, body) {
+    body.replaceChildren();
+    let q = this.query;
+    if (!q) {
+      let c = this.CATEGORIES.find(x => x.id === this.category);
+      body.append(el("h1", { text: c.label }), ...cats[this.category]);
+      return;
+    }
+    let found = 0;
+    for (let c of this.CATEGORIES) {
+      for (let sec of cats[c.id]) {
+        let rows = [...sec.querySelectorAll(".prow")].filter(r => r.dataset.text.includes(q) || sec.firstChild.textContent.toLowerCase().includes(q));
+        if (!rows.length) {
+          continue;
+        }
+        found += rows.length;
+        sec.querySelectorAll(".prow").forEach(r => (r.hidden = !rows.includes(r)));
+        body.append(el("div", { class: "pcrumb", text: c.label }), sec);
+      }
+    }
+    if (!found) {
+      body.append(el("p", { class: "pstatus", text: "Nothing matches \u201c" + q + "\u201d." }));
+    }
+  },
+};

@@ -1,0 +1,763 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+// Keyboard shortcuts, context menus, find in page, zoom, tab strip gestures and
+// the "open in new tab" hook for pages. Everything here is Cold Fox's own.
+
+const { ColdFoxContextHook } = ChromeUtils.importESModule("resource:///modules/ContextParent.sys.mjs");
+
+const closedTabs = []; // for "reopen closed tab"
+const ZOOMS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 1.7, 2, 2.4, 3, 4, 5];
+
+function copyText(text) {
+  Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
+}
+
+// ---------- tab helpers ----------
+function selectOffset(delta) {
+  if (tabs.length < 2) {
+    return;
+  }
+  let i = tabs.indexOf(selected);
+  selectTab(tabs[(i + delta + tabs.length) % tabs.length]);
+}
+
+function selectNumber(n) {
+  selectTab(n >= 9 ? tabs[tabs.length - 1] : tabs[n - 1] || selected);
+}
+
+function reopenClosedTab() {
+  let c = closedTabs.pop();
+  if (c) {
+    newTab(c.url);
+  }
+}
+
+function duplicateTab(tab) {
+  newTab(tab.browser?.currentURI?.spec || tab.url);
+}
+
+function closeOthers(tab) {
+  for (let t of [...tabs]) {
+    if (t !== tab) {
+      closeTab(t);
+    }
+  }
+}
+
+function closeToTheRight(tab) {
+  let i = tabs.indexOf(tab);
+  for (let t of tabs.slice(i + 1)) {
+    closeTab(t);
+  }
+}
+
+function zoomBy(dir) {
+  let b = selected?.browser;
+  if (!b) {
+    return;
+  }
+  if (dir === 0) {
+    b.fullZoom = 1;
+    return;
+  }
+  let cur = b.fullZoom;
+  let i = ZOOMS.findIndex(z => z >= cur - 0.001);
+  i = dir > 0 ? (ZOOMS[i] > cur + 0.001 ? i : i + 1) : i - 1;
+  b.fullZoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))];
+  showToast(Math.round(b.fullZoom * 100) + "%");
+}
+
+let toastTimer = null;
+function showToast(text) {
+  let t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 1200);
+}
+
+function viewSource() {
+  let url = selected?.browser?.currentURI?.spec;
+  if (url && /^https?:/.test(url)) {
+    newTab("view-source:" + url);
+  }
+}
+
+function openNewWindow() {
+  Services.ww.openWindow(null, "chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820", null);
+}
+
+function openFile() {
+  let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+  fp.init(window.browsingContext, "Open file", Ci.nsIFilePicker.modeOpen);
+  fp.appendFilters(Ci.nsIFilePicker.filterHTML | Ci.nsIFilePicker.filterImages | Ci.nsIFilePicker.filterAll);
+  fp.open(r => {
+    if (r === Ci.nsIFilePicker.returnOK) {
+      newTab(Services.io.newFileURI(fp.file).spec);
+    }
+  });
+}
+
+function clearBrowsingData() {
+  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, cookies and cached files?")) {
+    return;
+  }
+  const C = Ci.nsIClearDataService;
+  Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+  ColdFoxStore.history = [];
+  ColdFoxStore._save("history");
+  showToast("Browsing data cleared");
+}
+
+// ---------- history panel ----------
+function toggleHistory() {
+  let box = $("bookmarks");
+  let showing = !box.hidden && box.dataset.kind === "history";
+  box.hidden = showing;
+  if (showing) {
+    return;
+  }
+  box.dataset.kind = "history";
+  box.querySelector("h2").textContent = "History";
+  let list = $("bookmarks-list");
+  let rows = ColdFoxStore.history.slice(0, 200).map(h => {
+    let row = el("div", { class: "row" }, el("span", { class: "t", text: h.title }), el("span", { class: "u", text: h.url }));
+    row.addEventListener("click", () => {
+      if (selected) {
+        wake(selected);
+        load(selected, h.url);
+      }
+      box.hidden = true;
+    });
+    return row;
+  });
+  list.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty", text: "Nothing here yet." })]));
+}
+
+function toggleBookmarksPanel() {
+  let box = $("bookmarks");
+  let showing = !box.hidden && box.dataset.kind !== "history";
+  box.hidden = showing;
+  if (!showing) {
+    box.dataset.kind = "bookmarks";
+    box.querySelector("h2").textContent = "Bookmarks";
+    renderBookmarks();
+  }
+}
+
+// ---------- find in page ----------
+let findText = "";
+function openFind() {
+  let bar = $("findbar");
+  bar.hidden = false;
+  $("find-input").focus();
+  $("find-input").select();
+}
+
+function closeFind() {
+  $("findbar").hidden = true;
+  try {
+    selected?.browser?.finder.removeSelection();
+    selected?.browser?.finder.highlight(false, "", false);
+  } catch (e) {
+    // no finder yet
+  }
+  selected?.browser?.focus();
+}
+
+function runFind(backwards, again) {
+  let b = selected?.browser;
+  let text = $("find-input").value;
+  if (!b || !text) {
+    $("find-count").textContent = "";
+    return;
+  }
+  let finder = b.finder;
+  if (!finder._cfListener) {
+    finder._cfListener = {
+      onFindResult(r) {
+        $("find-count").textContent = r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND ? "Not found" : "";
+        $("find-input").toggleAttribute("bad", r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND);
+      },
+      onMatchesCountResult(r) {
+        if (r.total > 0) {
+          $("find-count").textContent = r.current + " of " + r.total;
+        }
+      },
+      onHighlightFinished() {},
+      onCurrentSelection() {},
+      onFindbarClose() {},
+      onFindbarOpen() {},
+    };
+    finder.addResultListener(finder._cfListener);
+  }
+  if (again) {
+    finder.findAgain(text, backwards, false, false, false);
+  } else {
+    finder.fastFind(text, false, false);
+  }
+  finder.requestMatchesCount(text, { linksOnly: false, matchLimit: 1000 });
+}
+
+// ---------- context menus ----------
+function closeMenu() {
+  $("ctxmenu").hidden = true;
+}
+
+function showMenu(items, x, y) {
+  let menu = $("ctxmenu");
+  menu.replaceChildren(...items.map(it => {
+    if (it.sep) {
+      return el("div", { class: "sep" });
+    }
+    let b = el("button", { type: "button", class: "item", text: it.label });
+    if (it.hint) {
+      b.append(el("span", { class: "hint", text: it.hint }));
+    }
+    b.disabled = !!it.disabled;
+    b.addEventListener("click", () => {
+      closeMenu();
+      it.action();
+    });
+    return b;
+  }));
+  menu.hidden = false;
+  sfx("menu");
+  let w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
+  menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
+}
+
+function tabMenu(tab, e) {
+  let i = tabs.indexOf(tab);
+  showMenu([
+    { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
+    { sep: true },
+    { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
+    { label: "Duplicate tab", action: () => duplicateTab(tab) },
+    { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && tabs.length < 2, action: () => {
+      if (tab.sleeping) {
+        selectTab(tab);
+      } else {
+        if (tab === selected) {
+          selectTab(tabs[i === tabs.length - 1 ? i - 1 : i + 1]);
+        }
+        sleep(tab);
+      }
+    } },
+    { label: ColdFoxStore.isBookmarked(tab.url) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", action: () => {
+      ColdFoxStore.toggleBookmark(tab.title, tab.url);
+      renderStar();
+      renderBookmarks();
+    } },
+    { sep: true },
+    { label: "Close tab", hint: "Ctrl+W", action: () => closeTab(tab) },
+    { label: "Close other tabs", disabled: tabs.length < 2, action: () => closeOthers(tab) },
+    { label: "Close tabs to the right", disabled: i === tabs.length - 1, action: () => closeToTheRight(tab) },
+    { label: "Reopen closed tab", hint: "Ctrl+Shift+T", disabled: !closedTabs.length, action: reopenClosedTab },
+  ], e.clientX, e.clientY);
+}
+
+function pageMenu(browser, d) {
+  let x = d.screenX - window.mozInnerScreenX, y = d.screenY - window.mozInnerScreenY;
+  let cmd = name => browser.browsingContext.currentWindowGlobal?.getActor("ColdFoxContext").sendAsyncMessage("cmd", name);
+  let items = [];
+  if (d.linkURL) {
+    items.push(
+      { label: "Open link in new tab", action: () => newTab(d.linkURL, false) },
+      { label: "Copy link address", action: () => copyText(d.linkURL) },
+      { label: "Bookmark link", action: () => { ColdFoxStore.toggleBookmark(d.linkText, d.linkURL); renderBookmarks(); } },
+      { sep: true });
+  }
+  if (d.imageURL) {
+    items.push(
+      { label: "Open image in new tab", action: () => newTab(d.imageURL, false) },
+      { label: "Copy image address", action: () => copyText(d.imageURL) },
+      { sep: true });
+  }
+  if (d.editable) {
+    items.push(
+      { label: "Cut", hint: "Ctrl+X", action: () => cmd("cmd_cut") },
+      { label: "Copy", hint: "Ctrl+C", action: () => cmd("cmd_copy") },
+      { label: "Paste", hint: "Ctrl+V", action: () => cmd("cmd_paste") },
+      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
+      { sep: true });
+  } else if (d.selection) {
+    let short = d.selection.length > 28 ? d.selection.slice(0, 28) + "..." : d.selection;
+    items.push(
+      { label: "Copy", hint: "Ctrl+C", action: () => cmd("cmd_copy") },
+      { label: "Search for \u201c" + short + "\u201d", action: async () => newTab(await searchUrl(d.selection)) },
+      { sep: true });
+  }
+  if (!d.editable) {
+    items.push(
+      { label: "Back", hint: "Alt+\u2190", disabled: !browser.canGoBack, action: () => browser.goBack() },
+      { label: "Forward", hint: "Alt+\u2192", disabled: !browser.canGoForward, action: () => browser.goForward() },
+      { label: "Reload", hint: "Ctrl+R", action: () => browser.reload() },
+      { sep: true },
+      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
+      { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
+      { label: "Find in page", hint: "Ctrl+F", action: openFind },
+      { label: "View page source", hint: "Ctrl+U", action: viewSource });
+  }
+  showMenu(items, x, y);
+}
+
+// ---------- keyboard ----------
+function onKey(e) {
+  let ctrl = e.ctrlKey && !e.altKey;
+  let k = e.key;
+  let handled = true;
+  if (e.key === "Escape") {
+    if (!$("ctxmenu").hidden) {
+      closeMenu();
+    } else if (!$("findbar").hidden) {
+      closeFind();
+    } else if (!$("bookmarks").hidden) {
+      $("bookmarks").hidden = true;
+    } else {
+      handled = false;
+      selected?.browser?.stop();
+    }
+  } else if (k === "F5" || (ctrl && !e.shiftKey && k.toLowerCase() === "r")) {
+    selected?.browser?.reload();
+  } else if ((ctrl && e.shiftKey && k.toLowerCase() === "r") || (ctrl && k === "F5")) {
+    selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
+  } else if (k === "F6" || k === "F4" && e.altKey || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
+    $("urlbar").focus();
+  } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {
+    selected?.browser?.goBack();
+  } else if (e.altKey && !e.ctrlKey && k === "ArrowRight") {
+    selected?.browser?.goForward();
+  } else if (e.altKey && !e.ctrlKey && k === "Home") {
+    load(selected, getSetting("homepage"));
+  } else if (k === "F11") {
+    window.fullScreen = !window.fullScreen;
+  } else if (k === "F3" || (ctrl && k.toLowerCase() === "g")) {
+    if ($("find-input").value) {
+      runFind(e.shiftKey, true);
+    } else {
+      openFind();
+    }
+  } else if (k === "F12") {
+    showToast("Developer tools are not in Cold Fox yet");
+  } else if (!ctrl) {
+    handled = false;
+  } else if (!e.shiftKey && k.toLowerCase() === "t") {
+    newTab();
+    $("urlbar").focus();
+  } else if (e.shiftKey && k.toLowerCase() === "t") {
+    reopenClosedTab();
+  } else if (!e.shiftKey && (k.toLowerCase() === "w" || k === "F4")) {
+    if (selected) {
+      closeTab(selected);
+    }
+  } else if (e.shiftKey && k.toLowerCase() === "w") {
+    window.close();
+  } else if (k === "Tab" || k === "PageDown" || k === "PageUp") {
+    selectOffset(k === "PageUp" || (k === "Tab" && e.shiftKey) ? -1 : 1);
+  } else if (/^[1-9]$/.test(k) && !e.shiftKey) {
+    selectNumber(Number(k));
+  } else if (!e.shiftKey && k.toLowerCase() === "d") {
+    $("star").click();
+  } else if (e.shiftKey && k.toLowerCase() === "o") {
+    toggleBookmarksPanel();
+  } else if (!e.shiftKey && k.toLowerCase() === "h") {
+    toggleHistory();
+  } else if (e.shiftKey && k === "Delete") {
+    clearBrowsingData();
+  } else if (!e.shiftKey && k.toLowerCase() === "f") {
+    openFind();
+  } else if (!e.shiftKey && k.toLowerCase() === "u") {
+    viewSource();
+  } else if (!e.shiftKey && k.toLowerCase() === "n") {
+    openNewWindow();
+  } else if (!e.shiftKey && k.toLowerCase() === "o") {
+    openFile();
+  } else if (k === "," ) {
+    openSettings();
+  } else if (k === "+" || k === "=" ) {
+    zoomBy(1);
+  } else if (k === "-" || k === "_") {
+    zoomBy(-1);
+  } else if (k === "0") {
+    zoomBy(0);
+  } else {
+    handled = false;
+  }
+  if (handled) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}
+
+// ---------- pages that open new tabs (target=_blank, window.open) ----------
+function installBrowserDOMWindow() {
+  const NB = Ci.nsIBrowserDOMWindow;
+  const open = (uri, params, withLoad, nextRemoteTabId) => {
+    let tab = newTab(null, where !== NB.OPEN_NEWTAB_BACKGROUND, {
+      nextRemoteTabId,
+      openWindowInfo: params?.openWindowInfo,
+      noLoad: !withLoad,
+    });
+    if (withLoad && uri) {
+      tab.browser.loadURI(uri, { triggeringPrincipal: params?.triggeringPrincipal || SYSTEM_PRINCIPAL });
+    }
+    return tab.browser;
+  };
+  let where = NB.OPEN_NEWTAB;
+  window.browserDOMWindow = {
+    QueryInterface: ChromeUtils.generateQI(["nsIBrowserDOMWindow"]),
+    createContentWindow() {
+      throw Components.Exception("Popups open as tabs", Cr.NS_ERROR_NOT_IMPLEMENTED);
+    },
+    createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
+      where = w;
+      return open(uri, params, false, nextRemoteTabId);
+    },
+    openURI(uri, info, w) {
+      where = w;
+      return open(uri, info, true).contentWindow ?? null;
+    },
+    openURIInFrame(uri, params, w) {
+      where = w;
+      return open(uri, params, true);
+    },
+    canClose() {
+      return true;
+    },
+    get tabCount() {
+      return tabs.length;
+    },
+  };
+}
+
+// ---------- wiring ----------
+function initUI() {
+  window.addEventListener("keydown", onKey, true);
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#ctxmenu")) {
+      closeMenu();
+    }
+  });
+  window.addEventListener("blur", closeMenu);
+  $("find-input").addEventListener("input", () => runFind(false, false));
+  $("find-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      runFind(e.shiftKey, true);
+      e.preventDefault();
+    }
+  });
+  $("find-prev").addEventListener("click", () => runFind(true, true));
+  $("find-next").addEventListener("click", () => runFind(false, true));
+  $("find-close").addEventListener("click", closeFind);
+  document.addEventListener("click", e => {
+    if (e.target.closest("button")) {
+      sfx("tick");
+    }
+  }, true);
+  $("tabs").addEventListener("contextmenu", e => {
+    let node = e.target.closest(".tab");
+    let tab = tabs.find(t => t.node === node);
+    if (tab) {
+      e.preventDefault();
+      tabMenu(tab, e);
+    }
+  });
+  // Middle button closes a tab; the wheel over the strip switches tabs.
+  $("tabs").addEventListener("auxclick", e => {
+    let node = e.target.closest(".tab");
+    let tab = tabs.find(t => t.node === node);
+    if (e.button === 1 && tab) {
+      e.preventDefault();
+      closeTab(tab);
+    } else if (e.button === 1 && e.target.closest("#tabs") && !e.target.closest("#new-tab")) {
+      newTab();
+    }
+  });
+  $("tabs").addEventListener("wheel", e => {
+    e.preventDefault();
+    selectOffset((e.deltaY || e.deltaX) > 0 ? 1 : -1);
+  }, { passive: false });
+  // Ctrl + wheel on the page zooms.
+  $("content").addEventListener("wheel", e => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1 : -1);
+    }
+  }, { passive: false });
+  installBrowserDOMWindow();
+  try {
+    ChromeUtils.registerWindowActor("ColdFoxContext", {
+      parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },
+      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {} } },
+      allFrames: true,
+      remoteTypes: ["web"],
+      safeForUntrustedWebProcess: true,
+    });
+  } catch (e) {
+    // already registered by another window
+  }
+  ColdFoxContextHook.onMenu = (browser, data) => {
+    if (selected?.browser === browser) {
+      pageMenu(browser, data);
+    }
+  };
+}
+
+// ---------- sounds (small synthesized sounds, no audio files) ----------
+let audioCtx = null;
+let uiReady = false;
+const SOUNDS = {
+  newtab: [[660, 0, 0.09], [990, 0.06, 0.12]],
+  close: [[560, 0, 0.07], [380, 0.05, 0.1]],
+  sleep: [[1568, 0, 0.14], [1175, 0.1, 0.18], [880, 0.2, 0.3]],
+  wake: [[740, 0, 0.1], [1109, 0.08, 0.16]],
+  bookmark: [[880, 0, 0.08], [1319, 0.07, 0.1], [1760, 0.14, 0.18]],
+  tick: [[1250, 0, 0.04]],
+  done: [[523, 0, 0.1], [659, 0.09, 0.1], [784, 0.18, 0.1], [1047, 0.27, 0.25]],
+  menu: [[900, 0, 0.04]],
+};
+
+function sfx(name) {
+  let level = Services.prefs.getStringPref("coldfox.sounds", "low");
+  // Automated tests and benchmarks must stay silent.
+  if (Services.env.exists("COLDFOX_AUTOTEST") || Services.env.exists("COLDFOX_BENCH")) {
+    return;
+  }
+  if (level === "off" || !uiReady || !SOUNDS[name]) {
+    return;
+  }
+  try {
+    audioCtx ||= new AudioContext();
+    let vol = level === "normal" ? 0.16 : 0.07;
+    let t0 = audioCtx.currentTime;
+    for (let [freq, at, len] of SOUNDS[name]) {
+      let osc = audioCtx.createOscillator();
+      let gain = audioCtx.createGain();
+      osc.type = name === "sleep" || name === "bookmark" ? "triangle" : "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t0 + at);
+      gain.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len + 0.05);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t0 + at);
+      osc.stop(t0 + at + len + 0.08);
+    }
+  } catch (e) {
+    // no audio device: stay silent
+  }
+}
+
+
+// ---------- extensions button ----------
+const AMO_URL = "https://addons.mozilla.org/firefox/";
+
+function openAmo() {
+  newTab(AMO_URL);
+}
+
+async function extensionsMenu() {
+  let items = [];
+  try {
+    for (let x of await ExtManager.list()) {
+      items.push({ label: x.name, hint: x.enabled ? x.mb + " MB" : "off", action: () => {
+        Prefs.category = "extensions";
+        Prefs.query = "";
+        openSettings();
+        Prefs.render?.();
+      } });
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  if (!items.length) {
+    items.push({ label: "No extensions yet", disabled: true, action() {} });
+  }
+  items.push({ sep: true },
+    { label: "Add extensions", hint: "addons.mozilla.org", action: openAmo },
+    { label: "Manage extensions", action: () => {
+      Prefs.category = "extensions";
+      Prefs.query = "";
+      openSettings();
+      Prefs.render();
+    } });
+  let r = $("ext-btn").getBoundingClientRect();
+  showMenu(items, r.left - 140, r.bottom + 6);
+}
+
+window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener("click", extensionsMenu));
+
+
+// ---------- extension toolbar buttons and their popups ----------
+let extActionsSig = "";
+let extPopup = null;
+
+function renderExtActions() {
+  let box = document.getElementById("ext-actions");
+  if (!box) {
+    return;
+  }
+  let list = [];
+  for (let api of ExtBridge.actions.values()) {
+    try {
+      list.push({ api, d: api.describe(selected) });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  let sig = JSON.stringify(list.map(x => x.d));
+  if (sig === extActionsSig) {
+    return;
+  }
+  extActionsSig = sig;
+  box.replaceChildren(...list.map(({ api, d }) => {
+    let b = el("button", { type: "button", class: "extact", title: d.title, "data-ext": d.id });
+    b.disabled = !d.enabled;
+    if (d.iconUrl) {
+      b.append(el("img", { src: d.iconUrl, alt: "" }));
+    } else {
+      b.append(el("span", { class: "extletter", text: (d.name || "?")[0].toUpperCase() }));
+    }
+    if (d.badge) {
+      let badge = el("span", { class: "extbadge", text: d.badge });
+      badge.style.background = d.badgeBg;
+      badge.style.color = d.badgeFg;
+      b.append(badge);
+    }
+    b.addEventListener("click", () => clickExtAction(api, b));
+    return b;
+  }));
+}
+
+function clickExtAction(api, anchor) {
+  if (!selected) {
+    return;
+  }
+  let wasOpen = extPopup && extPopup.id === api.extension.id;
+  closeExtPopup();
+  if (wasOpen) {
+    return;
+  }
+  let url;
+  try {
+    url = api.click(selected, { button: 0, modifiers: [] });
+  } catch (e) {
+    console.error(e);
+    return;
+  }
+  if (url) {
+    openExtPopup(api.extension, url, anchor);
+  }
+}
+
+function openActionPopupById(id) {
+  let api = ExtBridge.actions.get(id);
+  let anchor = document.querySelector('.extact[data-ext="' + id + '"]');
+  if (api && anchor && selected) {
+    let url = api.action.getPopupUrl(selected);
+    if (url) {
+      openExtPopup(api.extension, url, anchor);
+    }
+  }
+}
+
+function closeExtPopup() {
+  if (!extPopup) {
+    return;
+  }
+  let p = extPopup;
+  extPopup = null;
+  try {
+    p.browser.remove();
+  } catch (e) {}
+  p.panel.remove();
+}
+
+async function openExtPopup(extension, url, anchor) {
+  try {
+    await openExtPopupInner(extension, url, anchor);
+  } catch (e) {
+    window.__popupErr = String(e) + " @ " + url;
+    console.error("popup failed", e);
+  }
+}
+
+async function openExtPopupInner(extension, url, anchor) {
+  let panel = el("div", { id: "extpopup" });
+  let browser = document.createXULElement("browser");
+  browser.setAttribute("type", "content");
+  browser.setAttribute("disableglobalhistory", "true");
+  browser.setAttribute("messagemanagergroup", "webext-browsers");
+  browser.setAttribute("webextension-view-type", "popup");
+  browser.setAttribute("transparent", "true");
+  browser.setAttribute("forcemessagemanager", "true");
+  browser.setAttribute("initialBrowsingContextGroupId", extension.policy.browsingContextGroupId);
+  if (extension.remote) {
+    browser.setAttribute("remote", "true");
+    browser.setAttribute("remoteType", extension.remoteType);
+    browser.setAttribute("maychangeremoteness", "true");
+  }
+  panel.append(browser);
+  document.documentElement.append(panel);
+  let r = anchor.getBoundingClientRect();
+  panel.style.top = r.bottom + 6 + "px";
+  panel.style.right = Math.max(8, window.innerWidth - r.right - 60) + "px";
+  let state = { id: extension.id, panel, browser };
+  extPopup = state;
+  panel.hidden = false;
+  if (extension.remote) {
+    await new Promise(res => browser.addEventListener("XULFrameLoaderCreated", res, { once: true }));
+  } else {
+    browser.contentWindow;
+    for (let i = 0; i < 20 && !browser.messageManager; i++) {
+      await new Promise(res => setTimeout(res, 50));
+    }
+  }
+  if (extPopup !== state || !browser.messageManager) {
+    window.__popupErr = "aborted: current=" + (extPopup === state) + " mm=" + !!browser.messageManager + " remote=" + extension.remote;
+    return;
+  }
+  ExtensionParent.apiManager.emit("extension-browser-inserted", browser);
+  let mm = browser.messageManager;
+  mm.addMessageListener("Extension:BrowserResized", {
+    receiveMessage({ data }) {
+      browser.style.width = Math.min(800, data.width) + "px";
+      browser.style.height = Math.min(600, data.height) + "px";
+    },
+  });
+  mm.loadFrameScript("chrome://extensions/content/ext-browser-content.js", false, true);
+  mm.sendAsyncMessage("Extension:InitBrowser", {
+    allowScriptsToClose: true,
+    blockParser: false,
+    fixedWidth: false,
+    maxWidth: 800,
+    maxHeight: 600,
+    stylesheets: [],
+  });
+  window.__popupErr = "loading " + url + " remote=" + extension.remote + " ready=" + browser.isConnectedAndReady;
+  browser.fixupAndLoadURIString(url, { triggeringPrincipal: extension.principal });
+  browser.addEventListener("DOMWindowClose", closeExtPopup);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  ExtBridge.onActions(() => {
+    extActionsSig = "";
+    renderExtActions();
+  });
+  renderExtActions();
+});
+window.addEventListener("mousedown", e => {
+  if (extPopup && !e.target.closest?.("#extpopup, .extact")) {
+    closeExtPopup();
+  }
+}, true);
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape" && extPopup) {
+    closeExtPopup();
+  }
+}, true);

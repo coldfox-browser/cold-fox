@@ -1,0 +1,237 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Cold Fox extension manager: install (file or addons.mozilla.org page),
+// enable/disable/remove, and a memory limit per extension. Extensions that grow
+// past the limit are switched off, so one extension cannot eat the browser.
+
+const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+
+const { setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+
+const PREF_LIMIT = "coldfox.ext.limitMB";
+const AMO_PAGE = /^https:\/\/addons\.mozilla\.org\/(?:[\w-]+\/)?(?:firefox\/)?addon\/([^/?#]+)/i;
+
+const PERMISSION_TEXT = {
+  tabs: "See which tabs are open",
+  history: "Read your browsing history",
+  bookmarks: "Read and change bookmarks",
+  downloads: "Download files",
+  cookies: "Read and change cookies",
+  webRequest: "Watch and change network requests",
+  webRequestBlocking: "Block or change network requests",
+  clipboardWrite: "Copy to the clipboard",
+  clipboardRead: "Read the clipboard",
+  notifications: "Show notifications",
+  geolocation: "Know your location",
+  management: "Manage other extensions",
+  nativeMessaging: "Talk to programs on your computer",
+  proxy: "Control proxy settings",
+  privacy: "Change privacy settings",
+};
+
+export const ExtManager = {
+  paused: new Map(), // id -> MB it used when it was switched off
+  onPaused: null, // callback(name, mb)
+  _timer: null,
+
+  get limitMB() {
+    return Services.prefs.getIntPref(PREF_LIMIT, 150);
+  },
+
+  start() {
+    if (!this._timer) {
+      this._timer = setInterval(() => this.enforce().catch(console.error), 60000);
+    }
+  },
+
+  _isUserExtension(a) {
+    return a.type === "extension" && !a.isBuiltin && !a.isSystem && a.id !== "default-theme@mozilla.org";
+  },
+
+  async list() {
+    let usage = await this.measure();
+    let all = (await AddonManager.getAddonsByTypes(["extension"])).filter(a => this._isUserExtension(a));
+    return all.map(a => ({
+      id: a.id,
+      name: a.name,
+      version: a.version,
+      enabled: a.isActive,
+      mb: Math.round((usage.get(a.id) || 0) / 1048576),
+      pausedMB: this.paused.get(a.id) || 0,
+    }));
+  },
+
+  // Memory in bytes used by each running extension's own pages (background etc).
+  measure() {
+    return new Promise(resolve => {
+      let mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
+      let bytes = new Map();
+      mgr.getReports(
+        {
+          callback(process, path, kind, units, amount) {
+            let m = /^explicit\/window-objects\/top\(moz-extension:[\\/]{1,2}([0-9a-f-]+)[\\/]/.exec(path);
+            if (!m) {
+              return;
+            }
+            let id = WebExtensionPolicy.getByHostname(m[1])?.id;
+            if (id) {
+              bytes.set(id, (bytes.get(id) || 0) + amount);
+            }
+          },
+        },
+        null,
+        { callback() { resolve(bytes); } },
+        null,
+        false
+      );
+    });
+  },
+
+  // Switches off every extension that is above the limit. Returns their names.
+  async enforce() {
+    let limit = this.limitMB;
+    if (limit <= 0) {
+      return [];
+    }
+    let usage = await this.measure();
+    let stopped = [];
+    for (let [id, bytes] of usage) {
+      let mb = Math.round(bytes / 1048576);
+      if (mb <= limit) {
+        continue;
+      }
+      let addon = await AddonManager.getAddonByID(id);
+      if (addon && this._isUserExtension(addon) && addon.isActive) {
+        this.paused.set(id, mb);
+        console.log("ColdFox: disabling " + addon.name);
+        await addon.disable();
+        console.log("ColdFox: disabled " + addon.name);
+        stopped.push(addon.name);
+        this.onPaused?.(addon.name, mb);
+      }
+    }
+    return stopped;
+  },
+
+  async setEnabled(id, on) {
+    let addon = await AddonManager.getAddonByID(id);
+    if (!addon) {
+      return;
+    }
+    if (on) {
+      this.paused.delete(id);
+      await addon.enable();
+    } else {
+      await addon.disable();
+    }
+  },
+
+  async remove(id) {
+    let addon = await AddonManager.getAddonByID(id);
+    await addon?.uninstall();
+    this.paused.delete(id);
+  },
+
+  permissionLines(addon) {
+    return this.permissionLinesFrom(addon.userPermissions || {});
+  },
+
+  permissionLinesFrom(p) {
+    let lines = [];
+    for (let o of p.origins || []) {
+      lines.push(/^(<all_urls>|\*:\/\/\*\/\*|https?:\/\/\*\/\*)$/.test(o) ? "Read and change data on all websites" : "Access data on " + o.replace(/^\*:\/\//, "").replace(/\/\*$/, ""));
+    }
+    for (let perm of p.permissions || []) {
+      if (PERMISSION_TEXT[perm]) {
+        lines.push(PERMISSION_TEXT[perm]);
+      }
+    }
+    return [...new Set(lines)];
+  },
+
+  // Installs started from a web page (the "Add to Firefox" button on addons.mozilla.org).
+  // ui = { confirm(name, lines) -> Promise<boolean>, added(name), failed(text) }
+  watchWebInstalls(ui) {
+    if (this._watching) {
+      return;
+    }
+    this._watching = true;
+    Services.obs.addObserver({
+      observe: (subject, topic) => {
+        if (topic === "webextension-permission-prompt") {
+          let { info } = subject.wrappedJSObject;
+          let name = info.addon?.name || "this extension";
+          let lines = this.permissionLinesFrom(info.permissions || info.addon?.installPermissions || {});
+          Promise.resolve(ui.confirm(name, lines)).then(ok => (ok ? info.resolve() : info.reject()), () => info.reject());
+        } else if (topic === "addon-install-failed") {
+          ui.failed("The extension could not be installed.");
+        }
+      },
+    }, "webextension-permission-prompt");
+    Services.obs.addObserver({ observe: () => ui.failed("The extension could not be installed.") }, "addon-install-failed");
+    AddonManager.addInstallListener({
+      onInstallEnded: (install, addon) => {
+        if (addon && addon.type === "extension") {
+          ui.added(addon.name);
+        }
+      },
+    });
+  },
+
+  // confirm(name, lines) -> Promise<boolean> asks the user before anything is installed.
+  async _install(install, confirm) {
+    install.promptHandler = async info => {
+      let ok = await confirm(info.addon.name, this.permissionLines(info.addon));
+      if (!ok) {
+        throw undefined; // cancels the install
+      }
+    };
+    return new Promise((resolve, reject) => {
+      install.addListener({
+        onInstallEnded(i, addon) {
+          resolve(addon);
+        },
+        onInstallCancelled() {
+          reject(new Error("Cancelled"));
+        },
+        onInstallFailed(i) {
+          reject(new Error("Install failed (code " + i.error + ")"));
+        },
+        onDownloadFailed(i) {
+          reject(new Error("Download failed"));
+        },
+      });
+      install.install();
+    });
+  },
+
+  async installFromFile(path, confirm) {
+    let file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    file.initWithPath(path);
+    let install = await AddonManager.getInstallForFile(file);
+    return this._install(install, confirm);
+  },
+
+  // Accepts an addons.mozilla.org page address or a direct .xpi address.
+  async installFromUrl(text, confirm) {
+    let url = text.trim();
+    let m = AMO_PAGE.exec(url);
+    if (m) {
+      let res = await fetch("https://addons.mozilla.org/api/v5/addons/addon/" + m[1] + "/");
+      if (!res.ok) {
+        throw new Error("Extension not found on addons.mozilla.org");
+      }
+      url = (await res.json()).current_version?.file?.url;
+      if (!url) {
+        throw new Error("No download found for this extension");
+      }
+    }
+    if (!/^https:\/\/.+\.xpi(\?.*)?$/i.test(url) && !m) {
+      throw new Error("Use an addons.mozilla.org page address or an https link to an .xpi file");
+    }
+    let install = await AddonManager.getInstallForURL(url, { telemetryInfo: { source: "coldfox" } });
+    return this._install(install, confirm);
+  },
+};

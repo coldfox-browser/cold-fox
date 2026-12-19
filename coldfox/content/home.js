@@ -1,0 +1,357 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+// Cold Fox start page. It is drawn by the browser itself, so a "New tab" costs
+// no page process and no memory beyond a few elements.
+
+const WEATHER_CODES = {
+  0: "Clear sky", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Rime fog",
+  51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
+  66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+  80: "Rain showers", 81: "Rain showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers",
+  95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail",
+};
+
+const Home = {
+  timer: null,
+  ticks: 0,
+  flushed: 0,
+
+  on(name, def = true) {
+    return Services.prefs.getBoolPref("coldfox.home." + name, def);
+  },
+
+  greeting(d) {
+    let h = d.getHours();
+    return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  },
+
+  show() {
+    this.build();
+    clearInterval(this.timer);
+    this.ticks = 0;
+    this.timer = setInterval(() => this.tick(), 1000);
+    this.tick();
+    this.refreshWeather();
+  },
+
+  hide() {
+    clearInterval(this.timer);
+    this.timer = null;
+  },
+
+  // Blocked-ads counter is stored across sessions.
+  flushStats() {
+    let delta = AdBlock.blocked - this.flushed;
+    if (delta > 0) {
+      let total = Services.prefs.getIntPref("coldfox.stats.blocked", 0) + delta;
+      Services.prefs.setIntPref("coldfox.stats.blocked", total);
+      this.flushed = AdBlock.blocked;
+    }
+  },
+
+  lifetimeBlocked() {
+    return Services.prefs.getIntPref("coldfox.stats.blocked", 0) + (AdBlock.blocked - this.flushed);
+  },
+
+  topSites() {
+    let seen = new Set();
+    let out = [];
+    for (let it of [...ColdFoxStore.bookmarks, ...ColdFoxStore.history]) {
+      let u;
+      try {
+        u = new URL(it.url);
+      } catch (e) {
+        continue;
+      }
+      if (seen.has(u.host)) {
+        continue;
+      }
+      seen.add(u.host);
+      out.push({ url: it.url, host: u.host.replace(/^www\./, "") });
+      if (out.length >= 10) {
+        break;
+      }
+    }
+    return out;
+  },
+
+  // Real site icon: the site's own /favicon.ico, fetched once and kept in memory.
+  iconCache: new Map(),
+  favicon(site, ico) {
+    let origin = new URL(site.url).origin;
+    const use = src => {
+      ico.textContent = "";
+      ico.style.background = "rgba(255,255,255,.92)";
+      ico.append(el("img", { src, alt: "", class: "fav" }));
+    };
+    if (this.iconCache.has(origin)) {
+      if (this.iconCache.get(origin)) {
+        use(this.iconCache.get(origin));
+      }
+      return;
+    }
+    const tryImg = src => new Promise(res => {
+      let img = new Image();
+      img.onload = () => res(img.naturalWidth >= 16 ? src : null);
+      img.onerror = () => res(null);
+      img.src = src;
+    });
+    (async () => {
+      let found = await tryImg(origin + "/favicon.ico");
+      if (!found) {
+        // No icon at the usual place: read the icon the page itself declares.
+        try {
+          let res = await fetch(site.url, { credentials: "omit", signal: AbortSignal.timeout(6000) });
+          let doc = new DOMParser().parseFromString((await res.text()).slice(0, 300000), "text/html");
+          let links = [...doc.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="shortcut icon"]')];
+          let size = l => parseInt((l.getAttribute("sizes") || "0").split("x")[0], 10) || 0;
+          links.sort((x, y) => size(y) - size(x));
+          for (let l of links) {
+            let href = l.getAttribute("href");
+            if (!href) {
+              continue;
+            }
+            let abs = new URL(href, res.url || site.url).href;
+            if (/^https?:|^data:image/.test(abs) && (found = await tryImg(abs))) {
+              break;
+            }
+          }
+        } catch (e) {
+          // offline or blocked: keep the letter
+        }
+      }
+      this.iconCache.set(origin, found);
+      if (found && ico.isConnected) {
+        use(found);
+      }
+    })();
+  },
+
+  card(title, cls, ...kids) {
+    return el("section", { class: "card " + cls }, el("h3", { text: title }), ...kids);
+  },
+
+  build() {
+    let root = $("home");
+    let parts = [];
+    if (this.on("clock")) {
+      parts.push(el("div", { class: "hero" },
+        el("div", { id: "home-greet", class: "greet" }),
+        el("div", { id: "home-time", class: "time" }),
+        el("div", { id: "home-date", class: "date" })));
+    }
+    if (this.on("search")) {
+      let input = el("input", { id: "home-search", type: "text", spellcheck: "false", placeholder: "Search the web or type an address" });
+      input.addEventListener("keydown", async e => {
+        if (e.key === "Enter" && input.value.trim()) {
+          let url = await resolveInput(input.value);
+          if (url && selected) {
+            load(selected, url);
+          }
+        }
+      });
+      parts.push(el("div", { class: "searchrow" }, el("img", { src: "chrome://branding/content/about-logo.svg", alt: "" }), input));
+      SearchService.init().then(() => {
+        input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
+      }).catch(() => {});
+      setTimeout(() => input.focus(), 50);
+    }
+    let grid = el("div", { class: "grid" });
+    if (this.on("links")) {
+      let sites = this.topSites();
+      let tiles = sites.length ? el("div", { class: "tiles" }, ...sites.map(s => {
+        let hue = [...s.host].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+        let ico = el("span", { class: "ico", text: s.host[0].toUpperCase(), style: "background: hsl(" + hue + " 55% 42%)" });
+        let t = el("button", { class: "tile", type: "button", title: s.url },
+          ico,
+          el("span", { class: "lbl", text: s.host }));
+        t.addEventListener("click", () => load(selected, s.url));
+        this.favicon(s, ico);
+        return t;
+      })) : el("p", { class: "empty", text: "Sites you visit and bookmark will show up here." });
+      let links = this.card("Quick links", "w-links", tiles);
+      links.classList.add("wide");
+      grid.append(links);
+    }
+    if (this.on("calendar")) {
+      grid.append(this.calendar());
+    }
+    if (this.on("stats")) {
+      grid.append(this.card("Your browser", "w-stats", el("div", { class: "statrow" },
+        el("div", { class: "stat" }, el("b", { id: "stat-blocked", text: "0" }), el("span", { text: "ads and trackers blocked" })),
+        el("div", { class: "stat" }, el("b", { id: "stat-mem", text: "..." }), el("span", { text: "memory in use now" })),
+        el("div", { class: "stat" }, el("b", { id: "stat-tabs", text: "0" }), el("span", { text: "tabs asleep" })))));
+    }
+    if (this.on("weather")) {
+      grid.append(this.card("Weather", "w-weather", el("div", { id: "weather-box" })));
+    }
+    if (this.on("notes")) {
+      let ta = el("textarea", { id: "home-notes", spellcheck: "false", placeholder: "Quick notes. Saved on this computer." });
+      ta.value = Services.prefs.getStringPref("coldfox.home.notestext", "");
+      let timer = null;
+      ta.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => Services.prefs.setStringPref("coldfox.home.notestext", ta.value), 600);
+      });
+      grid.append(this.card("Notes", "w-notes", ta));
+    }
+    if (grid.children.length) {
+      parts.push(grid);
+    }
+    if (!parts.length) {
+      parts.push(el("p", { class: "empty", text: "Everything on this page is turned off. You can bring it back in Settings." }));
+    }
+    root.replaceChildren(el("div", { class: "home-inner" }, ...parts));
+    this.paintWeather();
+  },
+
+  calendar() {
+    let now = new Date();
+    let first = new Date(now.getFullYear(), now.getMonth(), 1);
+    let lead = (first.getDay() + 6) % 7;
+    let days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    let cells = ["M", "T", "W", "T", "F", "S", "S"].map(d => el("span", { class: "dn", text: d }));
+    for (let i = 0; i < lead; i++) {
+      cells.push(el("span", { class: "d off" }));
+    }
+    for (let d = 1; d <= days; d++) {
+      cells.push(el("span", { class: "d" + (d === now.getDate() ? " today" : ""), text: String(d) }));
+    }
+    let card = el("section", { class: "card w-cal" }, el("div", { class: "cal-head", text: now.toLocaleDateString([], { month: "long" }) }),
+      el("div", { class: "cal-grid" }, ...cells));
+    return card;
+  },
+
+  tick() {
+    let d = new Date();
+    let t = $("home-time");
+    if (t) {
+      t.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      $("home-date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+      $("home-greet").textContent = this.greeting(d);
+    }
+    if (this.ticks++ % 5 === 0) {
+      this.flushStats();
+      this.paintStats();
+    }
+  },
+
+  async paintStats() {
+    let b = $("stat-blocked");
+    if (!b) {
+      return;
+    }
+    b.textContent = this.lifetimeBlocked().toLocaleString();
+    $("stat-tabs").textContent = tabs.filter(t => t.sleeping).length + " of " + tabs.length;
+    try {
+      let info = await ChromeUtils.requestProcInfo();
+      let bytes = info.memory + info.children.reduce((a, c) => a + c.memory, 0);
+      if ($("stat-mem")) {
+        $("stat-mem").textContent = Math.round(bytes / 1048576) + " MB";
+      }
+    } catch (e) {
+      // not available
+    }
+  },
+
+  // ----- weather (Open-Meteo, only after the user types a city) -----
+  place() {
+    try {
+      return JSON.parse(Services.prefs.getStringPref("coldfox.home.place", "null"));
+    } catch (e) {
+      return null;
+    }
+  },
+
+  // Looks the city up (only the name is sent) and stores it. Returns a message for the user.
+  async setCity(name) {
+    name = name.trim();
+    if (!name) {
+      return "Type a city first.";
+    }
+    try {
+      let r = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + encodeURIComponent(name))).json();
+      let hit = r.results?.[0];
+      if (!hit) {
+        return "City not found.";
+      }
+      let label = hit.name + (hit.country ? ", " + hit.country : "");
+      Services.prefs.setStringPref("coldfox.home.place", JSON.stringify({ name: label, lat: hit.latitude, lon: hit.longitude }));
+      this.weatherData = null;
+      await this.refreshWeather(true);
+      this.paintWeather();
+      return "Showing weather for " + label + ".";
+    } catch (e) {
+      return "Could not reach the weather service.";
+    }
+  },
+
+  clearCity() {
+    Services.prefs.clearUserPref("coldfox.home.place");
+    this.weatherData = null;
+    this.paintWeather();
+  },
+
+  paintWeather() {
+    let box = $("weather-box");
+    if (!box) {
+      return;
+    }
+    let place = this.place();
+    let data = this.weatherData;
+    if (!place) {
+      let input = el("input", { type: "text", class: "field", placeholder: "Your city" });
+      let btn = el("button", { type: "button", class: "action primary", text: "Show weather" });
+      let msg = el("p", { class: "status" });
+      const go = async () => {
+        msg.textContent = "Looking up " + input.value + "...";
+        msg.textContent = await this.setCity(input.value);
+      };
+      btn.addEventListener("click", go);
+      input.addEventListener("keydown", e => e.key === "Enter" && go());
+      box.replaceChildren(el("p", { class: "empty", text: "Type your city to see the weather. Only the city name is sent to open-meteo.com." }), input, btn, msg);
+      return;
+    }
+    if (!data) {
+      box.replaceChildren(el("p", { class: "empty", text: "Loading weather for " + place.name + "..." }));
+      return;
+    }
+    let change = el("button", { type: "button", class: "link", text: "Change city" });
+    change.addEventListener("click", () => {
+      this.clearCity();
+    });
+    box.replaceChildren(
+      el("div", { class: "wx" }, el("b", { class: "deg", text: Math.round(data.temp) + "\u00b0" }),
+        el("div", {}, el("div", { text: WEATHER_CODES[data.code] || "Weather" }), el("span", { class: "sub", text: place.name }))),
+      el("p", { class: "sub", text: "High " + Math.round(data.max) + "\u00b0  Low " + Math.round(data.min) + "\u00b0  Wind " + Math.round(data.wind) + " km/h" }),
+      change);
+  },
+
+  async refreshWeather(force = false) {
+    let place = this.place();
+    if (!place || !this.on("weather")) {
+      return;
+    }
+    if (!force && this.weatherData && Date.now() - this.weatherAt < 1800000) {
+      return;
+    }
+    try {
+      let r = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.lat + "&longitude=" + place.lon +
+        "&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1")).json();
+      this.weatherData = {
+        temp: r.current.temperature_2m, code: r.current.weather_code, wind: r.current.wind_speed_10m,
+        max: r.daily.temperature_2m_max[0], min: r.daily.temperature_2m_min[0],
+      };
+      this.weatherAt = Date.now();
+      this.paintWeather();
+    } catch (e) {
+      console.error("weather", e);
+    }
+  },
+};
+
+window.addEventListener("unload", () => Home.flushStats());

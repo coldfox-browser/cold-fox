@@ -1,0 +1,96 @@
+diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
+index afacb2e4f3..0334875a16 100644
+--- a/build/moz.configure/toolchain.configure
++++ b/build/moz.configure/toolchain.configure
+@@ -2910,7 +2910,7 @@ include("windows.configure", when=is_windows)
+ 
+ @depends(build_project, target, "--enable-compile-environment")
+ def check_for_llvm_dlltool(build_project, target, compile_environment):
+-    if build_project != "browser":
++    if build_project not in ("browser", "coldfox"):
+         return
+ 
+     if target.os != "WINNT":
+diff --git a/services/settings/dumps/gen_last_modified.py b/services/settings/dumps/gen_last_modified.py
+index d16eaa01e3..2a187612fa 100644
+--- a/services/settings/dumps/gen_last_modified.py
++++ b/services/settings/dumps/gen_last_modified.py
+@@ -51,6 +51,7 @@ def main(output):
+     # SeaMonkey             https://searchfox.org/comm-central/rev/89f957706bbda77e5f34e64e117e7ce121bb5d83/suite/installer/package-manifest.in#307-309             # NOQA: E501
+     assert buildconfig.substs["MOZ_BUILD_APP"] in (
+         "browser",
++        "coldfox",
+         "mobile/android",
+         "mobile/ios",
+         "comm/mail",
+@@ -61,7 +62,7 @@ def main(output):
+     )
+ 
+     dumps_locations = []
+-    if buildconfig.substs["MOZ_BUILD_APP"] == "browser":
++    if buildconfig.substs["MOZ_BUILD_APP"] in ("browser", "coldfox"):
+         dumps_locations += ["services/settings/dumps/"]
+     elif buildconfig.substs["MOZ_BUILD_APP"] == "mobile/android":
+         dumps_locations += ["services/settings/dumps/"]
+diff --git a/services/settings/dumps/main/moz.build b/services/settings/dumps/main/moz.build
+index 2fc8928278..8e8a424aef 100644
+--- a/services/settings/dumps/main/moz.build
++++ b/services/settings/dumps/main/moz.build
+@@ -2,7 +2,7 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-if CONFIG["MOZ_BUILD_APP"] == "browser":
++if CONFIG["MOZ_BUILD_APP"] in ("browser", "coldfox"):
+     # These collections are only referenced from browser/
+     FINAL_TARGET_FILES.defaults.settings.main += [
+         "ai-window-prompts.json",
+@@ -44,7 +44,7 @@ FINAL_TARGET_FILES.defaults.settings.main += [
+ ]
+ 
+ # These search config icons only apply to desktop.
+-if CONFIG["MOZ_BUILD_APP"] == "browser":
++if CONFIG["MOZ_BUILD_APP"] in ("browser", "coldfox"):
+     FINAL_TARGET_FILES.defaults.settings.main["search-config-icons"] += [
+         "search-config-icons/001500a9-1a6c-3f5a-ba15-a5f5a075d256",
+         "search-config-icons/001500a9-1a6c-3f5a-ba15-a5f5a075d256.meta.json",
+diff --git a/services/settings/dumps/moz.build b/services/settings/dumps/moz.build
+index a3e9e9b3f2..3aa13d638d 100644
+--- a/services/settings/dumps/moz.build
++++ b/services/settings/dumps/moz.build
+@@ -15,3 +15,6 @@ FINAL_TARGET_FILES.defaults.settings += ["!%s" % dump_summary]
+ if CONFIG["MOZ_BUILD_APP"] == "browser":
+     DIST_SUBDIR = "browser"
+     export("DIST_SUBDIR")
++elif CONFIG["MOZ_BUILD_APP"] == "coldfox":
++    DIST_SUBDIR = "coldfox"
++    export("DIST_SUBDIR")
+diff --git a/services/settings/static-dumps/main/moz.build b/services/settings/static-dumps/main/moz.build
+index 5ff825b497..acbe17f297 100644
+--- a/services/settings/static-dumps/main/moz.build
++++ b/services/settings/static-dumps/main/moz.build
+@@ -4,6 +4,8 @@
+ 
+ if CONFIG["MOZ_BUILD_APP"] == "browser":
+     DIST_SUBDIR = "browser"
++elif CONFIG["MOZ_BUILD_APP"] == "coldfox":
++    DIST_SUBDIR = "coldfox"
+ 
+ FINAL_TARGET_FILES.defaults.settings.main += [
+     "doh-config.json",
+diff --git a/toolkit/library/moz.build b/toolkit/library/moz.build
+index 2b0e48eae4..1bcc2f1c52 100644
+--- a/toolkit/library/moz.build
++++ b/toolkit/library/moz.build
+@@ -64,6 +64,11 @@ def Libxul(name, output_category=None):
+     if CONFIG["ACCESSIBILITY"]:
+         DELAYLOAD_DLLS += ["oleacc.dll", "UIAutomationCore.dll"]
+ 
++    # Cold Fox: UI Automation text support needs propsys (the browser app gets
++    # it from its shell component).
++    if CONFIG["OS_ARCH"] == "WINNT":
++        OS_LIBS += ["propsys"]
++
+     if CONFIG["MOZ_WEBRTC"]:
+         DELAYLOAD_DLLS += ["msdmo.dll"]
+ 

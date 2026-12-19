@@ -1,0 +1,20 @@
+{
+  "dark": {
+    "background": "#0B1B33",
+    "surface": "#12294A",
+    "accent": "#7DD3FC",
+    "ice": "#E0F2FE",
+    "white": "#FFFFFF"
+  },
+  "light": {
+    "background": "#F7FAFC",
+    "surface": "#E2EBF3",
+    "muted": "#9FB6CC",
+    "accent": "#2E75B6",
+    "text": "#0F2A44"
+  },
+  "fonts": {
+    "heading": "Space Grotesk",
+    "body": "Inter"
+  }
+}

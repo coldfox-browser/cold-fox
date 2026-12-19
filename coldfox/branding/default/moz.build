@@ -1,0 +1,19 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+DIRS += ["content", "locales"]
+
+DIST_SUBDIR = "coldfox"
+export("DIST_SUBDIR")
+
+JS_PREFERENCE_FILES += ["pref/coldfox-branding.js"]
+
+if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
+    FINAL_TARGET_FILES.chrome.icons.default += [
+        "default128.png",
+        "default16.png",
+        "default32.png",
+        "default48.png",
+        "default64.png",
+    ]

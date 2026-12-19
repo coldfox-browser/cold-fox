@@ -1,0 +1,14 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Cold Fox: a browser application built on the Gecko toolkit.
+# Nothing from Firefox's browser/ front end is used.
+
+imply_option("MOZ_PLACES", True)
+imply_option("MOZ_DEDICATED_PROFILES", True)
+imply_option("MOZ_APP_VENDOR", "Cold Fox")
+imply_option("MOZ_APP_ID", "{b3f6c1d2-7a54-4e98-9c11-2d0e5a8f6b37}")
+imply_option("BROWSER_CHROME_URL", "chrome://coldfox/content/main.xhtml")
+
+include("../toolkit/moz.configure")

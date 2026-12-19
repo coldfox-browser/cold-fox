@@ -1,0 +1,18 @@
+# Whitelist: only our own sources are tracked. Everything else (the Gecko tree,
+# build output, test profiles, logs, installers) stays local.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/coldfox/
+!/installer/
+!/patches/
+!/scripts/
+!/docs/
+!/branding/
+!/mozconfig/
+!/website/
+/patches/archive-*
+/installer/target/
+/installer/*.exe
+/patches/0002-*

@@ -1,0 +1,78 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
+
+// Registers Cold Fox with Windows (per-user, no admin needed) so it shows up in
+// Settings > Default apps. Windows itself requires the user to confirm the
+// choice, so after registering we open that page.
+const ColdFoxDefault = {
+  HTML: "ColdFoxHTML",
+  URL: "ColdFoxURL",
+  CLIENT: "Software\\Clients\\StartMenuInternet\\ColdFox",
+
+  get available() {
+    return AppConstants.platform === "win";
+  },
+
+  _write(path, values) {
+    let key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+    key.create(Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER, path, Ci.nsIWindowsRegKey.ACCESS_ALL);
+    for (let [name, value] of Object.entries(values)) {
+      key.writeStringValue(name, value);
+    }
+    key.close();
+  },
+
+  _read(path, name) {
+    let key = Cc["@mozilla.org/windows-registry-key;1"].createInstance(Ci.nsIWindowsRegKey);
+    try {
+      key.open(Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER, path, Ci.nsIWindowsRegKey.ACCESS_READ);
+      return key.readStringValue(name);
+    } catch (e) {
+      return null;
+    } finally {
+      key.close();
+    }
+  },
+
+  isDefault() {
+    if (!this.available) {
+      return false;
+    }
+    let choice = this._read("Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice", "ProgId");
+    return choice === this.URL;
+  },
+
+  register() {
+    let exe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
+    let cmd = '"' + exe + '" "%1"';
+    for (let [id, desc] of [[this.HTML, "Cold Fox HTML Document"], [this.URL, "Cold Fox URL"]]) {
+      let base = "Software\\Classes\\" + id;
+      this._write(base, { "": desc });
+      this._write(base + "\\DefaultIcon", { "": exe + ",0" });
+      this._write(base + "\\shell\\open\\command", { "": cmd });
+    }
+    this._write("Software\\Classes\\" + this.URL, { "URL Protocol": "" });
+    this._write(this.CLIENT, { "": "Cold Fox" });
+    this._write(this.CLIENT + "\\shell\\open\\command", { "": '"' + exe + '"' });
+    let cap = this.CLIENT + "\\Capabilities";
+    this._write(cap, {
+      ApplicationName: "Cold Fox",
+      ApplicationDescription: "Light on memory, quick to start.",
+    });
+    this._write(cap + "\\URLAssociations", { http: this.URL, https: this.URL });
+    this._write(cap + "\\FileAssociations", { ".htm": this.HTML, ".html": this.HTML, ".xhtml": this.HTML });
+    this._write("Software\\RegisteredApplications", { "Cold Fox": cap });
+  },
+
+  openWindowsSettings() {
+    let uri = Services.io.newURI("ms-settings:defaultapps");
+    Cc["@mozilla.org/uriloader/external-protocol-service;1"]
+      .getService(Ci.nsIExternalProtocolService)
+      .loadURI(uri, Services.scriptSecurityManager.getSystemPrincipal());
+  },
+};

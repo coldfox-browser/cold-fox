@@ -1,0 +1,1118 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+dump("ColdFox: main.js loaded\n");
+window.addEventListener("error", e => dump("ColdFox: window error: " + e.message + " @" + e.filename + ":" + e.lineno + "\n"));
+
+// Cold Fox main window: our own tabs, address bar, tab sleeping and first-run
+// setup, written on top of the Gecko toolkit's <browser> element only.
+
+const { E10SUtils } = ChromeUtils.importESModule(
+  "resource://gre/modules/E10SUtils.sys.mjs"
+);
+
+const { SearchService } = ChromeUtils.importESModule(
+  "moz-src:///toolkit/components/search/SearchService.sys.mjs"
+);
+
+const { AdBlock } = ChromeUtils.importESModule("resource:///modules/AdBlock.sys.mjs");
+
+const { ExtManager } = ChromeUtils.importESModule("resource:///modules/ExtManager.sys.mjs");
+const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+const { ExtBridge } = ChromeUtils.importESModule("resource:///modules/ExtBridge.sys.mjs");
+
+const SETTINGS_URL = "coldfox://settings";
+const NEWTAB_URL = "chrome://coldfox-newtab/content/newtab.html";
+const PREF_THEME = "coldfox.theme";
+const PREF_SLEEP = "coldfox.sleep.minutes";
+const PREF_SETUP_DONE = "coldfox.setup.done";
+const SYSTEM_PRINCIPAL = Services.scriptSecurityManager.getSystemPrincipal();
+
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  let e = document.createElement(tag);
+  for (let [k, v] of Object.entries(attrs)) {
+    if (k === "text") {
+      e.textContent = v;
+    } else {
+      e.setAttribute(k, v);
+    }
+  }
+  e.append(...kids);
+  return e;
+};
+
+const tabs = [];
+let selected = null;
+let nextId = 1;
+
+// ---------- address handling ----------
+async function searchUrl(query) {
+  try {
+    await SearchService.init();
+    let engine = SearchService.defaultEngine;
+    return engine.getSubmission(query).uri.spec;
+  } catch (e) {
+    return "https://duckduckgo.com/?q=" + encodeURIComponent(query);
+  }
+}
+
+async function resolveInput(text) {
+  text = text.trim();
+  if (!text) {
+    return null;
+  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|file|view-source):/i.test(text)) {
+    return text;
+  }
+  if (!/\s/.test(text) && (/^([\w-]+\.)+[a-z]{2,}(:\d+)?([/?#].*)?$/i.test(text) || /^localhost(:\d+)?([/?#].*)?$/i.test(text))) {
+    return "https://" + text;
+  }
+  return searchUrl(text);
+}
+
+// ---------- tabs ----------
+function createBrowser(opts = {}) {
+  let b = document.createXULElement("browser");
+  if (opts.openWindowInfo) {
+    b.openWindowInfo = opts.openWindowInfo;
+  }
+  if (opts.nextRemoteTabId) {
+    b.setAttribute("nextRemoteTabId", opts.nextRemoteTabId);
+  }
+  b.setAttribute("type", "content");
+  b.setAttribute("remote", "true");
+  b.setAttribute("maychangeremoteness", "true");
+  b.setAttribute("remoteType", E10SUtils.DEFAULT_REMOTE_TYPE);
+  b.setAttribute("messagemanagergroup", "browsers");
+  b.setAttribute("nodefaultsrc", "true");
+  return b;
+}
+
+// A tab showing the start page has no page process at all: the start page is
+// drawn by Cold Fox itself (see home.js). It gets a real browser on first use.
+function ensureBrowser(tab, opts = {}) {
+  if (tab.browser) {
+    return;
+  }
+  tab.browser = createBrowser(opts);
+  $("content").append(tab.browser);
+  applyScheme(tab.browser);
+  attachListeners(tab);
+  tab.browser.hidden = tab !== selected;
+}
+
+function load(tab, url) {
+  tab.url = url;
+  if (tab.prefs && url === SETTINGS_URL) {
+    updateHome();
+    return;
+  }
+  if (tab.home) {
+    if (url === NEWTAB_URL) {
+      updateHome();
+      return;
+    }
+    tab.home = false;
+    ensureBrowser(tab);
+  } else if (tab.prefs) {
+    tab.prefs = false;
+    ensureBrowser(tab);
+  }
+  tab.browser.fixupAndLoadURIString(url, {
+    triggeringPrincipal: SYSTEM_PRINCIPAL,
+  });
+  updateHome();
+}
+
+function updateHome() {
+  let home = !!selected?.home;
+  let prefs = !!selected?.prefs;
+  $("home").hidden = !home;
+  $("prefs").hidden = !prefs;
+  $("content").hidden = home || prefs;
+  if (home) {
+    Home.show();
+  } else {
+    Home.hide();
+  }
+  if (prefs && !$("prefs").firstChild) {
+    Prefs.open();
+  }
+}
+
+// Settings open as a tab of their own, like in other browsers.
+function openSettings() {
+  let t = tabs.find(x => x.prefs);
+  if (t) {
+    selectTab(t);
+    return t;
+  }
+  return newTab(SETTINGS_URL, true, { prefs: true });
+}
+
+function newTab(url = NEWTAB_URL, select = true, opts = {}) {
+  url = url || "about:blank";
+  let tab = {
+    id: nextId++,
+    url,
+    title: "New tab",
+    sleeping: false,
+    lastActive: Date.now(),
+    home: url === NEWTAB_URL && !opts.noLoad && !opts.openWindowInfo,
+    prefs: !!opts.prefs,
+    browser: null,
+    node: null,
+  };
+  if (!tab.home) {
+    tab.browser = createBrowser(opts);
+    $("content").append(tab.browser);
+  applyScheme(tab.browser);
+  }
+  tab.node = el("div", { class: "tab", role: "tab" },
+    el("span", { class: "dot" }),
+    el("span", { class: "title", text: tab.title }),
+    el("button", { class: "close", type: "button", title: "Close tab", text: "\u00d7" }));
+  tab.node.addEventListener("click", e => {
+    if (e.target.classList.contains("close")) {
+      closeTab(tab);
+    } else {
+      selectTab(tab);
+    }
+  });
+  $("tabs").insertBefore(tab.node, $("new-tab"));
+  tabs.push(tab);
+  ExtBridge.emitTab("created", tab);
+  if (select && uiReady) {
+    sfx("newtab");
+  }
+  if (tab.browser) {
+    attachListeners(tab);
+    if (!opts.noLoad) {
+      load(tab, url);
+    }
+  }
+  if (select) {
+    selectTab(tab);
+  } else if (tab.browser) {
+    tab.browser.hidden = true;
+  }
+  return tab;
+}
+
+function attachListeners(tab) {
+  let browser = tab.browser;
+  browser.addProgressListener(makeListener(tab),
+    Ci.nsIWebProgress.NOTIFY_LOCATION | Ci.nsIWebProgress.NOTIFY_STATE_WINDOW);
+  browser.addEventListener("pagetitlechanged", () => {
+    if (tab.browser === browser) {
+      ExtBridge.emitTab("updated", tab, { title: browser.contentTitle });
+    }
+  });
+}
+
+function makeListener(tab) {
+  return {
+    QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+    onLocationChange(webProgress, request, location, flags) {
+      if (webProgress.isTopLevel && tab.browser) {
+        tab.url = location.spec;
+        ExtBridge.emitTab("updated", tab, {
+          url: location.spec,
+          sameDocument: !!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT),
+        });
+        if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
+          AdBlock.resetFor(tab.browser);
+        }
+        ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+        refresh();
+        renderStar();
+      }
+    },
+    onStateChange(webProgress, request, state) {
+      if (webProgress.isTopLevel && (state & Ci.nsIWebProgressListener.STATE_IS_WINDOW)) {
+        if (state & Ci.nsIWebProgressListener.STATE_START) {
+          tab.loading = true;
+          ExtBridge.emitTab("updated", tab, { status: "loading" });
+        } else if (state & Ci.nsIWebProgressListener.STATE_STOP) {
+          tab.loading = false;
+          ExtBridge.emitTab("updated", tab, { status: "complete" });
+        }
+      }
+    },
+    onProgressChange() {},
+    onStatusChange() {},
+    onSecurityChange() {},
+    onContentBlockingEvent() {},
+  };
+}
+
+function selectTab(tab) {
+  if (tab.sleeping) {
+    wake(tab);
+  }
+  let previous = selected;
+  selected = tab;
+  tab.lastActive = Date.now();
+  if (previous !== tab) {
+    ExtBridge.emitTab("activated", tab, { previous });
+  }
+  for (let t of tabs) {
+    let on = t === tab;
+    t.node.toggleAttribute("selected", on);
+    if (t.browser) {
+      t.browser.hidden = !on;
+      t.browser.docShellIsActive = on;
+    }
+  }
+  updateHome();
+  refresh();
+}
+
+function closeTab(tab) {
+  let i = tabs.indexOf(tab);
+  let closedUrl = tab.browser?.currentURI?.spec || tab.url;
+  if (closedUrl && !tab.prefs && !closedUrl.startsWith("chrome:") && closedUrl !== "about:blank") {
+    closedTabs.push({ url: closedUrl, title: tab.title });
+    closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
+  }
+  tabs.splice(i, 1);
+  ExtBridge.emitTab("removed", tab);
+  tab.browser?.remove();
+  sfx("close");
+  tab.node.classList.add("closing");
+  setTimeout(() => tab.node.remove(), 170);
+  if (!tabs.length) {
+    // Closing the last tab never quits: you get the start page back.
+    newTab(NEWTAB_URL, true);
+    return;
+  }
+  if (selected === tab) {
+    selectTab(tabs[Math.min(i, tabs.length - 1)]);
+  }
+}
+
+function sleep(tab) {
+  if (tab.sleeping || !tab.browser) {
+    return;
+  }
+  tab.title = tab.browser.contentTitle || tab.title;
+  tab.url = tab.browser.currentURI?.spec || tab.url;
+  tab.browser.remove();
+  tab.browser = null;
+  tab.sleeping = true;
+  tab.node.toggleAttribute("sleeping", true);
+  sfx("sleep");
+  tab.node.classList.add("frosting");
+  setTimeout(() => tab.node.classList.remove("frosting"), 900);
+  refresh();
+}
+
+function wake(tab) {
+  if (!tab.sleeping) {
+    return;
+  }
+  tab.browser = createBrowser();
+  $("content").append(tab.browser);
+  applyScheme(tab.browser);
+  attachListeners(tab);
+  tab.sleeping = false;
+  tab.node.toggleAttribute("sleeping", false);
+  sfx("wake");
+  tab.node.classList.add("thawing");
+  setTimeout(() => tab.node.classList.remove("thawing"), 700);
+  load(tab, tab.url);
+}
+
+function refresh() {
+  renderExtActions();
+  for (let t of tabs) {
+    if (t.prefs) {
+      t.title = "Settings";
+    } else if (t.home) {
+      t.title = "New tab";
+    } else if (t.browser) {
+      t.title = t.browser.contentTitle || t.title;
+    }
+    t.node.querySelector(".title").textContent = t.title || t.url;
+  }
+  if (!selected) {
+    return;
+  }
+  let b = selected.browser;
+  if (document.activeElement !== $("urlbar")) {
+    $("urlbar").value = selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : selected.url || "";
+  }
+  $("back").disabled = !b?.canGoBack;
+  $("forward").disabled = !b?.canGoForward;
+  renderStar();
+  renderShield();
+  document.title = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
+}
+
+// Sleeping: tabs idle for the chosen time fall asleep, and at most "maxAwake"
+// tabs stay awake at once (the least recently used go first).
+let lastMinimize = 0;
+function releaseMemory() {
+  let now = Date.now();
+  if (now - lastMinimize > 30000) {
+    lastMinimize = now;
+    // Give freed memory back to Windows (GC + heap trim in every process).
+    Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+  }
+}
+
+function sleepSweep() {
+  let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
+  let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
+  let slept = false;
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !t.browser.audioPlaying;
+  if (minutes > 0) {
+    let limit = Date.now() - minutes * 60000;
+    for (let t of tabs) {
+      if (canSleep(t) && t.lastActive < limit) {
+        sleep(t);
+        slept = true;
+      }
+    }
+  }
+  if (maxAwake > 0) {
+    let awake = tabs.filter(t => !t.sleeping);
+    let extra = awake.length - maxAwake;
+    for (let t of awake.sort((a, b) => a.lastActive - b.lastActive)) {
+      if (extra <= 0) {
+        break;
+      }
+      if (canSleep(t)) {
+        sleep(t);
+        slept = true;
+        extra--;
+      }
+    }
+  }
+  if (slept) {
+    setTimeout(releaseMemory, 4000);
+  }
+}
+
+// ---------- window buttons (own title bar) ----------
+function initTitlebar() {
+  const paint = () => {
+    let max = window.windowState === window.STATE_MAXIMIZED;
+    document.documentElement.toggleAttribute("maximized", max);
+    $("win-max").textContent = max ? "\uE923" : "\uE922";
+    $("win-max").title = max ? "Restore" : "Maximize";
+  };
+  $("win-min").addEventListener("click", () => window.minimize());
+  $("win-max").addEventListener("click", () => {
+    if (window.windowState === window.STATE_MAXIMIZED) {
+      window.restore();
+    } else {
+      window.maximize();
+    }
+  });
+  $("win-close").addEventListener("click", () => window.close());
+  window.addEventListener("sizemodechange", paint);
+  paint();
+}
+
+// ---------- chrome wiring ----------
+function initChrome(urls) {
+  ExtBridge.host = {
+    window,
+    tabs,
+    getSelected: () => selected,
+    newTab: (url, select) => newTab(url, select),
+    closeTab,
+    selectTab,
+    load,
+    openActionPopup: id => openActionPopupById(id),
+  };
+  initTitlebar();
+  initUI();
+  $("new-tab").addEventListener("click", () => {
+    newTab();
+    $("urlbar").focus();
+  });
+  $("back").addEventListener("click", () => selected?.browser?.goBack());
+  $("forward").addEventListener("click", () => selected?.browser?.goForward());
+  $("reload").addEventListener("click", () => selected?.browser?.reload());
+  $("sleep-now").addEventListener("click", () => {
+    let next = tabs.find(t => t !== selected);
+    if (selected && next) {
+      let s = selected;
+      selectTab(next);
+      sleep(s);
+    }
+  });
+  $("urlbar").addEventListener("keydown", async e => {
+    if (e.key === "Enter") {
+      $("suggest").hidden = true;
+      let text = $("urlbar").value;
+      if (e.ctrlKey && /^[\w-]+$/.test(text.trim())) {
+        text = "www." + text.trim() + ".com";
+      }
+      let url = await resolveInput(text);
+      if (url && e.altKey) {
+        newTab(url);
+      } else if (url && selected) {
+        wake(selected);
+        load(selected, url);
+        selected.browser.focus();
+      }
+    } else if (e.key === "Escape") {
+      refresh();
+    }
+  });
+  $("urlbar").addEventListener("focus", () => $("urlbar").select());
+  window.addEventListener("message", e => {
+    if (e.data?.coldfoxOpenUrls) {
+      e.data.coldfoxOpenUrls.forEach(u => newTab(u));
+    }
+  });
+  $("shield").addEventListener("click", () => {
+    setSetting("adblock", !AdBlock.enabled);
+    renderShield();
+  });
+  AdBlock.onBlock = browser => {
+    if (selected?.browser === browser) {
+      renderShield();
+      $("shield").classList.remove("bump");
+      void $("shield").offsetWidth;
+      $("shield").classList.add("bump");
+    }
+  };
+  $("star").addEventListener("click", () => {
+    if (selected && !selected.url.startsWith("chrome://")) {
+      ColdFoxStore.toggleBookmark(selected.title, selected.url);
+      renderStar();
+      renderBookmarks();
+    }
+  });
+  $("bookmarks-btn").addEventListener("click", toggleBookmarksPanel);
+  $("settings-btn").addEventListener("click", () => openSettings());
+  $("urlbar").addEventListener("input", showSuggestions);
+  $("urlbar").addEventListener("blur", () => { $("suggest").hidden = true; });
+  setInterval(refresh, 1000);
+  setInterval(saveSession, 5000);
+  setInterval(sleepSweep, 15000);
+  if (urls.length) {
+    urls.forEach((u, i) => newTab(u, i === urls.length - 1));
+  } else {
+    newTab();
+  }
+}
+
+// ---------- bookmarks, history, suggestions ----------
+function renderShield() {
+  let n = selected?.browser ? AdBlock.countFor(selected.browser) : 0;
+  $("shield-count").textContent = n ? String(n) : "";
+  $("shield").toggleAttribute("off", !AdBlock.enabled);
+  $("shield").title = AdBlock.enabled ? n + " ads and trackers blocked on this page" : "Ad blocking is off";
+}
+
+function renderStar() {
+  let on = selected && ColdFoxStore.isBookmarked(selected.url);
+  $("star").textContent = on ? "\u2605" : "\u2606";
+  $("star").toggleAttribute("on", !!on);
+}
+
+function renderBookmarks() {
+  let box = $("bookmarks-list");
+  if (!box) {
+    return;
+  }
+  if (!ColdFoxStore.bookmarks.length) {
+    box.replaceChildren(el("p", { class: "empty", text: "No bookmarks yet. Press the star in the toolbar, or import them in Settings." }));
+    return;
+  }
+  box.replaceChildren(...ColdFoxStore.bookmarks.slice(0, 300).map(b => {
+    let row = el("div", { class: "row" },
+      el("span", { class: "t", text: b.title }),
+      el("span", { class: "u", text: b.url }),
+      el("button", { class: "x", type: "button", title: "Remove", text: "\u00d7" }));
+    row.addEventListener("click", e => {
+      if (e.target.classList.contains("x")) {
+        ColdFoxStore.removeBookmark(b.url);
+        renderBookmarks();
+        renderStar();
+      } else {
+        if (selected) {
+          wake(selected);
+          load(selected, b.url);
+        }
+        $("bookmarks").hidden = true;
+      }
+    });
+    return row;
+  }));
+}
+
+function showSuggestions() {
+  let box = $("suggest");
+  let items = ColdFoxStore.search($("urlbar").value);
+  if (!items.length) {
+    box.hidden = true;
+    return;
+  }
+  box.replaceChildren(...items.map(it => {
+    let row = el("div", { class: "row" },
+      el("span", { class: "k", text: it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
+      el("span", { class: "t", text: it.title }),
+      el("span", { class: "u", text: it.url }));
+    row.addEventListener("mousedown", e => {
+      e.preventDefault();
+      box.hidden = true;
+      if (selected) {
+        wake(selected);
+        load(selected, it.url);
+      }
+    });
+    return row;
+  }));
+  box.hidden = false;
+}
+
+// ---------- session (restore tabs) ----------
+let lastSession = "";
+function saveSession() {
+  let urls = tabs.map(t => t.browser?.currentURI?.spec || t.url).filter(u => u && !u.startsWith("chrome://"));
+  let json = JSON.stringify(urls);
+  if (json !== lastSession) {
+    lastSession = json;
+    IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir, "session.json"), urls).catch(() => {});
+  }
+}
+
+async function startupUrls() {
+  switch (getSetting("startup")) {
+    case "restore":
+      try {
+        let urls = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
+        if (Array.isArray(urls) && urls.length) {
+          return urls;
+        }
+      } catch (e) {
+        // nothing saved
+      }
+      return [];
+    case "home":
+      return [getSetting("homepage")];
+    default:
+      return [];
+  }
+}
+
+function clearDataIfAsked() {
+  if (getSetting("clearOnExit")) {
+    const C = Ci.nsIClearDataService;
+    Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+  }
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  applySettings();
+  await AdBlock.init();
+  ExtManager.onPaused = (name, mb) => {
+    Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
+  };
+  ExtManager.start();
+  ExtManager.watchWebInstalls({
+    confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
+      lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions.")),
+    added: name => showToast(name + " added"),
+    failed: text => showToast(text),
+  });
+  await ColdFoxStore.load();
+  clearDataIfAsked();
+  let args = window.arguments?.[0];
+  let urls = [];
+  if (args instanceof Ci.nsISupportsString && args.data) {
+    urls = args.data.split("|").filter(Boolean);
+  }
+  let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);
+  if (!urls.length && !first) {
+    urls = await startupUrls();
+  }
+  initChrome(urls);
+  uiReady = true;
+  renderBookmarks();
+  if (first) {
+    // DuckDuckGo is our default until the user picks something else.
+    try {
+      await SearchService.init();
+      let ddg = (await SearchService.getVisibleEngines()).find(e => /duckduckgo/i.test(e.name));
+      if (ddg) {
+        await SearchService.setDefault(ddg, 0);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    showSettings("setup");
+  }
+}, { once: true });
+
+// ---------- headless self test (only when COLDFOX_AUTOTEST=<dir> is set) ----------
+async function autotest(dir) {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const log = msg => IOUtils.writeUTF8(PathUtils.join(dir, "log.txt"), msg + "\n", { mode: "appendOrCreate" });
+  const snap = async name => {
+    let w = window.innerWidth, h = window.innerHeight;
+    let c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawWindow(window, 0, 0, w, h, "rgb(255,255,255)");
+    let blob = await new Promise(r => c.toBlob(r, "image/png"));
+    await IOUtils.write(PathUtils.join(dir, name + ".png"), new Uint8Array(await blob.arrayBuffer()));
+    await log("snap " + name + " " + w + "x" + h);
+  };
+  const snapFlags = async (name, flags) => {
+    let w = window.innerWidth, h = window.innerHeight;
+    let c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    c.getContext("2d").drawWindow(window, 0, 0, w, h, "rgb(255,255,255)", flags);
+    let blob = await new Promise(r => c.toBlob(r, "image/png"));
+    await IOUtils.write(PathUtils.join(dir, name + ".png"), new Uint8Array(await blob.arrayBuffer()));
+  };
+  window.addEventListener("unhandledrejection", e => log("rejection: " + e.reason + " " + e.reason?.stack));
+  window.addEventListener("error", e => log("window error: " + e.message + " @" + e.filename + ":" + e.lineno));
+  Services.console.registerListener({ observe(msg) {
+    let t = msg.message || "";
+    if (/ColdFox|xtension|shutdown|Error/i.test(t) && !/ErrorCount/.test(t)) {
+      IOUtils.writeUTF8(PathUtils.join(dir, "console.txt"), t.slice(0, 600) + "\n---\n", { mode: "appendOrCreate" });
+    }
+  } });
+  try {
+    await wait(2500);
+    try {
+      await SearchService.init();
+      let all = await SearchService.getEngines();
+      let vis = await SearchService.getVisibleEngines();
+      await log("search: engines=" + all.length + " visible=" + vis.length + " default=" + SearchService.defaultEngine?.name + " region=" + Services.prefs.getStringPref("browser.search.region", "(unset)") + " locale=" + Services.locale.appLocaleAsBCP47);
+    } catch (e) {
+      await log("search init ERROR: " + e + "\n" + e.stack);
+    }
+    try {
+      const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+      let addons = await AddonManager.getAllAddons();
+      await log("addons: " + addons.length + " " + addons.map(a => a.id).join(","));
+      await log("sig required pref=" + Services.prefs.getBoolPref("xpinstall.signatures.required", "unset") + " webextensions=" + (typeof WebExtensionPolicy));
+    } catch (e) {
+      await log("addon manager ERROR: " + e + "\n" + e.stack);
+    }
+    for (let i = 0; i < 40 && !$("setup-pages").children.length; i++) {
+      await wait(250);
+    }
+    await snap("1-welcome");
+    const names = ["welcome", "look", "layout", "sleep", "search", "startup", "privacy", "import", "default", "done"];
+    for (let i = 1; i < names.length; i++) {
+      $("setup-next").click();
+      await wait(500);
+      if (names[i] === "search") {
+        let btns = [...document.querySelectorAll(".choice")];
+        let bing = btns.find(b => b.textContent.startsWith("Bing"));
+        bing.click();
+        await wait(800);
+        await log("engine click Bing: default=" + SearchService.defaultEngine.name + " selectedUI=" + [...document.querySelectorAll(".choice[selected] b")].map(b => b.textContent).join(","));
+        btns.find(b => b.textContent.startsWith("Wikipedia")).click();
+        await wait(800);
+        await log("engine click Wikipedia: default=" + SearchService.defaultEngine.name);
+      }
+      if (names[i] === "layout") {
+        document.querySelectorAll(".choice")[1].click(); // tabs on top
+        document.querySelectorAll(".choice")[3].click(); // compact
+      }
+      if (names[i] === "privacy") {
+        document.querySelectorAll(".choice")[1].click(); // strict
+      }
+      await snap((i + 1) + "-" + names[i]);
+      await log(names[i] + ": " + [...document.querySelectorAll(".choice b")].map(b => b.textContent).join(", "));
+    }
+    let sources = await ColdFoxImport.detect();
+    await log("import sources: " + sources.map(x => x.label).join("; "));
+    for (let src of sources) {
+      let r = await ColdFoxImport.run(src);
+      await log("import from " + src.label + ": " + JSON.stringify(r) + " total bm=" + ColdFoxStore.bookmarks.length + " hist=" + ColdFoxStore.history.length);
+    }
+    await log("is default browser: " + ColdFoxDefault.isDefault());
+    await log("suggest 'a': " + JSON.stringify(ColdFoxStore.search("a", 3).map(x => x.title)));
+    $("setup-next").click();
+    await wait(800);
+    await log("setup done pref: " + Services.prefs.getBoolPref(PREF_SETUP_DONE) + " sleep=" + getSetting("sleep") + " theme=" + getSetting("theme") + " layout=" + getSetting("layout") + " tracking=" + getSetting("tracking") + " cookieBehavior=" + Services.prefs.getIntPref("network.cookie.cookieBehavior"));
+    await snap("11-browser");
+    $("win-max").click();
+    await wait(800);
+    await log("after maximize click: state=" + window.windowState + " attr=" + document.documentElement.hasAttribute("maximized"));
+    $("win-max").click();
+    await wait(800);
+    await log("after restore click: state=" + window.windowState + " attr=" + document.documentElement.hasAttribute("maximized"));
+    // Real page load.
+    let t = newTab("https://example.com/");
+    await wait(8000);
+    await log("page: url=" + t.browser.currentURI.spec + " title=" + t.browser.contentTitle);
+    {
+      const u = s => Services.io.newURI(s);
+      await AdBlock.ready;
+      await log("adblock rules=" + AdBlock.ruleCount + " ads.doubleclick.net=" + AdBlock.shouldBlock(u("https://ads.doubleclick.net/x.js")) + " example.com=" + AdBlock.shouldBlock(u("https://example.com/")) + " yandex.ru/ads=" + AdBlock.shouldBlock(u("https://yandex.ru/ads/x")) + " yandex.ru/=" + AdBlock.shouldBlock(u("https://yandex.ru/")));
+      let page = "data:text/html,<img src='https://ad.doubleclick.net/a.gif'><img src='https://www.googleadservices.com/b.gif'><script src='https://static.criteo.net/c.js'></script><p>hi</p>";
+      let t2 = newTab(page);
+      await wait(6000);
+      await log("blocked on test page: " + AdBlock.countFor(t2.browser) + " total=" + AdBlock.blocked);
+      await snap("13-adblock");
+      try {
+        let n = await AdBlock.update();
+        await log("adblock updated rules=" + n + " ads.doubleclick.net=" + AdBlock.shouldBlock(u("https://pagead2.googlesyndication.com/x")) + " example.com=" + AdBlock.shouldBlock(u("https://example.com/")));
+      } catch (e) {
+        await log("adblock update ERROR " + e);
+      }
+      closeTab(t2);
+      let site = Services.env.get("COLDFOX_TESTSITE");
+      if (site) {
+        AdBlock._load("127.0.0.1###site-rule");
+        let t3 = newTab(site + "ads.html");
+        await wait(5000);
+        let wg = t3.browser.browsingContext.currentWindowGlobal;
+        let actor = wg.getActor("ColdFoxAdBlock");
+        let out = {};
+        for (let sel of ["#generic-ad", ".adsbygoogle", "#site-rule", "#content-text"]) {
+          out[sel] = await actor.probe(sel);
+        }
+        await log("cosmetic probe: " + JSON.stringify(out));
+        closeTab(t3);
+        // Extensions: install a marker extension and see its content script run.
+        ExtManager.onPaused = null;
+        const yes = async () => true;
+        const dir = Services.env.get("COLDFOX_AUTOTEST").replace(/autotest$/, "autotest-site");
+        try {
+          let a = await ExtManager.installFromFile(PathUtils.join(dir, "test-marker.xpi"), yes);
+          await log("ext installed: " + a.name + " active=" + a.isActive);
+          let t4 = newTab(site + "ads.html");
+          await wait(5000);
+          let probe = await t4.browser.browsingContext.currentWindowGlobal.getActor("ColdFoxAdBlock").probe("html[data-coldfox-ext]");
+          await log("content script ran: " + (probe !== "missing") + " (" + probe + ")");
+          closeTab(t4);
+          let h = await ExtManager.installFromFile(PathUtils.join(dir, "memory-hog.xpi"), yes);
+          await wait(6000);
+          await log("ext list: " + JSON.stringify(await ExtManager.list()));
+          {
+            let seen = new Set();
+            await new Promise(res => Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager).getReports(
+              { callback(p, path, k, u, amount) { if (path.includes("moz-extension") && seen.size < 12 && amount > 1000000) seen.add(p + " | " + path + " = " + amount); } }, null, { callback: res }, null, false));
+            await log("ext reports: " + [...seen].join("\n"));
+          }
+          Services.prefs.setIntPref("coldfox.ext.limitMB", 50);
+          await log("enforce start");
+          let stopped = await Promise.race([ExtManager.enforce(), new Promise(r => setTimeout(() => r("TIMEOUT"), 15000))]);
+          await log("enforce stopped: " + JSON.stringify(stopped));
+          await wait(10000);
+          await log("ext list +10s: " + JSON.stringify((await ExtManager.list()).map(x => x.name + ":" + x.mb + "MB:" + x.enabled)));
+          let pol = WebExtensionPolicy.getByID("hog@coldfox.test");
+          await log("policy still registered: " + !!pol + " active=" + pol?.active);
+          await log("ext list after: " + JSON.stringify(await ExtManager.list()));
+          await ExtManager.remove("hog@coldfox.test");
+          await ExtManager.remove("marker@coldfox.test");
+          await log("ext after remove: " + (await ExtManager.list()).length);
+          try {
+            let u = await ExtManager.installFromUrl("https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/", async (name, lines) => { await log("amo confirm: " + name + " | " + lines.join("; ")); return true; });
+            await wait(5000);
+            await log("amo installed: " + u.name + " " + u.version + " active=" + u.isActive);
+            await ExtManager.remove(u.id);
+          } catch (e) {
+            await log("amo ERROR: " + e.message);
+          }
+          await ExtManager.installFromFile(PathUtils.join(dir, "test-marker.xpi"), yes);
+          await showSettings("settings");
+          for (let i = 0; i < 12 && document.querySelector("#setup-pages h1")?.textContent !== "Extensions"; i++) {
+            $("setup-next").click();
+            await wait(300);
+          }
+          await wait(1500);
+          await snap("14-extensions-page");
+          $("setup-back").click();
+          await ExtManager.remove("marker@coldfox.test");
+        } catch (e) {
+          await log("ext ERROR: " + e + "\n" + e.stack);
+        }
+      }
+      selectTab(t);
+    }
+    {
+      // Shortcuts, menus, tab strip gestures.
+      const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...o }));
+      let n0 = tabs.length;
+      key("t", { ctrlKey: true });
+      await wait(300);
+      await log("ctrl+T: tabs " + n0 + " -> " + tabs.length + "; new-tab button right after last tab: " + ($("new-tab").previousElementSibling === tabs[tabs.length - 1].node));
+      key("w", { ctrlKey: true });
+      await wait(300);
+      await log("ctrl+W: tabs=" + tabs.length);
+      key("T", { ctrlKey: true, shiftKey: true });
+      await wait(300);
+      await log("ctrl+shift+T reopened: tabs=" + tabs.length + " url=" + tabs[tabs.length - 1].url);
+      key("Tab", { ctrlKey: true });
+      await wait(200);
+      await log("ctrl+Tab selected index " + tabs.indexOf(selected));
+      key("2", { ctrlKey: true });
+      await log("ctrl+2 selected index " + tabs.indexOf(selected));
+      key("+", { ctrlKey: true });
+      await wait(300);
+      await log("zoom after ctrl++: " + selected.browser.fullZoom);
+      key("0", { ctrlKey: true });
+      key("f", { ctrlKey: true });
+      await wait(200);
+      $("find-input").value = "domain";
+      $("find-input").dispatchEvent(new Event("input"));
+      await wait(1500);
+      await log("find bar open=" + !$("findbar").hidden + " count='" + $("find-count").textContent + "'");
+      await snap("15-findbar");
+      key("Escape");
+      tabs[1].node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 60 }));
+      await wait(300);
+      await log("tab menu items: " + [...document.querySelectorAll("#ctxmenu .item")].map(b => b.firstChild.textContent).join(" | "));
+      await snap("16-tabmenu");
+      closeMenu();
+      pageMenu(selected.browser, { screenX: window.mozInnerScreenX + 500, screenY: window.mozInnerScreenY + 300, linkURL: "https://example.org/", linkText: "x", selection: "hello world", editable: false });
+      await log("page menu items: " + [...document.querySelectorAll("#ctxmenu .item")].map(b => b.firstChild.textContent).join(" | "));
+      await snap("17-pagemenu");
+      closeMenu();
+      let before = tabs.length;
+      tabs[tabs.length - 1].node.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+      await wait(300);
+      await log("middle click closes: tabs " + before + " -> " + tabs.length);
+      let sel0 = tabs.indexOf(selected);
+      $("tabs").dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true }));
+      await log("wheel over tabs: selected " + sel0 + " -> " + tabs.indexOf(selected));
+    }
+    ColdFoxStore.toggleBookmark(t.browser.contentTitle, t.browser.currentURI.spec);
+    renderStar();
+    $("bookmarks-btn").click();
+    await wait(300);
+    await snap("12-page-bookmarks");
+    $("bookmarks-btn").click();
+    await log("star on: " + $("star").hasAttribute("on"));
+    // Sleeping: make the first tab old and sweep.
+    let first = tabs.find(x => x.browser);
+    first.lastActive = 0;
+    sleepSweep();
+    await log("first tab sleeping=" + first.sleeping + " browser=" + (first.browser ? "alive" : "freed"));
+    await snap("8-sleeping");
+    selectTab(first);
+    await wait(3000);
+    await log("after click: sleeping=" + first.sleeping + " url=" + first.browser?.currentURI?.spec);
+    await snap("9-woke");
+    {
+      // Start page and themes.
+      $("setup").hidden = true;
+      let h = newTab();
+      await wait(1500);
+      await log("home tab has no browser: " + (h.browser === null) + " home visible: " + !$("home").hidden + " widgets: " + [...document.querySelectorAll("#home .card h3")].map(x => x.textContent).join(", "));
+      await snap("18-home-dark");
+      for (let th of ["glass", "light"]) {
+        setSetting("theme", th);
+        await wait(500);
+        await snap("19-home-" + th);
+      }
+      setSetting("theme", "glass");
+      {
+        // Does backdrop-filter blur what is behind it? Stripes + glass boxes in different places.
+        let box = document.createElement("div");
+        box.id = "blurtest";
+        box.style.cssText = "position:fixed;inset:0;z-index:99;background:repeating-linear-gradient(90deg,#f33 0 12px,#fff 12px 24px,#33f 24px 36px);";
+        box.innerHTML = '<div style="position:absolute;left:60px;top:60px;width:300px;height:200px;background:rgba(255,255,255,.2);backdrop-filter:blur(20px)"></div>' +
+          '<div style="position:absolute;left:420px;top:60px;width:300px;height:200px;background:rgba(255,255,255,.2);-moz-backdrop-filter:blur(20px);animation:fadeIn .3s both"></div>';
+        document.body.append(box);
+        await wait(800);
+        await snapFlags("20-blur-plain", 0);
+        await snapFlags("20-blur-layers", 8);
+        box.remove();
+      }
+      setSetting("theme", "dark");
+      sfx("done");
+      {
+        const script = "var c=['video/mp4; codecs=avc1.42E01E','audio/mp4; codecs=mp4a.40.2','video/webm; codecs=vp9','video/webm; codecs=vp8','video/mp4; codecs=av01.0.05M.08','audio/webm; codecs=opus'];" +
+          "document.title=navigator.userAgent+' | '+c.map(function(x){return x.slice(0,34)+'='+(MediaSource.isTypeSupported(x)?1:0)}).join(', ')";
+        let t = newTab("data:text/html,<title>x</title><script>" + encodeURIComponent(script) + "<\/script>");
+        await wait(2500);
+        await log("ua + codecs: " + t.browser.contentTitle);
+        closeTab(t);
+      }
+      {
+        // Toolbar button + popup of an extension (needs the tabs/action glue).
+        let { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+        let dirFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+        dirFile.initWithPath("C:\\dev\\cold-fox\\testext");
+        if (dirFile.exists()) {
+          let page = newTab("https://example.com/", true);
+          await wait(3000);
+          try {
+            await AddonManager.installTemporaryAddon(dirFile);
+          } catch (e) {
+            await log("test addon failed: " + e);
+          }
+          await wait(2500);
+          let btn = document.querySelector('.extact[data-ext="testbutton@coldfox.test"]');
+          await log("ext button: " + (btn ? "yes badge=" + (btn.querySelector(".extbadge")?.textContent || "-") + " icon=" + !!btn.querySelector("img") : "no") + " actions=" + ExtBridge.actions.size);
+          if (btn) {
+            btn.click();
+            await wait(3500);
+            await log("ext popup url wanted: " + document.querySelector("#extpopup browser")?.getAttribute("remoteType") + " err=" + (window.__popupErr || "-"));
+            await log("ext popup: " + (extPopup ? extPopup.browser.contentTitle + " | " + extPopup.browser.currentURI.spec : "none"));
+            closeExtPopup();
+          }
+          let ext = await AddonManager.getAddonByID("testbutton@coldfox.test");
+          await ext?.uninstall();
+          closeTab(page);
+        }
+      }
+      {
+        // Is the "Add to Firefox" web API there on addons.mozilla.org?
+        let t = newTab("https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/");
+        await wait(9000);
+        let got = await new Promise(res => {
+          let mm = t.browser.messageManager;
+          mm.addMessageListener("cf:amo", m => res(m.data));
+          mm.loadFrameScript("data:,sendAsyncMessage('cf:amo', {api: typeof content.navigator.mozAddonManager, host: content.location.host, ua: content.navigator.userAgent.slice(-30), button: !!content.document.querySelector('.AMInstallButton, .InstallButtonWrapper, [class*=InstallButton]')})", false);
+          setTimeout(() => res("timeout"), 6000);
+        });
+        await log("amo page: " + JSON.stringify(got));
+        closeTab(t);
+      }
+      {
+        // Page colour scheme must survive sleeping and waking a tab.
+        const page = "data:text/html,<title>x</title><script>document.title=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>";
+        let res = [];
+        for (let th of ["dark", "light"]) {
+          setSetting("theme", th);
+          let t = newTab(page);
+          await wait(2500);
+          let a = t.browser.contentTitle;
+          sleep(t);
+          await wait(500);
+          wake(t);
+          await wait(2500);
+          res.push(th + ": before=" + a + " after wake=" + t.browser.contentTitle);
+          closeTab(t);
+        }
+        setSetting("theme", "dark");
+        await log("colour scheme in pages -> " + res.join("; "));
+      }
+      {
+        let st = openSettings();
+        await wait(2500);
+        await log("settings tab: prefs=" + st.prefs + " nav=" + document.querySelectorAll("#prefs .pnavitem").length + " rows=" + document.querySelectorAll("#prefs .prow").length + " content hidden=" + $("content").hidden);
+        await snap("21-settings-general");
+        for (let i of [1, 4, 6]) {
+          document.querySelectorAll("#prefs .pnavitem")[i].click();
+          await wait(500);
+          await snap("21-settings-" + i);
+        }
+        document.querySelectorAll("#prefs .pnavitem")[4].click();
+        await wait(300);
+        document.querySelectorAll("#prefs .pnavitem")[1].click();
+        await wait(300);
+        document.querySelector("#prefs .pdd > button").click();
+        await wait(300);
+        await snap("21-settings-dropdown");
+        document.querySelectorAll("#prefs .pdmenu button")[1].click();
+        await log("dropdown pick: theme=" + getSetting("theme") + " contentScheme=" + Services.prefs.getIntPref("layout.css.prefers-color-scheme.content-override"));
+        setSetting("theme", "dark");
+        document.querySelectorAll("#prefs .pnavitem")[4].click();
+        await wait(300);
+        let sw = document.querySelector("#prefs .pswitch");
+        let before = getSetting("gpc");
+        document.querySelectorAll("#prefs .pswitch")[0].click();
+        await log("toggle click: gpc before=" + before + " after=" + getSetting("gpc"));
+        document.querySelectorAll("#prefs .pswitch")[0].click();
+        let search = $("prefs-search");
+        search.value = "memory";
+        search.dispatchEvent(new Event("input"));
+        await wait(300);
+        await log("search 'memory': rows shown=" + [...document.querySelectorAll("#prefs .prow")].filter(r => !r.hidden).length);
+        await snap("21-settings-search");
+      }
+      for (let t of [...tabs]) {
+        closeTab(t);
+      }
+      await wait(400);
+      await log("after closing all tabs: tabs=" + tabs.length + " home=" + !!selected?.home + " home visible=" + !$("home").hidden);
+      await log("sounds ok, tab count " + tabs.length);
+    }
+  } catch (e) {
+    await log("ERROR " + e + "\n" + e.stack);
+  }
+  await log("autotest finished");
+  Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  let dir = Services.env.get("COLDFOX_AUTOTEST");
+  if (dir) {
+    autotest(dir);
+  }
+}, { once: true });
+
+// ---------- memory benchmark (only when COLDFOX_BENCH=<dir> is set) ----------
+async function bench(dir) {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const mark = name => IOUtils.writeUTF8(PathUtils.join(dir, "marks.txt"), name + "\n", { mode: "appendOrCreate" });
+  const urls = [
+    "https://en.wikipedia.org/wiki/Firefox", "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+    "https://en.wikipedia.org/wiki/Winter", "https://en.wikipedia.org/wiki/Fox", "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+    "https://developer.mozilla.org/en-US/docs/Web/CSS", "https://news.ycombinator.com/", "https://example.com/", "https://example.org/",
+    "https://duckduckgo.com/", "https://www.python.org/", "https://www.rust-lang.org/", "https://github.com/mozilla/gecko-dev",
+    "https://www.bbc.com/news", "https://www.npmjs.com/", "https://archive.org/", "https://stackoverflow.com/questions",
+    "https://www.wikipedia.org/", "https://lite.cnn.com/", "https://www.reddit.com/r/programming/",
+  ];
+  await wait(10000);
+  await mark("idle");
+  await wait(4000);
+  for (let u of urls) {
+    let t = newTab(u);
+    await wait(3500);
+  }
+  selectTab(tabs[0]);
+  await wait(25000);
+  await mark("awake");
+  await wait(8000);
+  for (let t of tabs) {
+    t.lastActive = 0;
+  }
+  sleepSweep();
+  await wait(15000);
+  await mark("asleep");
+  await wait(6000);
+  // What is the main process spending memory on?
+  let sums = new Map();
+  await new Promise(res => Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager).getReports(
+    { callback(proc, path, kind, units, amount) {
+      if (proc === "" || /^Main/.test(proc)) {
+        let key = path.split("/").slice(0, 3).join("/").replace(/\(.*$/, "");
+        sums.set(key, (sums.get(key) || 0) + amount);
+      }
+    } }, null, { callback: res }, null, false));
+  let top = [...sums].filter(([k]) => k.startsWith("explicit/")).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => Math.round(v / 1048576) + " MB  " + k);
+  await IOUtils.writeUTF8(PathUtils.join(dir, "parent-top.txt"), top.join("\n"));
+  Services.obs.notifyObservers(null, "memory-pressure", "heap-minimize");
+  await wait(8000);
+  await mark("minimized");
+  await wait(6000);
+  for (let t of [...tabs]) {
+    closeTab(t);
+  }
+  await wait(8000);
+  await mark("home");
+  await wait(6000);
+  await mark("done");
+  Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  let dir = Services.env.get("COLDFOX_BENCH");
+  if (dir) {
+    bench(dir);
+  }
+}, { once: true });

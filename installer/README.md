@@ -1,0 +1,8 @@
+# Cold Fox installer
+
+A small Rust (egui) installer: no admin rights, installs to `%LOCALAPPDATA%\Programs\Cold Fox`.
+
+- `build.ps1` builds the stub and appends the zipped browser (`pack.py`) to it.
+- Silent install: `Cold-Fox-Setup.exe --silent --dir <path> [--desktop] [--launch]`
+- Silent uninstall: `<install dir>\uninstall.exe --uninstall --silent [--remove-data]`
+- First-run configuration (look, search engine, sleeping tabs, import) is the wizard inside Cold Fox.

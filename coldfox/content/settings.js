@@ -1,0 +1,483 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+// Cold Fox settings. The same pages are used as the first-run setup and as the
+// Settings screen. Every choice is applied (and saved) immediately.
+
+const SettingsPrefs = {
+  theme: ["coldfox.theme", "auto"],
+  layout: ["coldfox.layout", "left"],
+  density: ["coldfox.density", "comfortable"],
+  textSize: ["coldfox.textsize", 100],
+  sleep: ["coldfox.sleep.minutes", 3],
+  maxAwake: ["coldfox.sleep.maxAwake", 3],
+  startup: ["coldfox.startup", "newtab"],
+  homepage: ["coldfox.homepage", "https://duckduckgo.com/"],
+  tracking: ["coldfox.tracking", "standard"],
+  gpc: ["coldfox.gpc", true],
+  adblock: ["coldfox.adblock", true],
+  sounds: ["coldfox.sounds", "low"],
+  clearOnExit: ["coldfox.clearOnExit", false],
+};
+
+function getSetting(name) {
+  let [pref, def] = SettingsPrefs[name];
+  switch (typeof def) {
+    case "number":
+      return Services.prefs.getIntPref(pref, def);
+    case "boolean":
+      return Services.prefs.getBoolPref(pref, def);
+    default:
+      return Services.prefs.getStringPref(pref, def);
+  }
+}
+
+function setSetting(name, value) {
+  let [pref, def] = SettingsPrefs[name];
+  switch (typeof def) {
+    case "number":
+      Services.prefs.setIntPref(pref, value);
+      break;
+    case "boolean":
+      Services.prefs.setBoolPref(pref, value);
+      break;
+    default:
+      Services.prefs.setStringPref(pref, value);
+  }
+  applySettings();
+}
+
+function applyScheme(browser) {
+  let theme = getSetting("theme");
+  try {
+    browser.browsingContext.top.prefersColorSchemeOverride = theme === "dark" ? "dark" : theme === "light" ? "light" : "none";
+  } catch (e) {
+    // browser not attached yet
+  }
+}
+
+// Pushes our settings into the look of the window and into Gecko's own prefs.
+function applySettings() {
+  let root = document.documentElement;
+  root.setAttribute("data-theme", getSetting("theme"));
+  root.setAttribute("data-layout", getSetting("layout"));
+  root.setAttribute("data-density", getSetting("density"));
+  root.style.fontSize = (14 * getSetting("textSize")) / 100 + "px";
+
+  // Pages follow our theme too (set per tab, so it also holds after a tab wakes up).
+  if (typeof tabs !== "undefined") {
+    for (let t of tabs) {
+      if (t.browser) {
+        applyScheme(t.browser);
+      }
+    }
+  }
+
+  let level = getSetting("tracking");
+  let p = Services.prefs;
+  p.setBoolPref("privacy.trackingprotection.enabled", level !== "off");
+  p.setBoolPref("privacy.trackingprotection.fingerprinting.enabled", level !== "off");
+  p.setBoolPref("privacy.trackingprotection.cryptomining.enabled", level !== "off");
+  // 0 = accept all, 4 = block cross-site trackers, 5 = total cookie protection.
+  p.setIntPref("network.cookie.cookieBehavior", level === "strict" ? 5 : level === "off" ? 0 : 4);
+  p.setBoolPref("privacy.globalprivacycontrol.enabled", getSetting("gpc"));
+  p.setBoolPref("privacy.donottrackheader.enabled", getSetting("gpc"));
+}
+
+// ---------- small UI builders ----------
+function sHeading(title, text) {
+  return [el("h1", { text: title }), el("p", { text })];
+}
+
+function sGroup(title) {
+  return el("div", { class: "group", text: title });
+}
+
+function sChoices(items, current, onPick) {
+  let box = el("div", { class: "choices" });
+  // Remember the pick right away: some settings (like the search engine) are
+  // saved asynchronously, and reading them back would still show the old one.
+  let chosen = current();
+  const paint = () => box.querySelectorAll(".choice").forEach((c, i) => c.toggleAttribute("selected", items[i].value === chosen));
+  for (let it of items) {
+    let b = el("button", { class: "choice", type: "button" },
+      el("div", {}, el("b", { text: it.label }), el("span", { text: it.hint || "" })));
+    b.addEventListener("click", () => {
+      chosen = it.value;
+      paint();
+      Promise.resolve(onPick(it.value)).catch(console.error);
+    });
+    box.append(b);
+  }
+  paint();
+  return box;
+}
+
+function sToggle(label, hint, current, onChange) {
+  let b = el("button", { class: "choice toggle", type: "button", role: "switch" },
+    el("div", {}, el("b", { text: label }), el("span", { text: hint })),
+    el("i", { class: "switch" }));
+  const paint = () => {
+    b.toggleAttribute("selected", current());
+    b.setAttribute("aria-checked", String(current()));
+  };
+  b.addEventListener("click", () => {
+    onChange(!current());
+    paint();
+  });
+  paint();
+  return b;
+}
+
+function sButton(label, onClick, cls = "") {
+  let b = el("button", { class: "action " + cls, type: "button", text: label });
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function sInput(placeholder, value = "") {
+  let i = el("input", { type: "text", class: "field", placeholder, spellcheck: "false" });
+  i.value = value;
+  return i;
+}
+
+// ---------- pages ----------
+async function buildPages() {
+  let engines = [];
+  try {
+    await SearchService.init();
+    engines = await SearchService.getVisibleEngines();
+  } catch (e) {
+    console.error(e);
+  }
+  let importSources = [];
+  try {
+    importSources = await ColdFoxImport.detect();
+  } catch (e) {
+    console.error(e);
+  }
+
+  const welcome = () => sHeading("Welcome to Cold Fox", "Light on memory, quick to start. Leave tracks in snow, not on the web. A few quick choices and you are browsing. You can change all of this later in Settings.");
+
+  const look = () => [...sHeading("Pick a look", "Ice blue, in the dark or the light. Auto follows your system."),
+    sChoices([
+      { value: "auto", label: "Auto", hint: "Follow the system" },
+      { value: "dark", label: "Dark", hint: "Deep navy with ice-blue accents" },
+      { value: "light", label: "Light", hint: "Frost white with a steady blue" },
+      { value: "glass", label: "Liquid glass", hint: "Apple-style frosted glass, rounded widgets. Follows system light or dark" },
+    ], () => getSetting("theme"), v => setSetting("theme", v)),
+    sGroup("Sounds"),
+    sChoices([
+      { value: "off", label: "Off", hint: "Silent" },
+      { value: "low", label: "Quiet", hint: "Soft clicks and chimes" },
+      { value: "normal", label: "Normal", hint: "A bit louder" },
+    ], () => getSetting("sounds"), v => { setSetting("sounds", v); sfx("done"); })];
+
+  const layout = () => [...sHeading("Layout", "Where your tabs live and how roomy everything feels."),
+    sGroup("Tabs"),
+    sChoices([
+      { value: "left", label: "Side", hint: "A vertical list on the left" },
+      { value: "top", label: "Top", hint: "A strip across the top" },
+    ], () => getSetting("layout"), v => setSetting("layout", v)),
+    sGroup("Spacing"),
+    sChoices([
+      { value: "comfortable", label: "Comfortable", hint: "More breathing room" },
+      { value: "compact", label: "Compact", hint: "Fit more on screen" },
+    ], () => getSetting("density"), v => setSetting("density", v)),
+    sGroup("Text size"),
+    sChoices([
+      { value: 90, label: "Small", hint: "90%" },
+      { value: 100, label: "Normal", hint: "100%" },
+      { value: 115, label: "Large", hint: "115%" },
+      { value: 130, label: "Extra large", hint: "130%" },
+    ], () => getSetting("textSize"), v => setSetting("textSize", v))];
+
+  const sleepPage = () => [...sHeading("Sleeping tabs", "Tabs you are not using fall asleep and free their memory. Click one to wake it."),
+    sGroup("Fall asleep after"),
+    sChoices([
+      { value: 1, label: "1 minute", hint: "Lightest on memory" },
+      { value: 3, label: "3 minutes", hint: "Balanced" },
+      { value: 10, label: "10 minutes", hint: "Gentle" },
+      { value: 0, label: "Never", hint: "Only the limit below applies" },
+    ], () => getSetting("sleep"), v => setSetting("sleep", v)),
+    sGroup("Tabs kept awake at once"),
+    sChoices([
+      { value: 3, label: "3 tabs", hint: "Balanced, lightest on memory" },
+      { value: 5, label: "5 tabs", hint: "Roomy" },
+      { value: 8, label: "8 tabs", hint: "Generous" },
+      { value: 0, label: "No limit", hint: "Keep everything awake" },
+    ], () => getSetting("maxAwake"), v => setSetting("maxAwake", v))];
+
+  const search = () => {
+    let status = el("p", { class: "status" });
+    let name = sInput("Name, for example Ecosia");
+    let url = sInput("Address with %s where your search goes");
+    let list = engines.length
+      ? sChoices(engines.map(e => ({ value: e.name, label: e.name })), () => SearchService.defaultEngine?.name, v => {
+        SearchService.setDefault(SearchService.getEngineByName(v), 0);
+      })
+      : el("p", { text: "No search engines are available right now." });
+    let add = sButton("Add engine", async () => {
+      try {
+        if (!name.value.trim() || !/^https?:\/\/.+%s/.test(url.value.trim())) {
+          status.textContent = "Enter a name and an https:// address that contains %s.";
+          return;
+        }
+        let engine = await SearchService.addUserEngine({ name: name.value.trim(), url: url.value.trim().replace("%s", "{searchTerms}") });
+        await SearchService.setDefault(engine, 0);
+        status.textContent = name.value.trim() + " added and set as default.";
+        name.value = "";
+        url.value = "";
+      } catch (e) {
+        status.textContent = "Could not add the engine: " + e.message;
+      }
+    });
+    return [...sHeading("Search engine", "Used when you type something that is not an address."),
+      list, sGroup("Add your own"), name, url, add, status];
+  };
+
+  const startup = () => {
+    let home = sInput("https://example.com", getSetting("homepage"));
+    home.addEventListener("change", () => setSetting("homepage", home.value.trim()));
+    const cityRow = () => {
+      let input = sInput("Your city, for example Warsaw", Home.place()?.name || "");
+      let status = el("p", { class: "status", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
+      let save = sButton("Save city", async () => {
+        status.textContent = "Looking up " + input.value + "...";
+        status.textContent = await Home.setCity(input.value);
+      }, "primary");
+      input.addEventListener("keydown", e => e.key === "Enter" && save.click());
+      return [input, el("div", { class: "row" }, save, sButton("Forget city", () => {
+        Home.clearCity();
+        input.value = "";
+        status.textContent = "City removed.";
+      })), status];
+    };
+    return [...sHeading("On startup", "What you see when you open Cold Fox."),
+      sChoices([
+        { value: "newtab", label: "A new tab", hint: "The Cold Fox start page" },
+        { value: "restore", label: "Where I left off", hint: "Reopen the tabs from last time" },
+        { value: "home", label: "My home page", hint: "Open the address below" },
+      ], () => getSetting("startup"), v => setSetting("startup", v)),
+      sGroup("Home page"), home,
+      sGroup("New tab page"),
+      sToggle("Clock and greeting", "A big clock at the top", () => Home.on("clock"), v => Services.prefs.setBoolPref("coldfox.home.clock", v)),
+      sToggle("Search box", "Search or type an address", () => Home.on("search"), v => Services.prefs.setBoolPref("coldfox.home.search", v)),
+      sToggle("Quick links", "Your bookmarks and most recent sites", () => Home.on("links"), v => Services.prefs.setBoolPref("coldfox.home.links", v)),
+      sToggle("Calendar", "This month at a glance", () => Home.on("calendar"), v => Services.prefs.setBoolPref("coldfox.home.calendar", v)),
+      sGroup("Weather city"), ...cityRow(),
+      sToggle("Browser stats", "Ads blocked, memory in use, sleeping tabs", () => Home.on("stats"), v => Services.prefs.setBoolPref("coldfox.home.stats", v)),
+      sToggle("Weather", "Asks for your city once, then uses open-meteo.com", () => Home.on("weather"), v => Services.prefs.setBoolPref("coldfox.home.weather", v)),
+      sToggle("Notes", "A small notepad stored on this computer", () => Home.on("notes"), v => Services.prefs.setBoolPref("coldfox.home.notes", v))];
+  };
+
+  const privacy = () => [...sHeading("Privacy", "Cold Fox sends nothing about you to us. These settings control what websites can do."),
+    sChoices([
+      { value: "standard", label: "Standard", hint: "Block trackers that follow you across sites" },
+      { value: "strict", label: "Strict", hint: "Also isolate cookies per site. A few sites may break" },
+      { value: "off", label: "Off", hint: "No tracking protection" },
+    ], () => getSetting("tracking"), v => setSetting("tracking", v)),
+    sToggle("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory", () => getSetting("adblock"), v => setSetting("adblock", v)),
+    adblockUpdate(),
+    sToggle("Tell sites not to track me", "Sends the Global Privacy Control and Do Not Track signals", () => getSetting("gpc"), v => setSetting("gpc", v)),
+    sToggle("Clear cookies and site data on close", "Wiped the next time Cold Fox starts. Bookmarks and history stay", () => getSetting("clearOnExit"), v => setSetting("clearOnExit", v))];
+
+  const adblockUpdate = () => {
+    let status = el("p", { class: "status", text: AdBlock.ruleCount + " filter rules active." });
+    return el("div", {}, sButton("Update filter lists", async () => {
+      status.textContent = "Downloading lists...";
+      try {
+        let n = await AdBlock.update();
+        status.textContent = "Done. " + n + " filter rules active.";
+      } catch (e) {
+        status.textContent = "Update failed: " + e.message;
+      }
+    }), status);
+  };
+
+  const extConfirm = (name, lines) => {
+    let text = lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions.";
+    return Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?", text));
+  };
+
+  const extensionsPage = () => {
+    let status = el("p", { class: "status" });
+    let list = el("div", { class: "extlist" });
+    const refreshList = async () => {
+      let items = [];
+      try {
+        items = await ExtManager.list();
+      } catch (e) {
+        status.textContent = "Could not read extensions: " + e.message;
+      }
+      if (!items.length) {
+        list.replaceChildren(el("p", { class: "empty", text: "No extensions yet." }));
+        return;
+      }
+      list.replaceChildren(...items.map(x => {
+        let note = x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let row = el("div", { class: "extrow" },
+          el("div", { class: "extinfo" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })));
+        row.append(
+          sButton(x.enabled ? "Turn off" : "Turn on", async () => {
+            await ExtManager.setEnabled(x.id, !x.enabled);
+            refreshList();
+          }),
+          sButton("Remove", async () => {
+            if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
+              await ExtManager.remove(x.id);
+              refreshList();
+            }
+          }));
+        return row;
+      }));
+    };
+    const run = async p => {
+      try {
+        status.textContent = "Working...";
+        let addon = await p;
+        status.textContent = addon.name + " added.";
+      } catch (e) {
+        status.textContent = e.message;
+      }
+      refreshList();
+    };
+    let url = sInput("addons.mozilla.org address of the extension");
+    let addBtn = sButton("Add from address", () => run(ExtManager.installFromUrl(url.value, extConfirm)), "primary");
+    let fileBtn = sButton("Choose a file...", () => {
+      let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      fp.init(window.browsingContext, "Choose an extension", Ci.nsIFilePicker.modeOpen);
+      fp.appendFilter("Extensions (*.xpi)", "*.xpi");
+      fp.open(r => {
+        if (r === Ci.nsIFilePicker.returnOK) {
+          run(ExtManager.installFromFile(fp.file.path, extConfirm));
+        }
+      });
+    });
+    refreshList();
+    return [...sHeading("Extensions", "Add-ons from addons.mozilla.org. Each extension gets a memory limit; one that grows past it is switched off."),
+      list, sGroup("Add an extension"), url, addBtn, fileBtn, status,
+      sGroup("Memory limit per extension"),
+      sChoices([
+        { value: 50, label: "50 MB", hint: "Strict" },
+        { value: 150, label: "150 MB", hint: "Balanced" },
+        { value: 300, label: "300 MB", hint: "Relaxed" },
+        { value: 0, label: "No limit", hint: "Never switch extensions off" },
+      ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v)),
+      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as toolbar buttons) and will only partly work." })];
+  };
+
+  const importPage = () => {
+    let nodes = sHeading("Bring your things", "Import bookmarks and history from another browser on this PC. Passwords and cookies are not copied.");
+    if (!importSources.length) {
+      return [...nodes, el("p", { class: "status", text: "No other browsers found. You can import later in Settings." })];
+    }
+    let status = el("p", { class: "status" });
+    let box = el("div", { class: "choices" });
+    for (let src of importSources) {
+      let b = el("button", { class: "choice", type: "button" },
+        el("div", {}, el("b", { text: src.label }), el("span", { text: "Bookmarks and history" })));
+      b.addEventListener("click", async () => {
+        status.textContent = "Importing from " + src.label + "...";
+        try {
+          let r = await ColdFoxImport.run(src);
+          status.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " logins (cookies) from " + src.label + "." + (src.kind === "chromium" ? " Logins from Chromium browsers are encrypted by Windows and can not be copied: sign in once here." : "");
+          renderBookmarks();
+        } catch (e) {
+          status.textContent = "Import failed: " + e.message;
+        }
+      });
+      box.append(b);
+    }
+    return [...nodes, box, status];
+  };
+
+  const defaultPage = () => {
+    let status = el("p", { class: "status" });
+    let paint = () => {
+      status.textContent = ColdFoxDefault.isDefault() ? "Cold Fox is your default browser." : "Cold Fox is not your default browser yet.";
+    };
+    paint();
+    if (!ColdFoxDefault.available) {
+      return [...sHeading("Default browser", "Setting the default browser is only supported on Windows for now."), status];
+    }
+    return [...sHeading("Default browser", "Open links from other apps in Cold Fox. Windows will ask you to confirm the choice."),
+      sButton("Make Cold Fox the default", () => {
+        try {
+          ColdFoxDefault.register();
+          ColdFoxDefault.openWindowsSettings();
+          status.textContent = "Windows Settings is open. Choose Cold Fox under Web browser.";
+        } catch (e) {
+          status.textContent = "Could not register Cold Fox: " + e.message;
+        }
+      }, "primary"),
+      status,
+      sButton("Check again", paint)];
+  };
+
+  const done = () => sHeading("You are all set", "Trackers are blocked by default and there is no telemetry. Enjoy the quiet.");
+
+  return {
+    setup: [welcome, look, layout, sleepPage, search, startup, privacy, importPage, defaultPage, done],
+    settings: [look, layout, sleepPage, search, startup, privacy, extensionsPage, importPage, defaultPage],
+  };
+}
+
+// mode: "setup" (first run, covers the window) or "settings" (opened later)
+async function showSettings(mode) {
+  const all = await buildPages();
+  const pages = all[mode];
+  let step = 0;
+  const root = $("setup");
+  root.setAttribute("data-mode", mode);
+  root.hidden = false;
+  const close = () => {
+    // The setup card fades away and the browser underneath is revealed.
+    root.classList.add("leaving");
+    setTimeout(() => {
+      root.hidden = true;
+      root.classList.remove("leaving");
+      $("urlbar").focus();
+    }, 330);
+  };
+  const render = async () => {
+    let nodes = pages[step]();
+    $("setup-pages").replaceChildren(...nodes);
+    $("setup-pages").classList.remove("swap");
+    void $("setup-pages").offsetWidth;
+    $("setup-pages").classList.add("swap");
+    $("setup-back").style.visibility = step || mode === "settings" ? "visible" : "hidden";
+    $("setup-back").textContent = step ? "Back" : "Close";
+    let last = step === pages.length - 1;
+    $("setup-next").textContent = last ? (mode === "setup" ? "Start browsing" : "Done") : step === 0 && mode === "setup" ? "Get started" : "Next";
+    $("setup-dots").replaceChildren(...pages.map((_, i) => {
+      let d = el("i");
+      d.toggleAttribute("on", i === step);
+      return d;
+    }));
+    $("setup-card").scrollTop = 0;
+  };
+  $("setup-back").onclick = () => {
+    if (step) {
+      step--;
+      render();
+    } else if (mode === "settings") {
+      close();
+    }
+  };
+  $("setup-next").onclick = () => {
+    if (step < pages.length - 1) {
+      step++;
+      render();
+      return;
+    }
+    if (mode === "setup") {
+      Services.prefs.setBoolPref("coldfox.setup.done", true);
+    }
+    close();
+  };
+  await render();
+}

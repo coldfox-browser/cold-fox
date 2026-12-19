@@ -1,0 +1,23 @@
+[package]
+name = "coldfox-setup"
+version = "0.1.0"
+edition = "2021"
+description = "Cold Fox installer"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+mslnk = "0.1.8"
+rfd = { version = "0.18", default-features = false }
+winreg = "0.56.0"
+
+[build-dependencies]
+winresource = "0.1.34"

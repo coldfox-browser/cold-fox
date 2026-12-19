@@ -1,0 +1,16 @@
+# Cold Fox build configuration (flags verified against the tree)
+ac_add_options --enable-application=browser
+ac_add_options --enable-release
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-tests
+ac_add_options --disable-crashreporter
+ac_add_options --disable-updater
+ac_add_options --disable-default-browser-agent
+# Telemetry is disabled by patch 02 (verify there is no configure flag first).
+
+# Branding: our own
+ac_add_options --with-branding=browser/branding/coldfox
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-coldfox
+mk_add_options MOZ_MAKE_FLAGS="-j20"

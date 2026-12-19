@@ -1,0 +1,84 @@
+<?xml version="1.0"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:xul="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+      windowtype="coldfox:main" chromemargin="0,2,2,2" customtitlebar="true" data-theme="auto" lang="en"
+      scrolling="false">
+<head>
+  <meta charset="utf-8"/>
+  <title>Cold Fox</title>
+  <link rel="stylesheet" href="chrome://coldfox/content/main.css"/>
+  <script src="chrome://global/content/customElements.js"></script>
+  <script src="chrome://coldfox/content/store.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/import.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/defaultbrowser.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/settings.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/home.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/main.js" defer="defer"></script>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div id="brand">
+        <img id="logo" src="chrome://branding/content/about-logo.svg" alt=""/>
+        <span id="brand-name">Cold Fox</span>
+      </div>
+      <div id="tabs" role="tablist">
+        <button id="new-tab" type="button" title="New tab (Ctrl+T)"><span class="plus">+</span><span class="lbl"> New tab</span></button>
+      </div>
+    </aside>
+    <main id="main">
+      <div id="toolbar">
+        <button id="back" type="button" title="Back">&#8592;</button>
+        <button id="forward" type="button" title="Forward">&#8594;</button>
+        <button id="reload" type="button" title="Reload">&#8635;</button>
+        <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address"/>
+        <button id="shield" type="button" title="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
+        <span id="ext-actions"></span>
+        <button id="ext-btn" type="button" title="Extensions"><span class="pico">&#xEA86;</span></button>
+        <button id="star" type="button" title="Bookmark this page (Ctrl+D)">&#9734;</button>
+        <button id="bookmarks-btn" type="button" title="Bookmarks">&#9776;</button>
+        <button id="settings-btn" type="button" title="Settings (Ctrl+,)">&#9881;</button>
+        <button id="sleep-now" type="button" title="Put this tab to sleep">&#10052;</button>
+      </div>
+      <div id="findbar" hidden="hidden">
+        <input id="find-input" type="text" spellcheck="false" placeholder="Find in page"/>
+        <span id="find-count"></span>
+        <button id="find-prev" type="button" title="Previous (Shift+Enter)">&#8593;</button>
+        <button id="find-next" type="button" title="Next (Enter)">&#8595;</button>
+        <button id="find-close" type="button" title="Close (Esc)">&#215;</button>
+      </div>
+      <div id="suggest" hidden="hidden"></div>
+      <div id="bookmarks" hidden="hidden"><h2>Bookmarks</h2><div id="bookmarks-list"></div></div>
+      <div id="home" hidden="hidden"></div>
+      <div id="prefs" hidden="hidden"></div>
+      <div id="content"></div>
+    </main>
+  </div>
+
+  <div id="ctxmenu" hidden="hidden"></div>
+  <div id="toast" hidden="hidden"></div>
+
+  <div id="winctl">
+    <button id="win-min" type="button" title="Minimize" tabindex="-1">&#xE921;</button>
+    <button id="win-max" type="button" title="Maximize" tabindex="-1">&#xE922;</button>
+    <button id="win-close" type="button" title="Close" tabindex="-1">&#xE8BB;</button>
+  </div>
+
+  <div id="setup" hidden="hidden">
+    <div id="setup-card">
+      <img id="setup-logo" src="chrome://branding/content/about-logo.svg" alt=""/>
+      <div id="setup-pages"></div>
+      <div id="setup-nav">
+        <button id="setup-back" type="button">Back</button>
+        <div id="setup-dots"></div>
+        <button id="setup-next" type="button" class="primary">Next</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

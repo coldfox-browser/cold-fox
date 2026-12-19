@@ -1,0 +1,31 @@
+// Cold Fox default preferences.
+pref("toolkit.defaultChromeURI", "chrome://coldfox/content/main.xhtml");
+pref("browser.dom.window.dump.enabled", true);
+pref("devtools.console.stdout.chrome", true);
+pref("app.update.auto", false);
+pref("privacy.trackingprotection.enabled", true);
+pref("toolkit.telemetry.enabled", false);
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("coldfox.setup.done", false);
+pref("coldfox.theme", "auto");
+pref("coldfox.sleep.minutes", 3);
+pref("coldfox.adblock", true);
+
+// ---- Memory: fewer, shared content processes and smaller caches ----
+pref("fission.webContentIsolationStrategy", 0);
+pref("dom.ipc.processCount", 2);
+pref("dom.ipc.processPrelaunch.enabled", false);
+pref("browser.sessionhistory.max_total_viewers", 0);
+pref("browser.cache.memory.capacity", 16384);
+pref("layers.gpu-process.enabled", false);
+// Liquid glass needs backdrop-filter, which Gecko blocklists on some GPUs/drivers.
+pref("layout.css.backdrop-filter.force-enabled", true);
+pref("image.mem.surfacecache.max_size_kb", 65536);
+pref("image.mem.surfacecache.min_expiration_ms", 15000);
+pref("image.mem.max_decoded_image_kb", 51200);
+pref("dom.ipc.keepProcessesAlive.web", 0);
+pref("media.rdd-process.enabled", true);
+pref("media.utility-process.enabled", true);
+// Sites (Google, YouTube) sniff the user agent: look like Firefox so they serve the full site.
+pref("general.useragent.compatMode.firefox", true);
+pref("coldfox.sleep.maxAwake", 3);

@@ -1,0 +1,22 @@
+{
+  "browserAction": {
+    "url": "chrome://coldfox/content/ext-coldfox-action.js",
+    "schema": "chrome://extensions/content/schemas/browser_action.json",
+    "scopes": ["addon_parent"],
+    "events": ["update", "uninstall", "disable"],
+    "manifest": ["browser_action", "action"],
+    "paths": [["browserAction"], ["action"]]
+  },
+  "tabs": {
+    "url": "chrome://coldfox/content/ext-coldfox-tabs.js",
+    "schema": "chrome://coldfox/content/schemas/tabs.json",
+    "scopes": ["addon_parent"],
+    "paths": [["tabs"]]
+  },
+  "windows": {
+    "url": "chrome://coldfox/content/ext-coldfox-windows.js",
+    "schema": "chrome://coldfox/content/schemas/windows.json",
+    "scopes": ["addon_parent"],
+    "paths": [["windows"]]
+  }
+}

@@ -1,0 +1,85 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+
+DIST_SUBDIR = ""
+
+if CONFIG["MOZ_WIDGET_TOOLKIT"] != "cocoa":
+    GeneratedFile(
+        "channel-prefs.js",
+        script="generate_channel_prefs.py",
+        inputs=["profile/channel-prefs.js"],
+    )
+    FINAL_TARGET_FILES.defaults.pref += ["!channel-prefs.js"]
+
+GeckoProgram(CONFIG["MOZ_APP_NAME"], linkage="standalone")
+
+SOURCES += [
+    "ApplicationData.cpp",
+    "nsColdFoxApp.cpp",
+]
+
+LOCAL_INCLUDES += [
+    "!/build",
+    "/toolkit/xre",
+    "/xpcom/base",
+    "/xpcom/build",
+]
+
+WIN32_WIDE_ENTRY = True
+if CONFIG["CC_TYPE"] == "clang-cl":
+    WIN32_EXE_LDFLAGS += ["-ENTRY:wmainCRTStartup"]
+
+if CONFIG["OS_ARCH"] == "WINNT":
+    RCINCLUDE = "splash.rc"
+    DIRS += ["winlauncher"]
+    USE_LIBS += ["winlauncher"]
+    LOCAL_INCLUDES += ["/coldfox/app/winlauncher"]
+    OS_LIBS += ["advapi32", "shell32", "uuid"]
+    DELAYLOAD_DLLS += [
+        "advapi32.dll",
+        "oleaut32.dll",
+        "ole32.dll",
+        "rpcrt4.dll",
+        "shell32.dll",
+        "version.dll",
+    ]
+    if CONFIG["CC_TYPE"] == "clang-cl":
+        libpath_flag = "-LIBPATH:"
+    else:
+        libpath_flag = "-L"
+    WIN32_EXE_LDFLAGS += [libpath_flag + OBJDIR + "/winlauncher/freestanding"]
+    LINK_FLAGS["CETCOMPAT"] = []
+
+if CONFIG["MOZ_SANDBOX"] and CONFIG["OS_ARCH"] == "WINNT":
+    LOCAL_INCLUDES += [
+        "/security/sandbox/chromium",
+        "/security/sandbox/chromium-shim",
+    ]
+    USE_LIBS += ["sandbox_s"]
+    OS_LIBS += ["shlwapi", "winmm"]
+    DELAYLOAD_DLLS += ["winmm.dll", "user32.dll", "userenv.dll", "usp10.dll"]
+
+if CONFIG["OS_ARCH"] == "Darwin":
+    OS_LIBS += ["-framework CoreFoundation"]
+
+if CONFIG["CC_TYPE"] == "clang-cl":
+    LDFLAGS += ["/HEAP:0x40000"]
+
+DisableStlWrapping()
+
+if CONFIG["HAVE_CLOCK_MONOTONIC"]:
+    OS_LIBS += CONFIG["REALTIME_LIBS"]
+
+DEFINES["COLDFOX_ICO"] = '"%s/%s/coldfox.ico"' % (
+    TOPSRCDIR,
+    CONFIG["MOZ_BRANDING_DIRECTORY"],
+)
+
+if CONFIG["MOZ_ASAN"] or CONFIG["MOZ_DEBUG"]:
+    WINCONSOLE = True
+else:
+    WINCONSOLE = False
+
+SOURCE_HEADERS += ["ApplicationData.h", "BrowserDefines.h"]

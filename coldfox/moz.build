@@ -1,0 +1,12 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+DIRS += ["components", "content", "app"]
+
+DIST_SUBDIR = "coldfox"
+export("DIST_SUBDIR")
+
+DEFINES["APP_VERSION"] = CONFIG["MOZ_APP_VERSION"]
+
+JS_PREFERENCE_FILES += ["app/profile/coldfox.js"]

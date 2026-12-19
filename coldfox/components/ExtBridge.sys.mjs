@@ -1,0 +1,51 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Shared state between the Cold Fox window and the WebExtension glue
+// (ext-coldfox*.js), which runs in the extension machinery's own global.
+export const ExtBridge = {
+  // Set by main.js: { window, tabs, getSelected(), newTab(), closeTab(), selectTab(), load() }
+  host: null,
+  // Extension id -> browserAction API instance (see ext-coldfox-action.js).
+  actions: new Map(),
+  _tabListeners: new Set(),
+  _actionListeners: new Set(),
+
+  get window() {
+    return this.host?.window ?? null;
+  },
+
+  onTab(fn) {
+    this._tabListeners.add(fn);
+  },
+
+  offTab(fn) {
+    this._tabListeners.delete(fn);
+  },
+
+  // type: created | removed | activated | updated
+  emitTab(type, tab, info = {}) {
+    for (let fn of [...this._tabListeners]) {
+      try {
+        fn(type, tab, info);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  },
+
+  onActions(fn) {
+    this._actionListeners.add(fn);
+  },
+
+  actionsChanged() {
+    for (let fn of [...this._actionListeners]) {
+      try {
+        fn();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  },
+};
