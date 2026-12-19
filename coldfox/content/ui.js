@@ -304,6 +304,8 @@ function pageMenu(browser, d) {
       { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
       { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
+      { label: "Save page as...", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
+      { label: "Print", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
       { label: "View page source", hint: "Ctrl+U", action: viewSource });
   }
   showMenu(items, x, y);
@@ -376,6 +378,10 @@ function onKey(e) {
     clearBrowsingData();
   } else if (!e.shiftKey && k.toLowerCase() === "f") {
     openFind();
+  } else if (!e.shiftKey && k.toLowerCase() === "p") {
+    ColdFoxPageTools.print();
+  } else if (!e.shiftKey && k.toLowerCase() === "s") {
+    ColdFoxPageTools.save();
   } else if (!e.shiftKey && k.toLowerCase() === "u") {
     viewSource();
   } else if (!e.shiftKey && k.toLowerCase() === "n") {
