@@ -468,6 +468,9 @@ button.link { color: var(--accent); padding: 4px 0; font-size: 13px; }
 .psection:has(.pdd[open]) { z-index: 10; }
 .psection { animation: none; }
 #ext-btn .pico { font-size: 16px; }
+#popup-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+#popup-btn .pico { font-size: 16px; }
+#popup-count { font-size: 11px; }
 #dl-btn { display: inline-flex; align-items: center; gap: 4px; }
 #dl-btn .pico { font-size: 16px; }
 #dl-btn[active] .pico { color: var(--accent); animation: agentpulse 1.2s ease-in-out infinite; }

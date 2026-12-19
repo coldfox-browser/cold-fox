@@ -29,3 +29,6 @@ pref("media.utility-process.enabled", true);
 // Sites (Google, YouTube) sniff the user agent: look like Firefox so they serve the full site.
 pref("general.useragent.compatMode.firefox", true);
 pref("coldfox.sleep.maxAwake", 3);
+
+// Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
+pref("dom.disable_open_during_load", true);

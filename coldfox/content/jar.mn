@@ -24,6 +24,7 @@ coldfox.jar:
   content/coldfox/ui.js             (ui.js)
   content/coldfox/home.js           (home.js)
   content/coldfox/agent.js          (agent.js)
+  content/coldfox/popups.js         (popups.js)
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/prefs.js          (prefs.js)
   content/newtab/newtab.html        (newtab.html)

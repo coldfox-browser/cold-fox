@@ -207,6 +207,13 @@ function attachListeners(tab) {
   let browser = tab.browser;
   browser.addProgressListener(makeListener(tab),
     Ci.nsIWebProgress.NOTIFY_LOCATION | Ci.nsIWebProgress.NOTIFY_STATE_WINDOW);
+  for (let ev of ["DOMUpdateBlockedPopups", "DOMUpdateBlockedRedirect"]) {
+    browser.addEventListener(ev, () => {
+      if (tab === selected && tab.browser === browser) {
+        renderPopups();
+      }
+    });
+  }
   browser.addEventListener("pagetitlechanged", () => {
     if (tab.browser === browser) {
       ExtBridge.emitTab("updated", tab, { title: browser.contentTitle });
@@ -329,6 +336,7 @@ function wake(tab) {
 
 function refresh() {
   renderExtActions();
+  renderPopups();
   for (let t of tabs) {
     if (t.prefs) {
       t.title = "Settings";
@@ -968,6 +976,35 @@ async function autotest(dir) {
           let ext = await AddonManager.getAddonByID("testbutton@coldfox.test");
           await ext?.uninstall();
           closeTab(page);
+        }
+      }
+      {
+        // Middle click on a link opens it in a new background tab.
+        let site = Services.env.get("COLDFOX_TESTSITE");
+        if (site) {
+          let t = newTab(site + "links.html");
+          await wait(3000);
+          let before = tabs.length;
+          t.browser.messageManager.loadFrameScript("data:,content.document.getElementById('l').dispatchEvent(new content.MouseEvent('auxclick', {button: 1, bubbles: true, cancelable: true}));", false);
+          await wait(1500);
+          await log("middle click: tabsAdded=" + (tabs.length - before) + " selectedStays=" + (selected === t) + " newUrl=" + (tabs[tabs.length - 1]?.url || "-"));
+          for (let x2 of tabs.filter(q => q !== t && q.url?.includes("popup.html"))) {
+            closeTab(x2);
+          }
+          closeTab(t);
+        }
+      }
+      {
+        // Pop-up blocking: a page that opens a window by itself is blocked and listed.
+        let site = Services.env.get("COLDFOX_TESTSITE");
+        if (site) {
+          let before = tabs.length;
+          let t = newTab(site + "popup.html");
+          await wait(4000);
+          let cnt = t.browser.popupAndRedirectBlocker.getBlockedPopupCount();
+          renderPopups();
+          await log("popup: blocked=" + cnt + " tabsOpened=" + (tabs.length - before - 1) + " iconShown=" + !$("popup-btn").hidden);
+          closeTab(t);
         }
       }
       {

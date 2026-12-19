@@ -498,7 +498,7 @@ function initUI() {
   try {
     ChromeUtils.registerWindowActor("ColdFoxContext", {
       parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },
-      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {} } },
+      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
       allFrames: true,
       remoteTypes: ["web"],
       safeForUntrustedWebProcess: true,
@@ -506,6 +506,9 @@ function initUI() {
   } catch (e) {
     // already registered by another window
   }
+  ColdFoxContextHook.onOpenLink = (browser, data) => {
+    newTab(data.url, !!data.foreground);
+  };
   ColdFoxContextHook.onMenu = (browser, data) => {
     if (selected?.browser === browser) {
       pageMenu(browser, data);

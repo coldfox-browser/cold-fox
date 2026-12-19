@@ -17,6 +17,7 @@
   <script src="chrome://coldfox/content/settings.js" defer="defer"></script>
   <script src="chrome://coldfox/content/home.js" defer="defer"></script>
   <script src="chrome://coldfox/content/agent.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/popups.js" defer="defer"></script>
   <script src="chrome://coldfox/content/downloads.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
@@ -39,6 +40,7 @@
         <button id="forward" type="button" title="Forward">&#8594;</button>
         <button id="reload" type="button" title="Reload">&#8635;</button>
         <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address"/>
+        <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
         <button id="shield" type="button" title="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
         <button id="agent-btn" type="button" hidden="hidden" title="AI agent link"><span class="pico">&#xE99A;</span></button>

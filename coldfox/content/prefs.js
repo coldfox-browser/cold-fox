@@ -267,6 +267,7 @@ const Prefs = {
         ], () => G("tracking"), v => S("tracking", v)), true),
         this.row("Tell websites not to track me", "Sends the Global Privacy Control and Do Not Track signals.", this.toggle(() => G("gpc"), v => S("gpc", v)))),
       this.section("Ads",
+        this.row("Block pop-ups", "Stops pages from opening new windows you did not ask for. You can allow one, or a whole site, from the icon in the toolbar.", this.toggle(() => Services.prefs.getBoolPref("dom.disable_open_during_load", false), v => Services.prefs.setBoolPref("dom.disable_open_during_load", v))),
         this.row("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory.", this.toggle(() => G("adblock"), v => S("adblock", v))),
         this.row("Filter lists", "EasyList and EasyPrivacy.", el("div", { class: "pstack" }, this.button("Update filter lists", async () => {
           adStatus.textContent = "Downloading lists...";

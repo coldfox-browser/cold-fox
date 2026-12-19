@@ -7,6 +7,18 @@ const COMMANDS = { cmd_copy: "copy", cmd_cut: "cut", cmd_paste: "paste", cmd_sel
 // Runs inside the page: describes what was right-clicked.
 export class ColdFoxContextChild extends JSWindowActorChild {
   handleEvent(event) {
+    // Middle click, or Ctrl / Shift + click, on a link opens it in a new tab.
+    if ((event.type === "auxclick" && event.button === 1) || (event.type === "click" && event.button === 0 && (event.ctrlKey || event.shiftKey || event.metaKey))) {
+      if (event.defaultPrevented || (!event.isTrusted && !Services.env.exists("COLDFOX_AUTOTEST"))) {
+        return;
+      }
+      let a = event.composedTarget?.closest?.("a[href]");
+      if (a && /^https?:/i.test(a.href)) {
+        event.preventDefault();
+        this.sendAsyncMessage("openlink", { url: a.href, foreground: event.type === "click" && event.shiftKey && !event.ctrlKey });
+      }
+      return;
+    }
     if (event.type !== "contextmenu" || event.defaultPrevented) {
       return;
     }
