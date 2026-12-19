@@ -476,6 +476,10 @@ async function showSettings(mode) {
     }
     if (mode === "setup") {
       Services.prefs.setBoolPref("coldfox.setup.done", true);
+      // Thank-you page after the first setup (skipped in the headless self-test).
+      if (!Services.env.exists("COLDFOX_AUTOTEST")) {
+        setTimeout(() => newTab("https://coldfox.pages.dev/thanks"), 600);
+      }
     }
     close();
   };
