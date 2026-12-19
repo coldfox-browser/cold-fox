@@ -1,3 +1,5 @@
+**English · [Polski](README.pl.md)**
+
 # Cold Fox
 
 > Leave tracks in snow, not on the web.
@@ -8,6 +10,10 @@ wizard, installer) is our own code in [`coldfox/`](coldfox/). Nothing from Firef
 UI is used. Windows first, Linux and macOS later.
 
 Cold Fox × Vexocode: a hobby project made together with Vexocode. No company, no revenue.
+
+## Built with AI
+
+We use AI to help build Cold Fox. Much of the code is written with the help of an AI assistant (Claude by Anthropic), while the ideas, decisions, design and testing come from the people behind the project.
 
 ## What it does today
 
