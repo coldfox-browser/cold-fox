@@ -384,11 +384,20 @@ function releaseMemory() {
   }
 }
 
+// A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
+function isMediaPlaying(tab) {
+  try {
+    return !!tab.browser?.browsingContext?.mediaController?.isPlaying;
+  } catch (e) {
+    return false;
+  }
+}
+
 function sleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
-  let canSleep = t => t !== selected && !t.sleeping && t.browser && !t.browser.audioPlaying;
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t);
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
@@ -1272,6 +1281,73 @@ async function autotest(dir) {
   } catch (e) {
     await log("ERROR " + e + "\n" + e.stack);
   }
+  try {
+    // A tab that plays sound is never put to sleep.
+    let site = Services.env.get("COLDFOX_TESTSITE");
+    if (site) {
+      Services.prefs.setIntPref("media.autoplay.default", 0);
+      let keep = selected;
+      let m = newTab(site + "media.html");
+      await wait(4000);
+      let playing = isMediaPlaying(m);
+      let other = newTab(site + "links.html");
+      await wait(1500);
+      for (let t of tabs) {
+        t.lastActive = 0;
+      }
+      other.lastActive = Date.now();
+      sleepSweep();
+      await log("media: playing=" + playing + " title=" + m.browser?.contentTitle + " mediaTabAsleep=" + m.sleeping + " plainTabsAsleep=" + tabs.filter(t => t !== other && t !== m && t.sleeping).length);
+      closeTab(m);
+      closeTab(other);
+      selectTab(keep);
+    }
+  } catch (e) {
+    await log("ERROR media " + e);
+  }
+  try {
+    // Screenshots of the newer UI, for looking at.
+    let site = Services.env.get("COLDFOX_TESTSITE");
+    let st = tabs.find(t => t.prefs) || openSettings();
+    selectTab(st);
+    await wait(800);
+    let items = [...document.querySelectorAll("#prefs .pnavitem")];
+    for (let i = 0; i < items.length; i++) {
+      items[i].click();
+      await wait(400);
+      await snap("30-settings-" + i + "-" + items[i].textContent.trim().replace(/[^a-z0-9]+/gi, "_").slice(0, 20));
+    }
+    let t = newTab(site + "popup.html");
+    await wait(3500);
+    renderPopups();
+    popupMenu();
+    await wait(400);
+    await snap("31-popup-menu");
+    closeMenu();
+    closeTab(t);
+    ColdFoxDownloads.open();
+    await wait(500);
+    await snap("32-downloads-panel");
+    ColdFoxDownloads.close();
+    let tp = newTab(site + "links.html");
+    await wait(2500);
+    {
+      let info = Cc["@mozilla.org/login-manager/loginInfo;1"].createInstance(Ci.nsILoginInfo);
+      info.init("http://example.com", "http://example.com", null, "anna", "x", "u", "p");
+      ColdFoxPasswords.ask(tp.browser, info, null, false);
+    }
+    await wait(400);
+    await snap("33-password-bar");
+    ColdFoxPasswords.hide();
+    ColdFoxDevTools.open(tp);
+    await wait(1200);
+    await snap("34-devtools");
+    ColdFoxDevTools.toggle();
+    ColdFoxAgent.paintButton?.();
+    closeTab(tp);
+  } catch (e) {
+    await log("ERROR shots " + e + "\n" + e.stack);
+  }
   await log("autotest finished");
   Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
 }
@@ -1298,6 +1374,12 @@ async function bench(dir) {
   await wait(10000);
   await mark("idle");
   await wait(4000);
+  let profiling = false;
+  try {
+    profiling = true;
+  } catch (e) {
+    await IOUtils.writeUTF8(PathUtils.join(dir, "profile-error.txt"), String(e));
+  }
   for (let u of urls) {
     let t = newTab(u);
     await wait(300);
@@ -1305,6 +1387,58 @@ async function bench(dir) {
   selectTab(tabs[0]);
   await wait(25000);
   await mark("awake");
+  if (profiling) {
+    try {
+      let tsnap = async () => {
+        let info = await ChromeUtils.requestProcInfo();
+        let m = new Map();
+        let add = (pi, label) => pi.threads.forEach(t => m.set(label + ":" + pi.pid + ":" + t.tid, { name: label + " " + t.name, ns: t.cpuTime }));
+        add(info, "parent");
+        info.children.forEach(c => add(c, c.type));
+        return m;
+      };
+      let t0 = await tsnap();
+      Services.profiler.StartProfiler(20000000, 1, ["js", "stackwalk"], ["GeckoMain"]);
+      await wait(10000);
+      let t1 = await tsnap();
+      await IOUtils.writeUTF8(PathUtils.join(dir, "threads-awake.txt"), [...t1].map(([k, t]) => ({ name: t.name, ms: Math.round((t.ns - (t0.get(k)?.ns || t.ns)) / 1e6) })).filter(r => r.ms > 0).sort((x, y) => y.ms - x.ms).slice(0, 25).map(r => r.ms + " ms / 10 s  " + r.name).join("\n"));
+      let prof = await Services.profiler.getProfileDataAsync();
+      Services.profiler.StopProfiler();
+      let strs = prof.shared?.stringArray;
+      let out = [];
+      for (let th of prof.threads) {
+        if (!/GeckoMain/.test(th.name) || th.processType !== "default") {
+          continue;
+        }
+        let st = th.stringTable;
+        let self = new Map(), incl = new Map();
+        let sS = th.samples.schema, tS = th.stackTable.schema, fS = th.frameTable.schema;
+        let frameName = fr => String(st[th.frameTable.data[fr][fS.location]]).replace(/file:\/\/\/[^ )]*\//g, "").slice(0, 110);
+        let n = th.samples.data.length;
+        for (let row of th.samples.data) {
+          let stack = row[sS.stack];
+          if (stack == null) {
+            continue;
+          }
+          let k = frameName(th.stackTable.data[stack][tS.frame]);
+          self.set(k, (self.get(k) || 0) + 1);
+          let seen = new Set();
+          for (let sx = stack; sx != null; sx = th.stackTable.data[sx][tS.prefix]) {
+            let fk = frameName(th.stackTable.data[sx][tS.frame]);
+            if (!seen.has(fk)) {
+              seen.add(fk);
+              incl.set(fk, (incl.get(fk) || 0) + 1);
+            }
+          }
+        }
+        let fmt = m => [...m].sort((x, y) => y[1] - x[1]).slice(0, 600).map(([k, v]) => v + "  " + k).join("\n");
+        out.push("thread " + th.name + " samples=" + n + "\n--- self\n" + fmt(self) + "\n--- inclusive\n" + fmt(incl));
+      }
+      await IOUtils.writeUTF8(PathUtils.join(dir, "profile.txt"), out.join("\n\n"));
+    } catch (e) {
+      await IOUtils.writeUTF8(PathUtils.join(dir, "profile-error.txt"), String(e) + "\n" + e.stack);
+    }
+  }
   await wait(8000);
   for (let t of tabs) {
     t.lastActive = 0;
@@ -1312,6 +1446,18 @@ async function bench(dir) {
   sleepSweep();
   await wait(15000);
   await mark("asleep");
+  {
+    // Which threads of the main process use CPU while every tab sleeps?
+    let snap = async () => {
+      let info = await ChromeUtils.requestProcInfo();
+      return new Map(info.threads.map(t => [t.tid, { name: t.name, ns: t.cpuTime }]));
+    };
+    let a0 = await snap();
+    await wait(10000);
+    let a1 = await snap();
+    let rows = [...a1].map(([tid, t]) => ({ name: t.name, ms: Math.round((t.ns - (a0.get(tid)?.ns || t.ns)) / 1e6) })).filter(r => r.ms > 0).sort((x, y) => y.ms - x.ms).slice(0, 12);
+    await IOUtils.writeUTF8(PathUtils.join(dir, "threads.txt"), rows.map(r => r.ms + " ms / 10 s  " + r.name).join("\n"));
+  }
   await wait(6000);
   // What is the main process spending memory on?
   let sums = new Map();
