@@ -270,6 +270,7 @@ function pageMenu(browser, d) {
     items.push(
       { label: "Open link in new tab", action: () => newTab(d.linkURL, false) },
       { label: "Copy link address", action: () => copyText(d.linkURL) },
+      { label: "Save link as file", action: () => ColdFoxDownloads.saveUrl(d.linkURL) },
       { label: "Bookmark link", action: () => { ColdFoxStore.toggleBookmark(d.linkText, d.linkURL); renderBookmarks(); } },
       { sep: true });
   }
@@ -277,6 +278,7 @@ function pageMenu(browser, d) {
     items.push(
       { label: "Open image in new tab", action: () => newTab(d.imageURL, false) },
       { label: "Copy image address", action: () => copyText(d.imageURL) },
+      { label: "Save image", action: () => ColdFoxDownloads.saveUrl(d.imageURL) },
       { sep: true });
   }
   if (d.editable) {
@@ -343,6 +345,8 @@ function onKey(e) {
     } else {
       openFind();
     }
+  } else if (ctrl && !e.shiftKey && k.toLowerCase() === "j") {
+    ColdFoxDownloads.toggle();
   } else if (k === "F12") {
     showToast("Developer tools are not in Cold Fox yet");
   } else if (!ctrl) {

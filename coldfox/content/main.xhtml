@@ -17,6 +17,7 @@
   <script src="chrome://coldfox/content/settings.js" defer="defer"></script>
   <script src="chrome://coldfox/content/home.js" defer="defer"></script>
   <script src="chrome://coldfox/content/agent.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/downloads.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
@@ -42,6 +43,7 @@
         <span id="ext-actions"></span>
         <button id="agent-btn" type="button" hidden="hidden" title="AI agent link"><span class="pico">&#xE99A;</span></button>
         <button id="ext-btn" type="button" title="Extensions"><span class="pico">&#xEA86;</span></button>
+        <button id="dl-btn" type="button" hidden="hidden" title="Downloads (Ctrl+J)"><span class="pico">&#xE896;</span><span id="dl-pct"></span></button>
         <button id="star" type="button" title="Bookmark this page (Ctrl+D)">&#9734;</button>
         <button id="bookmarks-btn" type="button" title="Bookmarks">&#9776;</button>
         <button id="settings-btn" type="button" title="Settings (Ctrl+,)">&#9881;</button>
@@ -59,6 +61,7 @@
       <div id="home" hidden="hidden"></div>
       <div id="prefs" hidden="hidden"></div>
       <div id="content"></div>
+      <div id="dlpanel" hidden="hidden"></div>
     </main>
   </div>
 

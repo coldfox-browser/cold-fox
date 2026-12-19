@@ -434,6 +434,7 @@ function initChrome(urls) {
   initTitlebar();
   initUI();
   ColdFoxAgent.init();
+  ColdFoxDownloads.init().catch(console.error);
   $("new-tab").addEventListener("click", () => {
     newTab();
     $("urlbar").focus();
@@ -967,6 +968,36 @@ async function autotest(dir) {
           let ext = await AddonManager.getAddonByID("testbutton@coldfox.test");
           await ext?.uninstall();
           closeTab(page);
+        }
+      }
+      {
+        // Downloads: a file served as octet-stream must be saved without a dialog and listed.
+        let site = Services.env.get("COLDFOX_TESTSITE");
+        if (site) {
+          let dlDir = PathUtils.join(Services.env.get("COLDFOX_AUTOTEST"), "dl");
+          await IOUtils.makeDirectory(dlDir);
+          Services.prefs.setIntPref("browser.download.folderList", 2);
+          Services.prefs.setStringPref("browser.download.dir", dlDir);
+          let probe = await fetch(site + "test.bin").then(r => r.status + " " + r.headers.get("content-type"), e => "fetch failed " + e);
+          await log("download probe: " + probe);
+          let t = newTab(site + "test.bin");
+          let seen = [];
+          t.browser.addProgressListener({
+            QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+            onStateChange(w, req, flags, status) { seen.push("S" + flags.toString(16) + "/" + status.toString(16) + (req?.contentType ? ":" + req.contentType : "")); },
+            onLocationChange() {}, onProgressChange() {}, onStatusChange() {}, onSecurityChange() {}, onContentBlockingEvent() {},
+          }, Ci.nsIWebProgress.NOTIFY_STATE_ALL);
+          await wait(6000);
+          await log("download states: " + seen.slice(0, 12).join(" ") + " helper=" + JSON.stringify(window.__cfh || []));
+          await log("download diag: list=" + !!ColdFoxDownloads.list + " all=" + (ColdFoxDownloads.list ? (await ColdFoxDownloads.list.getAll()).length : "-") + " url=" + t.browser.currentURI.spec + " title=" + t.browser.contentTitle + " ct=" + t.browser.documentContentType);
+          let d = ColdFoxDownloads.items[0];
+          let exists = d?.target?.path ? await IOUtils.exists(d.target.path) : false;
+          await log("download: items=" + ColdFoxDownloads.items.length + " succeeded=" + !!d?.succeeded + " size=" + d?.totalBytes + " file=" + (d ? PathUtils.filename(d.target.path) : "-") + " exists=" + exists + " btnHidden=" + $("dl-btn").hidden);
+          ColdFoxDownloads.open();
+          await wait(300);
+          await log("download panel rows: " + document.querySelectorAll("#dlpanel .dlrow").length);
+          ColdFoxDownloads.close();
+          closeTab(t);
         }
       }
       {
