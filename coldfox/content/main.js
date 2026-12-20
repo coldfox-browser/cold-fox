@@ -246,6 +246,10 @@ function makeListener(tab) {
           ExtBridge.emitTab("updated", tab, { status: "loading" });
         } else if (state & Ci.nsIWebProgressListener.STATE_STOP) {
           tab.loading = false;
+          // A tab in the background that finished loading may go to sleep right away.
+          if (tab !== selected) {
+            scheduleSweep();
+          }
           ExtBridge.emitTab("updated", tab, { status: "complete" });
         }
       }
@@ -393,6 +397,16 @@ function isMediaPlaying(tab) {
   }
 }
 
+let sweepTimer = null;
+function scheduleSweep() {
+  if (!sweepTimer) {
+    sweepTimer = setTimeout(() => {
+      sweepTimer = null;
+      sleepSweep();
+    }, 3000);
+  }
+}
+
 function sleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
@@ -530,7 +544,7 @@ function initChrome(urls) {
   setInterval(refresh, 1000);
   document.addEventListener("visibilitychange", () => refresh());
   setInterval(saveSession, 5000);
-  setInterval(sleepSweep, 15000);
+  setInterval(sleepSweep, 10000);
   if (urls.length) {
     urls.forEach((u, i) => newTab(u, i === urls.length - 1));
   } else {
