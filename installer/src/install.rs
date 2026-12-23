@@ -1,10 +1,11 @@
 //! Install and uninstall logic. No UI code in here.
 
 use std::{
+    collections::BTreeSet,
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
     os::windows::process::CommandExt,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     process::Command,
     thread::sleep,
     time::Duration,
@@ -17,6 +18,8 @@ const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstal
 const NO_WINDOW: u32 = 0x0800_0000;
 const DETACHED: u32 = 0x0000_0008;
 const MAGIC: &[u8; 8] = b"CFXSETUP";
+/// The list of files setup put into the install folder, one relative path per line.
+const MANIFEST: &str = "install-manifest.txt";
 
 #[derive(Clone)]
 pub struct Options {
@@ -166,6 +169,64 @@ fn create_with_retry(path: &Path) -> Result<File, String> {
     Err(format!("Could not write {}: {last}", path.display()))
 }
 
+// ---------- what setup put where ----------
+
+/// A line of the manifest, only if it stays inside the install folder.
+fn safe_relative(line: &str) -> Option<PathBuf> {
+    let path = Path::new(line.trim());
+    let inside = path.components().all(|c| matches!(c, Component::Normal(_)));
+    (inside && !line.trim().is_empty()).then(|| path.to_path_buf())
+}
+
+fn read_manifest(dir: &Path) -> Vec<PathBuf> {
+    fs::read_to_string(dir.join(MANIFEST)).unwrap_or_default().lines().filter_map(safe_relative).collect()
+}
+
+/// Remembers which files are Cold Fox's, including ones left by an earlier version.
+fn write_manifest(dir: &Path, written: &[PathBuf]) -> Result<(), String> {
+    let mut all: BTreeSet<PathBuf> = read_manifest(dir).into_iter().filter(|p| dir.join(p).is_file()).collect();
+    all.extend(written.iter().cloned());
+    let text: String = all.iter().map(|p| format!("{}\n", p.display())).collect();
+    fs::write(dir.join(MANIFEST), text).map_err(|e| format!("Could not write the file list: {e}"))
+}
+
+/// Removes what setup installed, then the folders that are empty after that. Anything else
+/// stays: people can pick a folder that already holds their own things.
+fn remove_installed(dir: &Path) {
+    let mut files = read_manifest(dir);
+    if files.is_empty() {
+        // No list to go by: take the program only and leave the rest alone.
+        files.push(PathBuf::from("coldfox.exe"));
+    }
+    let mut folders = BTreeSet::new();
+    for rel in &files {
+        let _ = fs::remove_file(dir.join(rel));
+        folders.extend(rel.ancestors().skip(1).filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf));
+    }
+    // Deepest first. remove_dir refuses a folder that still has something in it.
+    for rel in folders.iter().rev() {
+        let _ = fs::remove_dir(dir.join(rel));
+    }
+    let _ = fs::remove_file(dir.join(MANIFEST));
+}
+
+/// The default folder belongs to Cold Fox alone, so it can go as a whole.
+fn is_own_folder(dir: &Path, default: &Path) -> bool {
+    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    norm(dir) == norm(default)
+}
+
+/// uninstall.exe cannot delete itself, so this runs a moment after it has closed.
+fn cleanup_command(dir: &Path, own_folder: bool) -> String {
+    let wait = "ping 127.0.0.1 -n 3 >nul";
+    if own_folder {
+        format!("{wait} & rmdir /s /q \"{}\"", dir.display())
+    } else {
+        // Without /s: the folder goes only if nothing of the person's is left in it.
+        format!("{wait} & del /f /q \"{}\" & rmdir \"{}\"", dir.join("uninstall.exe").display(), dir.display())
+    }
+}
+
 // ---------- install ----------
 
 pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), String> {
@@ -179,6 +240,7 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     let total: u64 = (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.size())).sum::<u64>().max(1);
     let mut done = 0u64;
     let mut buf = vec![0u8; 256 * 1024];
+    let mut written = Vec::new();
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| format!("The installer is damaged: {e}"))?;
         let Some(rel) = entry.enclosed_name() else { continue };
@@ -191,6 +253,7 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
             fs::create_dir_all(p).map_err(|e| e.to_string())?;
         }
         let mut f = create_with_retry(&out)?;
+        written.extend(safe_relative(&rel.to_string_lossy()));
         loop {
             let n = entry.read(&mut buf).map_err(|e| format!("Unpacking failed: {e}"))?;
             if n == 0 {
@@ -215,6 +278,8 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
         let mut out = create_with_retry(&uninstaller)?;
         io::copy(&mut (&mut src).take(off), &mut out).map_err(|e| format!("Could not write the uninstaller: {e}"))?;
     }
+
+    write_manifest(&opts.dir, &written)?;
 
     progress(0.92, "Creating shortcuts");
     let exe = opts.dir.join("coldfox.exe");
@@ -295,13 +360,113 @@ pub fn uninstall(remove_data: bool, progress: &dyn Fn(f32, &str)) -> Result<(), 
     }
 
     progress(0.80, "Removing files");
-    // uninstall.exe cannot delete itself, so a helper removes the folder a moment later.
+    let own_folder = is_own_folder(&dir, &default_dir());
+    if !own_folder {
+        remove_installed(&dir);
+    }
     let _ = Command::new("cmd")
         .arg("/C")
-        .raw_arg(format!("ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"", dir.display()))
+        .raw_arg(cleanup_command(&dir, own_folder))
         .creation_flags(NO_WINDOW | DETACHED)
         .spawn();
 
     progress(1.0, "Done");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fresh folder under the system temp folder; nothing here touches a real install.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("coldfox-setup-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn put(dir: &Path, rel: &str) {
+        let path = dir.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "x").unwrap();
+    }
+
+    #[test]
+    fn a_chosen_folder_keeps_everything_setup_did_not_install() {
+        let dir = scratch("keeps");
+        for rel in ["thesis.docx", "photos/fox.jpg", "defaults/my-notes.txt", "coldfox.exe", "defaults/pref/prefs.js", "browser/a/b.dll"] {
+            put(&dir, rel);
+        }
+        write_manifest(&dir, &["coldfox.exe".into(), r"defaults\pref\prefs.js".into(), r"browser\a\b.dll".into()]).unwrap();
+
+        remove_installed(&dir);
+
+        for rel in ["thesis.docx", "photos/fox.jpg", "defaults/my-notes.txt"] {
+            assert!(dir.join(rel).is_file(), "{rel} must stay");
+        }
+        for rel in ["coldfox.exe", "defaults/pref", "browser", MANIFEST] {
+            assert!(!dir.join(rel).exists(), "{rel} must go");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_file_list_cannot_reach_outside_the_folder() {
+        let root = scratch("outside");
+        let dir = root.join("install");
+        put(&root, "keep.txt");
+        put(&dir, "coldfox.exe");
+        let outside = root.join("keep.txt");
+        fs::write(dir.join(MANIFEST), format!("..\\keep.txt\n{}\ncoldfox.exe\n", outside.display())).unwrap();
+
+        remove_installed(&dir);
+
+        assert!(outside.is_file());
+        assert!(!dir.join("coldfox.exe").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_update_still_remembers_files_from_the_older_version() {
+        let dir = scratch("update");
+        put(&dir, "old.dll");
+        put(&dir, "coldfox.exe");
+        write_manifest(&dir, &["old.dll".into()]).unwrap();
+        write_manifest(&dir, &["coldfox.exe".into()]).unwrap();
+        assert_eq!(read_manifest(&dir), [PathBuf::from("coldfox.exe"), PathBuf::from("old.dll")]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_cleanup_command_leaves_a_folder_that_still_has_files() {
+        let root = scratch("command");
+        let dir = root.join("My Apps & things");
+        let run = |dir: &Path| {
+            let status = Command::new("cmd").arg("/C").raw_arg(cleanup_command(dir, false)).creation_flags(NO_WINDOW).status();
+            status.unwrap();
+        };
+
+        put(&dir, "uninstall.exe");
+        put(&dir, "thesis.docx");
+        run(&dir);
+        assert!(dir.join("thesis.docx").is_file());
+        assert!(!dir.join("uninstall.exe").exists());
+
+        fs::remove_file(dir.join("thesis.docx")).unwrap();
+        put(&dir, "uninstall.exe");
+        run(&dir);
+        assert!(!dir.exists(), "an empty folder goes too");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_the_default_folder_is_removed_with_everything_in_it() {
+        let own = Path::new(r"C:\Users\x\AppData\Local\Programs\Cold Fox");
+        let chosen = Path::new(r"C:\Users\x\Documents");
+        assert!(is_own_folder(Path::new(r"c:\users\x\appdata\local\programs\cold fox"), own));
+        assert!(!is_own_folder(chosen, own));
+        assert!(cleanup_command(own, true).contains("rmdir /s /q"));
+        assert!(!cleanup_command(chosen, false).contains("/s"));
+    }
 }
