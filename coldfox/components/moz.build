@@ -15,4 +15,5 @@ EXTRA_JS_MODULES += [
     "ContextParent.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
+    "Store.sys.mjs",
 ]
