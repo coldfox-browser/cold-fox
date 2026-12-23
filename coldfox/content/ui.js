@@ -509,7 +509,7 @@ function initUI() {
       parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },
       child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
       allFrames: true,
-      remoteTypes: ["web"],
+      remoteTypes: ["web", "file"], // "file": pages opened from disk have a right-click menu too
       safeForUntrustedWebProcess: true,
     });
   } catch (e) {
