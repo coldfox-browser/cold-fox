@@ -20,6 +20,10 @@ for (let [category, name, url] of [
 function externalUrl(cmdLine, arg) {
   let uri;
   try {
+    // The engine only takes a Windows path with backslashes; "C:/x" would be the scheme "c:".
+    if (/^[a-z]:\//i.test(arg)) {
+      arg = arg.replaceAll("/", "\\");
+    }
     uri = cmdLine.resolveURI(arg);
     // "example.com" resolves to a file that is not there and "localhost:3000" looks like
     // a scheme: treat both as web addresses. The scheme check below still applies.

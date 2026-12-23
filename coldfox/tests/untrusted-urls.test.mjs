@@ -125,7 +125,9 @@ async function openFromOutside(args) {
   new ColdFoxCommandLineHandler().handle({
     length: args.length,
     getArgument: i => args[i],
-    resolveURI: a => uriFor(/^[a-z][a-z0-9+.-]+:/i.test(a) ? a : "file:///C:/cwd/" + a),
+    // As the engine on Windows: only a backslash path is a path, "C:/x" is the scheme "c:".
+    resolveURI: a => uriFor(/^[a-z]:\\/i.test(a) ? "file:///" + a.replaceAll("\\", "/")
+      : /^[a-z][a-z0-9+.-]*:/i.test(a) ? a : "file:///C:/cwd/" + a),
   });
   return sent;
 }
@@ -146,6 +148,11 @@ test("other programs cannot open browser pages or scripts", async () => {
 test("other programs can open web addresses and files", async () => {
   let sent = await openFromOutside(["-osint", "-url", "https://example.com/", "page.html", "example.org"]);
   assert.deepEqual(sent, ["https://example.com/", "file:///C:/cwd/page.html", "https://example.org"]);
+});
+
+test("a path written with forward slashes opens the file", async () => {
+  let sent = await openFromOutside(["-osint", "-url", "C:/dir/page.html"]);
+  assert.deepEqual(sent, ["file:///C:/dir/page.html"]);
 });
 
 // ---------- the first window ----------
