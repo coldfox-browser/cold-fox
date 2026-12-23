@@ -264,9 +264,10 @@ function tabMenu(tab, e) {
 
 // A link or picture address comes from the page, so it may only lead where the page itself
 // could go: never to browser pages or files on this PC, and a link never to a script.
-function pageMayOpen(principal, url, { image = false } = {}) {
+// allowData lets data: and the like through, for pictures and for saving to a file.
+function pageMayOpen(principal, url, { allowData = false } = {}) {
   let ssm = Services.scriptSecurityManager;
-  let flags = ssm.DISALLOW_SCRIPT | ssm.DONT_REPORT_ERRORS | (image ? 0 : ssm.DISALLOW_INHERIT_PRINCIPAL);
+  let flags = ssm.DISALLOW_SCRIPT | ssm.DONT_REPORT_ERRORS | (allowData ? 0 : ssm.DISALLOW_INHERIT_PRINCIPAL);
   try {
     ssm.checkLoadURIWithPrincipal(principal, Services.io.newURI(url), flags);
     return true;
@@ -282,15 +283,17 @@ function pageMenu(browser, d) {
   let principal = d.principal;
   if (d.linkURL) {
     let open = pageMayOpen(principal, d.linkURL);
+    // Saving opens nothing, so a page's data: download (a CSV export) is fine.
+    let save = pageMayOpen(principal, d.linkURL, { allowData: true });
     items.push(
       { label: "Open link in new tab", disabled: !open, action: () => newTab(d.linkURL, false, { principal }) },
       { label: "Copy link address", action: () => copyText(d.linkURL) },
-      { label: "Save link as file", disabled: !open, action: () => ColdFoxDownloads.saveUrl(d.linkURL) },
+      { label: "Save link as file", disabled: !save, action: () => ColdFoxDownloads.saveUrl(d.linkURL) },
       { label: "Bookmark link", disabled: !open, action: () => { ColdFoxStore.toggleBookmark(d.linkText, d.linkURL); renderBookmarks(); } },
       { sep: true });
   }
   if (d.imageURL) {
-    let open = pageMayOpen(principal, d.imageURL, { image: true });
+    let open = pageMayOpen(principal, d.imageURL, { allowData: true });
     items.push(
       { label: "Open image in new tab", disabled: !open, action: () => newTab(d.imageURL, false, { principal }) },
       { label: "Copy image address", action: () => copyText(d.imageURL) },

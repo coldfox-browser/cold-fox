@@ -73,8 +73,8 @@ function menuFor(data) {
     DISALLOW_SCRIPT: 8,
     DISALLOW_INHERIT_PRINCIPAL: 2,
     DONT_REPORT_ERRORS: 32,
-    checkLoadURIWithPrincipal(principal, uri) {
-      if (!principal || !/^(https?|data):/.test(uri.spec)) {
+    checkLoadURIWithPrincipal(principal, uri, flags) {
+      if (!principal || !/^(https?|data):/.test(uri.spec) || (uri.spec.startsWith("data:") && flags & 2)) {
         throw new Error("denied");
       }
     },
@@ -107,6 +107,13 @@ test("a normal link from a page opens with the page's rights", () => {
   assert.equal(item.disabled, false);
   item.action();
   assert.deepEqual(m.opened, [{ url: "https://example.com/", principal }]);
+});
+
+test("a data: link from a page can be saved, but not opened or bookmarked", () => {
+  let m = menuFor({ linkURL: "data:text/csv,a%2Cb", principal: {} });
+  assert.equal(m.item("Save link as file").disabled, false);
+  assert.equal(m.item("Open link in new tab").disabled, true);
+  assert.equal(m.item("Bookmark link").disabled, true);
 });
 
 // ---------- links from other programs ----------
