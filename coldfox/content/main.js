@@ -60,6 +60,12 @@ async function searchUrl(query) {
   }
 }
 
+// Machines on your own network rarely have certificates, so localhost, bare IP addresses
+// and a single name with a slash ("router/") get http. Domains may use any alphabet.
+const LOCAL_ADDRESS = /^(localhost|((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)|\[[0-9a-f:.]+\])(:\d+)?([/?#].*)?$/i;
+const PLAIN_HOST = /^[\p{L}\p{N}-]+(:\d+)?\/$/u;
+const DOMAIN = /^([\p{L}\p{M}\p{N}_-]+\.)+\p{L}[\p{L}\p{M}]+(:\d+)?([/?#].*)?$/u;
+
 async function resolveInput(text) {
   text = text.trim();
   if (!text) {
@@ -68,8 +74,13 @@ async function resolveInput(text) {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|file|view-source):/i.test(text)) {
     return text;
   }
-  if (!/\s/.test(text) && (/^([\w-]+\.)+[a-z]{2,}(:\d+)?([/?#].*)?$/i.test(text) || /^localhost(:\d+)?([/?#].*)?$/i.test(text))) {
-    return "https://" + text;
+  if (!/\s/.test(text)) {
+    if (LOCAL_ADDRESS.test(text) || PLAIN_HOST.test(text)) {
+      return "http://" + text;
+    }
+    if (DOMAIN.test(text)) {
+      return "https://" + text;
+    }
   }
   return searchUrl(text);
 }
