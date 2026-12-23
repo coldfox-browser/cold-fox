@@ -642,6 +642,10 @@ function saveSession() {
 async function startupUrls() {
   switch (getSetting("startup")) {
     case "restore":
+      // only the browser's start brings the tabs back: Ctrl+N is an empty window
+      if (window.coldfoxLaterWindow) {
+        return [];
+      }
       try {
         let urls = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
         if (Array.isArray(urls) && urls.length) {
@@ -659,7 +663,11 @@ async function startupUrls() {
 }
 
 function clearDataIfAsked() {
-  if (getSetting("clearOnExit")) {
+  // This is the first thing every window does, so here it learns whether the browser was
+  // already running. A second window must not wipe the cookies you are using.
+  window.coldfoxLaterWindow = !!ExtBridge.browserStarted;
+  ExtBridge.browserStarted = true;
+  if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
     Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
   }
