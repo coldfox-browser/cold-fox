@@ -139,23 +139,30 @@ const ColdFoxImport = {
     }
   },
 
+  // Firefox ESR, Tor Browser and older forks store cookie expiry in seconds, newer ones in
+  // milliseconds. As seconds, a time before the year 5000 is always below this line.
+  _cookieExpiry(value) {
+    return value < 100000000000 ? value * 1000 : value;
+  },
+
   // Copies login cookies (Google etc.) from Firefox-family browsers, so you stay signed in.
   // Chromium browsers encrypt theirs with a Windows-bound key, so those are skipped.
   async _cookies(dir) {
     let rows = await this._query(
       PathUtils.join(dir, "cookies.sqlite"),
-      "SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite, schemeMap FROM moz_cookies WHERE originAttributes = '' AND expiry > " + Date.now(),
+      "SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite, schemeMap FROM moz_cookies WHERE originAttributes = ''",
       r => ({
         name: r.getResultByName("name"), value: r.getResultByName("value"), host: r.getResultByName("host"),
-        path: r.getResultByName("path"), expiry: r.getResultByName("expiry"), secure: !!r.getResultByName("isSecure"),
+        path: r.getResultByName("path"), expiry: this._cookieExpiry(r.getResultByName("expiry")), secure: !!r.getResultByName("isSecure"),
         httpOnly: !!r.getResultByName("isHttpOnly"), sameSite: r.getResultByName("sameSite"), scheme: r.getResultByName("schemeMap"),
       })
     );
     let n = 0;
-    for (let c of rows) {
+    for (let c of rows.filter(c => c.expiry > Date.now())) {
       try {
-        Services.cookies.add(c.host, c.path, c.name, c.value, c.secure, c.httpOnly, false, c.expiry, {}, c.sameSite, c.scheme || 2);
-        n++;
+        let check = Services.cookies.add(c.host, c.path, c.name, c.value, c.secure, c.httpOnly, false, c.expiry, {}, c.sameSite, c.scheme || 2);
+        // A refused cookie is reported in the result, not thrown.
+        n += check?.result ? 0 : 1;
       } catch (e) {
         // skip cookies the cookie service rejects
       }
