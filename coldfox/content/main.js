@@ -708,6 +708,11 @@ window.addEventListener("DOMContentLoaded", async () => {
   initChrome(urls);
   uiReady = true;
   renderBookmarks();
+  try {
+    ColdFoxDefault.upgrade();
+  } catch (e) {
+    console.error(e);
+  }
   if (first) {
     // DuckDuckGo is our default until the user picks something else.
     try {

@@ -195,3 +195,42 @@ test("a link does not throw away the tabs from last time", async () => {
   assert.deepEqual(await run("home", ""), ["https://home.example/"]);
   assert.deepEqual(await run("newtab", "https://link.example/"), ["https://link.example/"]);
 });
+
+// ---------- default browser registration ----------
+const EXE = "C:\\Apps\\Cold Fox\\coldfox.exe";
+const commandKey = id => "Software\\Classes\\" + id + "\\shell\\open\\command";
+
+// The registry is a Map here; the real one is never touched.
+function upgradeWith(entries) {
+  let registry = new Map(Object.entries(entries));
+  let writes = [];
+  let ctx = vm.createContext({
+    ChromeUtils: { importESModule: () => ({ AppConstants: { platform: "win" } }) },
+    Services: { dirsvc: { get: () => ({ path: EXE }) } },
+    Ci: {},
+  });
+  let api = vm.runInContext(read("content/defaultbrowser.js") + "\nColdFoxDefault", ctx);
+  api._read = (path, name) => (name === "" ? registry.get(path) ?? null : null);
+  api._write = (path, values) => {
+    writes.push(path);
+    registry.set(path, values[""]);
+  };
+  api.upgrade();
+  return { registry, writes };
+}
+
+test("an old registration of this install gets -osint", () => {
+  let old = '"' + EXE + '" "%1"';
+  let { registry, writes } = upgradeWith({ [commandKey("ColdFoxHTML")]: old, [commandKey("ColdFoxURL")]: old });
+  for (let id of ["ColdFoxHTML", "ColdFoxURL"]) {
+    assert.equal(registry.get(commandKey(id)), '"' + EXE + '" -osint -url "%1"');
+  }
+  assert.deepEqual(writes, [commandKey("ColdFoxHTML"), commandKey("ColdFoxURL")]);
+});
+
+test("startup writes nothing for a missing, current or other install's registration", () => {
+  for (let command of [null, '"' + EXE + '" -osint -url "%1"', '"D:\\Other\\coldfox.exe" "%1"']) {
+    let entries = command ? { [commandKey("ColdFoxHTML")]: command, [commandKey("ColdFoxURL")]: command } : {};
+    assert.deepEqual(upgradeWith(entries).writes, [], String(command));
+  }
+});
