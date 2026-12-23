@@ -163,11 +163,13 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
     sleeping: false,
     lastActive: Date.now(),
     home: url === NEWTAB_URL && !opts.noLoad && !opts.openWindowInfo,
-    prefs: !!opts.prefs,
+    prefs: !!opts.prefs || url === SETTINGS_URL, // also a duplicated or restored one
     browser: null,
     node: null,
   };
-  if (!tab.home) {
+  // The start page and Settings are drawn by Cold Fox itself. With no page behind them
+  // they never fall asleep, which would turn Settings into a blank page.
+  if (!tab.home && !tab.prefs) {
     tab.browser = createBrowser(opts);
     $("content").append(tab.browser);
   applyScheme(tab.browser);
