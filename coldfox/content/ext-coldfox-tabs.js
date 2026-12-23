@@ -92,6 +92,17 @@ this.tabs = class extends ExtensionAPIPersistent {
       return w;
     };
 
+    // An address handed over by an extension: resolved against the extension itself and
+    // limited to what it may open, so it can never reach browser pages, local files or
+    // run a javascript: address inside someone else's site.
+    let extensionUrl = raw => {
+      let url = context.uri.resolve(raw);
+      if (!context.checkLoadURL(url, { dontReportErrors: true })) {
+        throw new ExtensionError(`Illegal URL: ${url}`);
+      }
+      return url;
+    };
+
     let inert = name =>
       new EventManager({ context, module: "tabs", event: name, register: () => () => {} }).api();
 
@@ -133,8 +144,8 @@ this.tabs = class extends ExtensionAPIPersistent {
         },
 
         async create(props) {
-          let url = props.url ?? undefined;
-          let tab = host().newTab(url || "about:blank", props.active !== false);
+          let url = props.url ? extensionUrl(props.url) : "about:blank";
+          let tab = host().newTab(url, props.active !== false, props.url ? context.principal : undefined);
           if (!tab) {
             throw new ExtensionError("Could not create a tab");
           }
@@ -144,7 +155,7 @@ this.tabs = class extends ExtensionAPIPersistent {
         async update(tabId, props) {
           let tab = getTabOrActive(tabId);
           if (props.url) {
-            host().load(tab, props.url);
+            host().load(tab, extensionUrl(props.url), context.principal);
           }
           if (props.active) {
             host().selectTab(tab);

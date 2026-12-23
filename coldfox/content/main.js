@@ -105,8 +105,15 @@ function ensureBrowser(tab, opts = {}) {
   tab.browser.hidden = tab !== selected;
 }
 
-function load(tab, url) {
+// principal is who asked for the address. Our own UI (address bar, bookmarks) may open
+// anything; an address coming from a page or an extension carries theirs, so the
+// engine refuses what they could not open themselves.
+function load(tab, url, principal = SYSTEM_PRINCIPAL) {
   tab.url = url;
+  if (tab.sleeping) {
+    wake(tab, principal);
+    return;
+  }
   if (tab.prefs && url === SETTINGS_URL) {
     updateHome();
     return;
@@ -123,7 +130,7 @@ function load(tab, url) {
     ensureBrowser(tab);
   }
   tab.browser.fixupAndLoadURIString(url, {
-    triggeringPrincipal: SYSTEM_PRINCIPAL,
+    triggeringPrincipal: principal,
   });
   updateHome();
 }
@@ -192,7 +199,7 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
   if (tab.browser) {
     attachListeners(tab);
     if (!opts.noLoad) {
-      load(tab, url);
+      load(tab, url, opts.principal);
     }
   }
   if (select) {
@@ -322,7 +329,7 @@ function sleep(tab) {
   refresh();
 }
 
-function wake(tab) {
+function wake(tab, principal) {
   if (!tab.sleeping) {
     return;
   }
@@ -335,7 +342,7 @@ function wake(tab) {
   sfx("wake");
   tab.node.classList.add("thawing");
   setTimeout(() => tab.node.classList.remove("thawing"), 700);
-  load(tab, tab.url);
+  load(tab, tab.url, principal);
 }
 
 function refresh() {
@@ -467,7 +474,7 @@ function initChrome(urls) {
     window,
     tabs,
     getSelected: () => selected,
-    newTab: (url, select) => newTab(url, select),
+    newTab: (url, select, principal) => newTab(url, select, { principal }),
     closeTab,
     selectTab,
     load,
@@ -665,6 +672,22 @@ function clearDataIfAsked() {
   }
 }
 
+// The addresses this window was opened with (see ColdFoxGlue). The engine hands a
+// supports-string to the window as a plain string.
+function launchUrls(arg) {
+  return String(arg?.data ?? arg ?? "").split("\n").filter(Boolean);
+}
+
+// What the first window opens. A link that started the browser comes after the saved
+// tabs when "Open my tabs from last time" is on, so it never throws the session away.
+async function firstUrls(arg, first) {
+  let urls = launchUrls(arg);
+  if (!first && (!urls.length || getSetting("startup") === "restore")) {
+    urls = [...(await startupUrls()), ...urls];
+  }
+  return urls;
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   applySettings();
   await AdBlock.init();
@@ -680,15 +703,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
   await ColdFoxStore.load();
   clearDataIfAsked();
-  let args = window.arguments?.[0];
-  let urls = [];
-  if (args instanceof Ci.nsISupportsString && args.data) {
-    urls = args.data.split("|").filter(Boolean);
-  }
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);
-  if (!urls.length && !first) {
-    urls = await startupUrls();
-  }
+  let urls = await firstUrls(window.arguments?.[0], first);
   initChrome(urls);
   uiReady = true;
   renderBookmarks();

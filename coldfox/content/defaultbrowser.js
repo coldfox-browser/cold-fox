@@ -49,7 +49,9 @@ const ColdFoxDefault = {
 
   register() {
     let exe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
-    let cmd = '"' + exe + '" "%1"';
+    // -osint: Windows pastes the address into this line, so the engine accepts nothing
+    // else after it, even if a crafted link tries to smuggle in more options.
+    let cmd = '"' + exe + '" -osint -url "%1"';
     for (let [id, desc] of [[this.HTML, "Cold Fox HTML Document"], [this.URL, "Cold Fox URL"]]) {
       let base = "Software\\Classes\\" + id;
       this._write(base, { "": desc });

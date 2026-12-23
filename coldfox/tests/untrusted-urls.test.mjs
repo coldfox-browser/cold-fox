@@ -1,0 +1,183 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// Addresses that come from extensions, pages and other programs must never be opened
+// with the browser's own rights. Run with: node --test coldfox/tests/
+// The Gecko objects are stand-ins; only Cold Fox's own decisions are checked here.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const read = path => fs.readFileSync(new URL("../" + path, import.meta.url), "utf8");
+
+// ---------- extensions ----------
+function tabsApi() {
+  let calls = [];
+  let tab = { id: 1 };
+  class ExtensionError extends Error {}
+  let host = {
+    newTab: (url, select, principal) => (calls.push({ op: "newTab", url, principal }), tab),
+    load: (t, url, principal) => calls.push({ op: "load", url, principal }),
+    selectTab() {},
+  };
+  let ctx = vm.createContext({
+    ExtensionAPIPersistent: class {},
+    EventManager: class { api() {} },
+    ExtensionUtils: { ExtensionError },
+    ChromeUtils: { importESModule: () => ({ ExtBridge: { host } }) },
+    Ci: {},
+    tabTracker: { activeTab: tab, getTab: () => tab },
+  });
+  vm.runInContext(read("content/ext-coldfox-tabs.js"), ctx);
+  let api = new ctx.tabs();
+  api.extension = { tabManager: { getWrapper: () => ({ convert: () => ({}) }) } };
+  let base = "moz-extension://abc/";
+  let context = {
+    extension: api.extension,
+    principal: { name: "the extension" },
+    uri: { resolve: u => new URL(u, base).href },
+    // What the engine answers for an extension: its own pages and the web, nothing else.
+    checkLoadURL: u => u.startsWith(base) || /^https?:/.test(u),
+  };
+  return { tabs: api.getAPI(context).tabs, calls, context };
+}
+
+for (let url of ["chrome://coldfox/content/main.xhtml", "file:///C:/Users/me/secret.txt", "javascript:alert(document.cookie)"]) {
+  test("an extension cannot open " + url.split(":")[0] + ": addresses", async () => {
+    let { tabs, calls } = tabsApi();
+    await assert.rejects(tabs.create({ url }), /Illegal URL/);
+    await assert.rejects(tabs.update(1, { url }), /Illegal URL/);
+    assert.deepEqual(calls, []);
+  });
+}
+
+test("an extension's address is opened with the extension's rights", async () => {
+  let { tabs, calls, context } = tabsApi();
+  await tabs.create({ url: "options.html" });
+  await tabs.update(1, { url: "https://example.com/" });
+  assert.equal(calls[0].url, "moz-extension://abc/options.html");
+  assert.equal(calls[0].principal, context.principal);
+  assert.equal(calls[1].principal, context.principal);
+});
+
+// ---------- page context menu ----------
+function menuFor(data) {
+  let opened = [];
+  let items = [];
+  let noop = () => {};
+  let window = { addEventListener: noop, mozInnerScreenX: 0, mozInnerScreenY: 0 };
+  let ssm = {
+    DISALLOW_SCRIPT: 8,
+    DISALLOW_INHERIT_PRINCIPAL: 2,
+    DONT_REPORT_ERRORS: 32,
+    checkLoadURIWithPrincipal(principal, uri) {
+      if (!principal || !/^(https?|data):/.test(uri.spec)) {
+        throw new Error("denied");
+      }
+    },
+  };
+  let ctx = vm.createContext({
+    window,
+    ChromeUtils: { importESModule: () => ({ ColdFoxContextHook: {} }) },
+    Services: { scriptSecurityManager: ssm, io: { newURI: spec => ({ spec }) } },
+  });
+  vm.runInContext(read("content/ui.js"), ctx);
+  ctx.showMenu = list => (items = list);
+  ctx.newTab = (url, select, opts) => opened.push({ url, principal: opts?.principal });
+  ctx.ColdFoxDownloads = { saveUrl: url => opened.push({ url }) };
+  ctx.pageMenu({ browsingContext: {} }, { screenX: 0, screenY: 0, ...data });
+  return { item: label => items.find(i => i.label === label), opened };
+}
+
+test("a page cannot make the menu open or save a file on this computer", () => {
+  let m = menuFor({ linkURL: "file:///C:/Users/me/secret.txt", imageURL: "chrome://coldfox/content/x.png", principal: {} });
+  for (let label of ["Open link in new tab", "Save link as file", "Bookmark link", "Open image in new tab", "Save image"]) {
+    assert.equal(m.item(label).disabled, true, label);
+  }
+  assert.equal(m.item("Copy link address").disabled, undefined);
+});
+
+test("a normal link from a page opens with the page's rights", () => {
+  let principal = { name: "the page" };
+  let m = menuFor({ linkURL: "https://example.com/", principal });
+  let item = m.item("Open link in new tab");
+  assert.equal(item.disabled, false);
+  item.action();
+  assert.deepEqual(m.opened, [{ url: "https://example.com/", principal }]);
+});
+
+// ---------- links from other programs ----------
+globalThis.ChromeUtils = { importESModule: () => ({}), generateQI: () => () => {} };
+globalThis.Services = { catMan: { addCategoryEntry() {} } };
+globalThis.Ci = {};
+globalThis.dump = () => {};
+
+async function openFromOutside(args) {
+  let sent = [];
+  globalThis.Services.wm = {
+    getMostRecentWindow: () => ({ focus() {}, postMessage: m => sent.push(...m.coldfoxOpenUrls) }),
+  };
+  globalThis.Services.uriFixup = { getFixupURIInfo: a => ({ preferredURI: uriFor("https://" + a) }) };
+  let { ColdFoxCommandLineHandler } = await import("../components/ColdFoxGlue.sys.mjs");
+  new ColdFoxCommandLineHandler().handle({
+    length: args.length,
+    getArgument: i => args[i],
+    resolveURI: a => uriFor(/^[a-z][a-z0-9+.-]+:/i.test(a) ? a : "file:///C:/cwd/" + a),
+  });
+  return sent;
+}
+
+function uriFor(spec) {
+  return {
+    spec,
+    schemeIs: s => spec.startsWith(s + ":"),
+    QueryInterface: () => ({ file: { exists: () => spec.endsWith("page.html") } }),
+  };
+}
+
+test("other programs cannot open browser pages or scripts", async () => {
+  let sent = await openFromOutside(["-osint", "-url", "chrome://coldfox/content/main.xhtml", "javascript:alert(1)", "about:config"]);
+  assert.deepEqual(sent, []);
+});
+
+test("other programs can open web addresses and files", async () => {
+  let sent = await openFromOutside(["-osint", "-url", "https://example.com/", "page.html", "example.org"]);
+  assert.deepEqual(sent, ["https://example.com/", "file:///C:/cwd/page.html", "https://example.org"]);
+});
+
+// ---------- the first window ----------
+test("a link that started Cold Fox reaches the first window", () => {
+  let main = read("content/main.js");
+  let source = main.slice(main.indexOf("function launchUrls("), main.indexOf("\n}", main.indexOf("function launchUrls(")) + 2);
+  let launchUrls = vm.runInNewContext("(" + source + ")");
+  // The engine turns the supports-string argument into a plain JavaScript string.
+  assert.deepEqual([...launchUrls("https://a.example/\nhttps://b.example/?q=1|2")], ["https://a.example/", "https://b.example/?q=1|2"]);
+  assert.deepEqual([...launchUrls({ data: "https://a.example/" })], ["https://a.example/"]);
+  assert.deepEqual([...launchUrls("")], []);
+  assert.deepEqual([...launchUrls(undefined)], []);
+});
+
+function mainFunction(name) {
+  let main = read("content/main.js").replace(/\r\n/g, "\n");
+  let start = main.search(new RegExp("(async )?function " + name + "\\("));
+  return main.slice(start, main.indexOf("\n}", start) + 2);
+}
+
+test("a link does not throw away the tabs from last time", async () => {
+  let run = async (startup, arg) => {
+    let ctx = vm.createContext({
+      getSetting: () => startup,
+      startupUrls: async () => (startup === "restore" ? ["https://saved.example/"] : startup === "home" ? ["https://home.example/"] : []),
+    });
+    vm.runInContext(mainFunction("launchUrls") + mainFunction("firstUrls"), ctx);
+    return [...(await ctx.firstUrls(arg, false))];
+  };
+  assert.deepEqual(await run("restore", "https://link.example/"), ["https://saved.example/", "https://link.example/"]);
+  assert.deepEqual(await run("restore", ""), ["https://saved.example/"]);
+  assert.deepEqual(await run("home", "https://link.example/"), ["https://link.example/"]);
+  assert.deepEqual(await run("home", ""), ["https://home.example/"]);
+  assert.deepEqual(await run("newtab", "https://link.example/"), ["https://link.example/"]);
+});
