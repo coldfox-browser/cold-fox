@@ -41,6 +41,12 @@ const ColdFoxPasswords = {
   hide() {
     this.bar.hidden = true;
     this.pending = null;
+    this.clearAccounts();
+  },
+
+  clearAccounts() {
+    this.choice = null;
+    this.bar.querySelectorAll(".pw-account").forEach(b => b.remove());
   },
 
   // Shows the bar. oldLogin set = update an existing login.
@@ -58,12 +64,16 @@ const ColdFoxPasswords = {
     let yes = this.bar.querySelector(".pw-yes");
     let never = this.bar.querySelector(".pw-never");
     yes.textContent = update ? "Update" : "Save";
+    yes.hidden = false;
     never.hidden = update;
-    yes.onclick = async () => {
+    const apply = async target => {
       try {
         if (update) {
           let n = login.clone();
-          await Services.logins.modifyLoginAsync(oldLogin, n);
+          // A form without a username field must not erase the saved one.
+          n.username ||= target.username;
+          n.usernameField ||= target.usernameField;
+          await Services.logins.modifyLoginAsync(target, n);
         } else {
           await Services.logins.addLoginAsync(login);
         }
@@ -75,6 +85,17 @@ const ColdFoxPasswords = {
       }
       this.hide();
     };
+    yes.onclick = () => apply(oldLogin);
+    this.clearAccounts();
+    // Without a username in the form the engine cannot always tell which account
+    // changed its password, and oldLogin is then only a guess.
+    if (update && !login.username) {
+      yes.hidden = true;
+      this.pickAccount(login, host, apply).catch(e => {
+        console.error(e);
+        this.hide();
+      });
+    }
     never.onclick = () => {
       Services.logins.setLoginSavingEnabled(login.origin, false);
       showToast("Cold Fox will not ask again for " + host + ".");
@@ -83,6 +104,32 @@ const ColdFoxPasswords = {
     this.pending = browser;
     this.bar.hidden = false;
     return { dismiss: () => this.hide() };
+  },
+
+  // Offers "Update" for the only saved account, or one button per account.
+  async pickAccount(login, host, apply) {
+    let choice = (this.choice = {});
+    const { LoginManagerParent } = ChromeUtils.importESModule("resource://gre/modules/LoginManagerParent.sys.mjs");
+    let accounts = await LoginManagerParent.searchAndDedupeLogins(login.origin, { formActionOrigin: login.formActionOrigin });
+    if (this.choice !== choice) {
+      return; // the bar was closed or shows another question by now
+    }
+    let yes = this.bar.querySelector(".pw-yes");
+    if (accounts.length == 1) {
+      yes.onclick = () => apply(accounts[0]);
+      yes.hidden = false;
+      return;
+    }
+    if (!accounts.length) {
+      this.hide();
+      return;
+    }
+    this.bar.querySelector(".pw-text").textContent = "Which account on " + host + " should get the new password?";
+    for (let account of accounts) {
+      let button = el("button", { type: "button", class: "pw-account", text: account.username || "(no username)" });
+      button.onclick = () => apply(account);
+      this.bar.querySelector(".pw-never").before(button);
+    }
   },
 
   list() {
