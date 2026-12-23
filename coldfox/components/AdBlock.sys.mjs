@@ -20,9 +20,12 @@ const COSMETIC_FILE = "adblock-cosmetic.css";
 const KINDS = ["other", "script", "image", "stylesheet", "object", "subdocument", "ping", "xmlhttprequest", "font", "media", "websocket"];
 const KIND_OF_TYPE = { 2: "script", 3: "image", 21: "image", 4: "stylesheet", 5: "object", 7: "subdocument", 10: "ping", 19: "ping", 11: "xmlhttprequest", 20: "xmlhttprequest", 14: "font", 55: "font", 15: "media", 16: "websocket" };
 const KIND_ALIASES = { css: "stylesheet", frame: "subdocument", xhr: "xmlhttprequest" };
+// Options that change nothing about what a rule covers here.
+const NO_EFFECT = new Set(["", "important", "match-case", "all"]);
 
-// The part of a rule's options that limits which requests it blocks: null for "all of them",
-// otherwise [third-party only (0/1), bit mask of kinds (0 = any)].
+// The part of a rule's options that limits which requests it covers: null for "all of them",
+// otherwise [third-party only (0/1), bit mask of kinds (0 = any)]. undefined when an option
+// is not one we know, so the rule cannot be honoured.
 function limitOf(opts) {
   let third = 0;
   let wanted = 0;
@@ -32,15 +35,19 @@ function limitOf(opts) {
       third = 1;
       continue;
     }
+    if (NO_EFFECT.has(o)) {
+      continue;
+    }
     let not = o.startsWith("~");
     let name = not ? o.slice(1) : o;
     let bit = KINDS.indexOf(KIND_ALIASES[name] || name);
-    if (bit >= 0) {
-      if (not) {
-        unwanted |= 1 << bit;
-      } else {
-        wanted |= 1 << bit;
-      }
+    if (bit < 0) {
+      return undefined;
+    }
+    if (not) {
+      unwanted |= 1 << bit;
+    } else {
+      wanted |= 1 << bit;
     }
   }
   let kinds = wanted || (unwanted ? ((1 << KINDS.length) - 1) & ~unwanted : 0);
@@ -181,11 +188,13 @@ export const AdBlock = {
   _domains: new Set(), // hosts blocked for every request
   _limited: new Map(), // host -> [limits], for rules such as $third-party or $script
   _paths: new Map(), // host -> [[path prefix, limit]]
-  _allow: new Set(),
+  _allow: new Set(), // hosts excepted for every request
+  _allowLimited: new Map(), // host -> [limits], for exceptions with options
   _generic: new Set(), // simple ".class" / "#id" selectors hidden everywhere
   _hostCss: new Map(), // host -> [selectors]
   _rules: 0,
   _inited: false,
+  _updating: null, // the update() in progress, if any
 
   get ruleCount() {
     return this._rules;
@@ -269,7 +278,7 @@ export const AdBlock = {
       return false;
     }
     let d = JSON.parse(await IOUtils.readUTF8(indexPath));
-    if (d.v !== 2) {
+    if (d.v !== 3) {
       return false;
     }
     for (let x of d.domains) {
@@ -284,6 +293,9 @@ export const AdBlock = {
     for (let [h, v] of d.limited) {
       this._limited.set(h, v);
     }
+    for (let [h, v] of d.allowLimited) {
+      this._allowLimited.set(h, v);
+    }
     for (let [h, v] of d.paths) {
       this._paths.set(h, v);
     }
@@ -296,11 +308,12 @@ export const AdBlock = {
 
   async _saveIndex(indexPath) {
     await IOUtils.writeUTF8(indexPath, JSON.stringify({
-      v: 2,
+      v: 3,
       rules: this._rules - this._builtinRules,
       domains: [...this._domains],
       limited: [...this._limited],
       allow: [...this._allow],
+      allowLimited: [...this._allowLimited],
       generic: [...this._generic],
       paths: [...this._paths],
       hostCss: [...this._hostCss],
@@ -346,7 +359,8 @@ export const AdBlock = {
         line = line.slice(0, d);
       }
       // Rules we cannot honour exactly are skipped rather than guessed.
-      if (/(^|,)(~third-party|domain=|csp=|redirect|removeparam|popup|document|elemhide|generichide|badfilter)/.test(opts)) {
+      let limit = limitOf(opts);
+      if (limit === undefined) {
         continue;
       }
       line = line.replace(/^\|\|/, "").replace(/\^\|?$/, "");
@@ -355,15 +369,22 @@ export const AdBlock = {
       }
       let slash = line.indexOf("/");
       let host = (slash < 0 ? line : line.slice(0, slash)).toLowerCase();
-      if (!host.includes(".")) {
+      // ".com/hit" and the like match inside a URL, which the host lookup cannot do.
+      if (!host.includes(".") || host.startsWith(".")) {
         continue;
       }
       if (allow) {
-        if (slash < 0) {
+        if (slash >= 0) {
+          continue;
+        }
+        if (limit) {
+          let list = this._allowLimited.get(host) || [];
+          list.push(limit);
+          this._allowLimited.set(host, list);
+        } else {
           this._allow.add(host);
         }
       } else {
-        let limit = limitOf(opts);
         if (slash >= 0) {
           let list = this._paths.get(host) || [];
           list.push([line.slice(slash), limit]);
@@ -454,6 +475,11 @@ export const AdBlock = {
     if (this._hostMatches(this._allow, host)) {
       return false;
     }
+    for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) {
+      if (this._allowLimited.get(h)?.some(limit => applies(limit, request))) {
+        return false;
+      }
+    }
     if (this._hostMatches(this._domains, host)) {
       return true;
     }
@@ -502,7 +528,13 @@ export const AdBlock = {
   },
 
   // Downloads fresh lists (URLs from a pref, one per line) and saves them.
-  async update() {
+  // Calls made while one is running share its result.
+  update() {
+    this._updating ||= this._update().finally(() => (this._updating = null));
+    return this._updating;
+  },
+
+  async _update() {
     let urls = Services.prefs.getStringPref(PREF_LISTS, "https://easylist.to/easylist/easylist.txt\nhttps://easylist.to/easylist/easyprivacy.txt").split(/\s+/).filter(Boolean);
     let text = "";
     let ok = 0;
@@ -520,11 +552,14 @@ export const AdBlock = {
     if (!ok) {
       throw new Error("Could not download any list");
     }
+    // The startup parse may still be adding the old list; let it finish first.
+    await this.ready;
     await IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir, LIST_FILE), text);
     this._domains.clear();
     this._limited.clear();
     this._paths.clear();
     this._allow.clear();
+    this._allowLimited.clear();
     this._generic.clear();
     this._hostCss.clear();
     this._rules = 0;
