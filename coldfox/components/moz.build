@@ -13,6 +13,7 @@ EXTRA_JS_MODULES += [
     "ColdFoxGlue.sys.mjs",
     "ContextChild.sys.mjs",
     "ContextParent.sys.mjs",
+    "DownloadDialog.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
 ]
