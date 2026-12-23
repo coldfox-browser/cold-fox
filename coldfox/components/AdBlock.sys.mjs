@@ -15,6 +15,50 @@ const INDEX_FILE = "adblock-index.json";
 const COSMETIC_DIR = "coldfox-cosmetic";
 const COSMETIC_FILE = "adblock-cosmetic.css";
 
+// Request kinds a rule can name ($script, $image, ...), and the nsIContentPolicy types each
+// covers. Anything not listed counts as "other".
+const KINDS = ["other", "script", "image", "stylesheet", "object", "subdocument", "ping", "xmlhttprequest", "font", "media", "websocket"];
+const KIND_OF_TYPE = { 2: "script", 3: "image", 21: "image", 4: "stylesheet", 5: "object", 7: "subdocument", 10: "ping", 19: "ping", 11: "xmlhttprequest", 20: "xmlhttprequest", 14: "font", 55: "font", 15: "media", 16: "websocket" };
+const KIND_ALIASES = { css: "stylesheet", frame: "subdocument", xhr: "xmlhttprequest" };
+
+// The part of a rule's options that limits which requests it blocks: null for "all of them",
+// otherwise [third-party only (0/1), bit mask of kinds (0 = any)].
+function limitOf(opts) {
+  let third = 0;
+  let wanted = 0;
+  let unwanted = 0;
+  for (let o of opts.split(",")) {
+    if (o === "third-party" || o === "3p") {
+      third = 1;
+      continue;
+    }
+    let not = o.startsWith("~");
+    let name = not ? o.slice(1) : o;
+    let bit = KINDS.indexOf(KIND_ALIASES[name] || name);
+    if (bit >= 0) {
+      if (not) {
+        unwanted |= 1 << bit;
+      } else {
+        wanted |= 1 << bit;
+      }
+    }
+  }
+  let kinds = wanted || (unwanted ? ((1 << KINDS.length) - 1) & ~unwanted : 0);
+  return third || kinds ? [third, kinds] : null;
+}
+
+// Whether a limited rule applies to this request. Without details about the request it does.
+function applies(limit, request) {
+  if (!limit || !request) {
+    return true;
+  }
+  let [third, kinds] = limit;
+  if (kinds && !(kinds & (1 << KINDS.indexOf(KIND_OF_TYPE[request.type] || "other")))) {
+    return false;
+  }
+  return !third || request.thirdParty();
+}
+
 // Built-in hiding rules, used on top of the downloaded lists.
 const BUILTIN_HIDE = [
   ".adsbygoogle", "ins.adsbygoogle", "[id^=\"google_ads_\"]", "[id^=\"div-gpt-ad\"]",
@@ -134,8 +178,9 @@ export const AdBlock = {
   blocked: 0,
   perBrowser: new WeakMap(),
   onBlock: null, // callback(browser, total)
-  _domains: new Set(),
-  _paths: new Map(), // host -> [path prefixes]
+  _domains: new Set(), // hosts blocked for every request
+  _limited: new Map(), // host -> [limits], for rules such as $third-party or $script
+  _paths: new Map(), // host -> [[path prefix, limit]]
   _allow: new Set(),
   _generic: new Set(), // simple ".class" / "#id" selectors hidden everywhere
   _hostCss: new Map(), // host -> [selectors]
@@ -224,7 +269,7 @@ export const AdBlock = {
       return false;
     }
     let d = JSON.parse(await IOUtils.readUTF8(indexPath));
-    if (d.v !== 1) {
+    if (d.v !== 2) {
       return false;
     }
     for (let x of d.domains) {
@@ -235,6 +280,9 @@ export const AdBlock = {
     }
     for (let x of d.generic) {
       this._generic.add(x);
+    }
+    for (let [h, v] of d.limited) {
+      this._limited.set(h, v);
     }
     for (let [h, v] of d.paths) {
       this._paths.set(h, v);
@@ -248,9 +296,10 @@ export const AdBlock = {
 
   async _saveIndex(indexPath) {
     await IOUtils.writeUTF8(indexPath, JSON.stringify({
-      v: 1,
+      v: 2,
       rules: this._rules - this._builtinRules,
       domains: [...this._domains],
+      limited: [...this._limited],
       allow: [...this._allow],
       generic: [...this._generic],
       paths: [...this._paths],
@@ -313,13 +362,19 @@ export const AdBlock = {
         if (slash < 0) {
           this._allow.add(host);
         }
-      } else if (slash < 0) {
-        this._domains.add(host);
-        this._rules++;
       } else {
-        let list = this._paths.get(host) || [];
-        list.push(line.slice(slash));
-        this._paths.set(host, list);
+        let limit = limitOf(opts);
+        if (slash >= 0) {
+          let list = this._paths.get(host) || [];
+          list.push([line.slice(slash), limit]);
+          this._paths.set(host, list);
+        } else if (limit) {
+          let list = this._limited.get(host) || [];
+          list.push(limit);
+          this._limited.set(host, list);
+        } else {
+          this._domains.add(host);
+        }
         this._rules++;
       }
     }
@@ -390,7 +445,8 @@ export const AdBlock = {
     return false;
   },
 
-  shouldBlock(uri) {
+  // request: { type, thirdParty() } of the load, used by rules that are not for everything.
+  shouldBlock(uri, request) {
     if (!/^https?$/.test(uri.scheme)) {
       return false;
     }
@@ -402,8 +458,11 @@ export const AdBlock = {
       return true;
     }
     for (let h = host; h.includes("."); h = h.slice(h.indexOf(".") + 1)) {
+      if (this._limited.get(h)?.some(limit => applies(limit, request))) {
+        return true;
+      }
       let list = this._paths.get(h);
-      if (list && list.some(p => uri.pathQueryRef.startsWith(p))) {
+      if (list && list.some(([path, limit]) => uri.pathQueryRef.startsWith(path) && applies(limit, request))) {
         return true;
       }
     }
@@ -424,7 +483,12 @@ export const AdBlock = {
     if (!info || info.loadingPrincipal?.isSystemPrincipal || info.externalContentPolicyType === Ci.nsIContentPolicy.TYPE_DOCUMENT) {
       return;
     }
-    if (!this.shouldBlock(channel.URI)) {
+    let request = {
+      type: info.externalContentPolicyType,
+      // A request with no page behind it counts as third-party, as it was blocked before.
+      thirdParty: () => !info.loadingPrincipal || info.loadingPrincipal.isThirdPartyURI(channel.URI),
+    };
+    if (!this.shouldBlock(channel.URI, request)) {
       return;
     }
     channel.cancel(Cr.NS_ERROR_ABORT);
@@ -458,6 +522,7 @@ export const AdBlock = {
     }
     await IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir, LIST_FILE), text);
     this._domains.clear();
+    this._limited.clear();
     this._paths.clear();
     this._allow.clear();
     this._generic.clear();
