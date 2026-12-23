@@ -4,10 +4,27 @@
 
 const MAX_TEXT = 40000;
 
+// Also looks inside web components, where many login forms live.
+function hasPasswordField(root) {
+  if (root.querySelector('input[type="password"]')) {
+    return true;
+  }
+  for (let el of root.querySelectorAll("*")) {
+    let shadow = el.openOrClosedShadowRoot;
+    if (shadow && hasPasswordField(shadow)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Runs inside the page. Only answers when the AI agent feature is on (the parent
 // only asks then) and only describes the page; it never changes it.
 export class ColdFoxAgentChild extends JSWindowActorChild {
   receiveMessage({ name, data }) {
+    if (name === "sensitive") {
+      return !!this.document && hasPasswordField(this.document);
+    }
     if (name !== "read") {
       return null;
     }
@@ -16,7 +33,7 @@ export class ColdFoxAgentChild extends JSWindowActorChild {
     if (!doc || !win) {
       return null;
     }
-    let sensitive = !!doc.querySelector('input[type="password"]');
+    let sensitive = hasPasswordField(doc);
     let out = {
       url: doc.location?.href || "",
       title: doc.title || "",
