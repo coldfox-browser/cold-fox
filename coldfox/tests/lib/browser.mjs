@@ -510,6 +510,7 @@ class Window {
       ColdFoxSecurity: { covers: () => false, problem: () => null, render: nothing },
       ColdFoxReader: { init: nothing, render: nothing, pageUrl: url => url },
       ColdFoxFullscreen: { leave: nothing },
+      leaveFullScreen: nothing,
       ColdFoxDefault: { upgrade: nothing },
       Home: { show: nothing, hide: nothing },
       Prefs: { open: nothing, refresh: nothing, sync: nothing },

@@ -84,6 +84,7 @@ function toggleTabSearch() {
 }
 
 function openTabSearch() {
+  leaveFullScreen();
   closeMenu();
   $("bookmarks").hidden = true;
   $("suggest").hidden = true;

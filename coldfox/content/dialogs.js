@@ -115,7 +115,10 @@ var ColdFoxDialogs = {
         top = d;
       }
     }
-    top?.focus.focus();
+    if (top) {
+      $("formpopup").hidePopup(); // a list under a field would lie over the question
+      top.focus.focus();
+    }
   },
 
   // The page that asked is gone.

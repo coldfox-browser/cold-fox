@@ -129,7 +129,9 @@ const ColdFoxDownloads = {
   },
 
   toggle() {
-    if (this.panel.hidden) {
+    // in full screen an open panel is not drawn: show it rather than close it
+    if (this.panel.hidden || document.fullscreenElement) {
+      leaveFullScreen();
       this.open();
       // only when asked for: a download that starts must not take the focus
       globalThis.ColdFoxA11y?.opened(this.panel);

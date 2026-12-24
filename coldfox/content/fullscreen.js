@@ -41,6 +41,7 @@ var ColdFoxFullscreen = {
   },
 
   entered() {
+    closeMenu(); // it belongs to the view from before
     document.documentElement.setAttribute("domfullscreen", "true");
     // Switching to another tab leaves full screen.
     this.watcher?.disconnect();
@@ -92,6 +93,7 @@ var ColdFoxFullscreen = {
 
   // The window is out of full screen: the pages follow.
   end() {
+    closeMenu();
     document.documentElement.removeAttribute("domfullscreen");
     this.watcher?.disconnect();
     this.watcher = null;
@@ -109,6 +111,14 @@ var ColdFoxFullscreen = {
     }
   },
 };
+
+// The toolbar and the panels are not drawn while something in a page fills the screen, so
+// whatever opens one of them leaves full screen first.
+function leaveFullScreen() {
+  if (document.fullscreenElement) {
+    ColdFoxFullscreen.leave();
+  }
+}
 
 window.addEventListener("MozDOMFullscreen:Entered", e => {
   if (e.target === ColdFoxFullscreen.browser) {
