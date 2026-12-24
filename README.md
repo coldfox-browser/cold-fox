@@ -20,6 +20,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 **Tabs and windows**
 - Vertical tabs on the left (or a strip on top) that you can drag wider or narrower, or fold to a rail with one letter per tab, ice-glass look, Auto / Dark / Light / Liquid glass themes.
 - Drag tabs to reorder them, pin them, mute a tab that plays sound, reopen closed ones. A page with unsaved changes asks before it closes.
+- A tab whose page process crashes keeps its address and history and offers to reload, while the other tabs go on. A page stuck in a script gets a bar with Stop and Wait (it appears about ten seconds after you click or type on it). Nothing is reported anywhere.
 - Tab search (Ctrl+Shift+A): open tabs of all windows and recently closed ones in one list. Private and normal windows keep theirs apart.
 - Private windows (Ctrl+Shift+P): no history, and cookies and cache are dropped when the last private window closes. Downloaded files stay on disk.
 - Optional tab sleeping, off by default. A tab that plays sound or video, is pinned or holds text you typed does not fall asleep by itself, and a woken tab gets its back and forward list, zoom and scroll position back.

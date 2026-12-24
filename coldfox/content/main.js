@@ -164,6 +164,11 @@ function load(tab, url, principal = SYSTEM_PRINCIPAL) {
     return;
   }
   tab.url = url;
+  if (tab.crashed) {
+    // asked for again, by Reload or with another address: from here on it is a sleeping tab
+    tab.crashed = null;
+    tab.node.toggleAttribute("crashed", false);
+  }
   if (tab.sleeping) {
     wake(tab, principal);
     return;
@@ -560,17 +565,18 @@ function askThenClose(tab) {
     }
     tab.closeAsked = false;
     // the tab may be gone, or showing something else, by the time the page answers
-    if (!tabs.includes(tab) || tab.browser !== browser) {
+    // A page whose process has died meanwhile has nothing left to lose.
+    if (!tabs.includes(tab) || (tab.browser !== browser && !tab.crashed)) {
       return;
     }
-    if (!permit) {
+    if (!permit && !tab.crashed) {
       selectTab(tab); // so the question is about the page on screen
       const P = Services.prompt;
       permit = P.confirmEx(window, "Leave this page?", "Changes you made may not be saved.",
         P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING,
         "Leave page", "Stay", null, null, {}) === 0;
     }
-    if (permit && tabs.includes(tab)) {
+    if ((permit || tab.crashed) && tabs.includes(tab)) {
       closeTab(tab, true);
     }
   }).catch(console.error);
@@ -581,6 +587,8 @@ function closeTab(tab, asked) {
     return;
   }
   closeMenu(); // its entries may be about this tab
+  // a page stuck in a script cannot answer "may I close?" until the script is stopped
+  ColdFoxHang.closing(tab);
   if (!asked && tab.browser?.hasBeforeUnload) {
     askThenClose(tab);
     return;
@@ -619,6 +627,7 @@ function sleep(tab) {
   if (tab.sleeping || !tab.browser || tab.pinned || hasQuestion(tab.browser) || (tab.tlsError && tab.tlsError.url === tab.url)) {
     return;
   }
+  ColdFoxHang.closing(tab);
   tab.saved = saveForWake(tab);
   tab.title = tab.browser.contentTitle || tab.title;
   tab.url = tabAddress(tab);
@@ -633,7 +642,8 @@ function sleep(tab) {
 }
 
 function wake(tab, principal) {
-  if (!tab.sleeping) {
+  // a crashed tab waits to be asked: load() clears the mark first
+  if (!tab.sleeping || tab.crashed) {
     return;
   }
   tab.browser = createBrowser();
@@ -641,6 +651,9 @@ function wake(tab, principal) {
   applyScheme(tab.browser);
   attachListeners(tab);
   tab.browser.hidden = tab !== selected;
+  if (tab === selected) {
+    tab.browser.docShellIsActive = true; // no selectTab follows
+  }
   tab.sleeping = false;
   tab.node.toggleAttribute("sleeping", false);
   sfx("wake");
@@ -699,6 +712,8 @@ function refresh() {
   renderStar();
   renderZoom();
   ColdFoxReader.render();
+  ColdFoxCrash.render();
+  ColdFoxHang.render();
   renderShield();
   ColdFoxSecurity.render();
   let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? " (Private)" : "");
@@ -989,7 +1004,7 @@ function initChrome(urls) {
   });
   $("back").addEventListener("click", () => goBack(selected));
   $("forward").addEventListener("click", () => selected?.browser?.goForward());
-  $("reload").addEventListener("click", () => selected?.browser?.reload());
+  $("reload").addEventListener("click", () => reloadSelected());
   $("sleep-now").addEventListener("click", () => {
     let next = tabs.find(t => t !== selected);
     if (selected && next) {

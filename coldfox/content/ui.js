@@ -100,7 +100,7 @@ function pinTab(tab, on) {
   tabs.splice(to, 0, tab);
   placeTabNode(tab, to);
   if (on && tab.sleeping) {
-    wake(tab);
+    wake(tab); // not a crashed one
   }
   paintPin(tab);
   savePinned();
@@ -118,7 +118,7 @@ function placeTabNode(tab, to) {
 
 // What a screen reader calls a tab: its title and the states that only show as icons.
 function paintTabLabel(tab) {
-  let state = [tab.pinned && "pinned", tab.sleeping && "asleep", tab.muted ? "muted" : tab.node.querySelector(".audio") && "playing sound"];
+  let state = [tab.pinned && "pinned", tab.crashed ? "crashed" : tab.sleeping && "asleep", tab.muted ? "muted" : tab.node.querySelector(".audio") && "playing sound"];
   let label = [tab.title || tab.url, ...state.filter(Boolean)].join(", ");
   if (tab.node.getAttribute("aria-label") !== label) {
     tab.node.setAttribute("aria-label", label);
@@ -169,14 +169,23 @@ function shiftTab(delta) {
   }
 }
 
+// The reload button and keys. A crashed tab has no page to reload: it gets a new one.
+function reloadSelected() {
+  if (selected?.crashed) {
+    ColdFoxCrash.reload(selected);
+  } else {
+    selected?.browser?.reload();
+  }
+}
+
 // F6 walks the window: a waiting question first, then address bar, tabs, page.
 function cyclePanes() {
   let active = document.activeElement;
-  let bar = [$("permbar"), $("pwbar")].find(b => b && !b.hidden);
+  let bar = [$("permbar"), $("pwbar"), $("hangbar")].find(b => b && !b.hidden);
   if (bar && !bar.contains(active)) {
     // never onto Allow or Save: one more key press must not answer yes
     globalThis.ColdFoxA11y.from.set(bar, active);
-    bar.querySelector(".perm-block, .pw-no").focus();
+    bar.querySelector(".perm-block, .pw-no, #hang-wait").focus();
   } else if (active === $("urlbar") && selected) {
     selected.node.focus();
   } else if (selected && active?.closest?.("#sidebar")) {
@@ -184,6 +193,8 @@ function cyclePanes() {
       ColdFoxPrint.focus(selected.browser); // not the page behind the print panel
     } else if (selected.browser && !$("content").hidden) {
       selected.browser.focus();
+    } else if (selected.crashed) {
+      $("crash-reload").focus();
     } else {
       $(selected.prefs ? "prefs" : "home").querySelector("input, button")?.focus();
     }
@@ -617,9 +628,9 @@ function tabMenu(tab, e) {
     { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
     { label: tab.pinned ? "Unpin tab" : "Pin tab", action: () => pinTab(tab, !tab.pinned) },
-    { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => ColdFoxSecurity.problem(tab) ? ColdFoxSecurity.retry(tab) : tab.browser.reload() },
+    { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser && !tab.crashed, action: () => tab.crashed ? ColdFoxCrash.reload(tab) : ColdFoxSecurity.problem(tab) ? ColdFoxSecurity.retry(tab) : tab.browser.reload() },
     { label: "Duplicate tab", action: () => duplicateTab(tab) },
-    { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && (tabs.length < 2 || !tab.browser), action: () => {
+    { label: tab.sleeping && !tab.crashed ? "Wake tab" : "Put tab to sleep", disabled: !!tab.crashed || (!tab.sleeping && (tabs.length < 2 || !tab.browser)), action: () => {
       if (tab.sleeping) {
         selectTab(tab);
       } else {
@@ -927,9 +938,13 @@ function onKey(e) {
       selected?.browser?.stop();
     }
   } else if ((k === "F5" && !ctrl) || (ctrl && !e.shiftKey && k.toLowerCase() === "r")) {
-    selected?.browser?.reload();
+    reloadSelected();
   } else if ((ctrl && e.shiftKey && k.toLowerCase() === "r") || (ctrl && k === "F5")) {
-    selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
+    if (selected?.crashed) {
+      ColdFoxCrash.reload(selected);
+    } else {
+      selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
+    }
   } else if (k === "F6" && !ctrl && !e.altKey) {
     leaveFullScreen(); // the address bar, tabs and questions it walks to are not drawn
     cyclePanes();

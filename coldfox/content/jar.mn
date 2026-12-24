@@ -53,6 +53,7 @@ coldfox.jar:
   content/coldfox/reader-process.js (reader-process.js)
   content/coldfox/devtools.js       (devtools.js)
   content/coldfox/security.js       (security.js)
+  content/coldfox/crashes.js        (crashes.js)
   content/coldfox/fullscreen.js     (fullscreen.js)
   content/coldfox/formpopup.js      (formpopup.js)
   content/coldfox/prefs.js          (prefs.js)

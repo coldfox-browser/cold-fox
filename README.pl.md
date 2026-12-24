@@ -17,6 +17,7 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 **Karty i okna**
 - Pionowe karty po lewej (albo pasek na górze), które można poszerzać, zwężać albo zwinąć do wąskiej listy z jedną literą na kartę, wygląd lodowego szkła, motywy Auto / Ciemny / Jasny / Liquid glass.
 - Przeciąganie kart, przypinanie, wyciszanie karty, która gra, przywracanie zamkniętych. Strona z niezapisanymi zmianami pyta przed zamknięciem.
+- Karta, której proces strony padł, zachowuje adres i historię i proponuje ponowne wczytanie, a pozostałe karty działają dalej. Strona zawieszona w skrypcie dostaje pasek z przyciskami zatrzymania i czekania (pojawia się po około dziesięciu sekundach od kliknięcia lub pisania na niej). Nic nie jest nigdzie zgłaszane.
 - Szukanie kart (Ctrl+Shift+A): otwarte karty ze wszystkich okien i ostatnio zamknięte na jednej liście. Okna prywatne i zwykłe mają je osobno.
 - Okna prywatne (Ctrl+Shift+P): bez historii, a ciasteczka i pamięć podręczna znikają po zamknięciu ostatniego okna prywatnego. Pobrane pliki zostają na dysku.
 - Opcjonalne usypianie kart, domyślnie wyłączone. Karta, która gra dźwięk lub wideo, jest przypięta albo ma wpisany przez Ciebie tekst, sama nie zasypia, a obudzona odzyskuje historię wstecz i dalej, powiększenie i miejsce przewinięcia.

@@ -11,7 +11,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { Document, Element, Target } from "./fake-dom.mjs";
 
-const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "history", "tabsearch", "zoom", "sidebar", "ui", "main"].map(name => {
+const SCRIPTS = ["private", "store", "settings", "permissions", "crashes", "bookmarks", "history", "tabsearch", "zoom", "sidebar", "ui", "main"].map(name => {
   let url = new URL("../../content/" + name + ".js", import.meta.url);
   return new vm.Script(fs.readFileSync(url, "utf8"), { filename: url.pathname });
 });

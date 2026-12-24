@@ -135,7 +135,7 @@ function renderTabSearch() {
     }
   };
   add("Open tabs", open, e => tabSearchRow(
-    e.tab.sleeping ? "\u2744" : "\u29c9", e.title, e.url,
+    e.tab.crashed ? "\u26a0" : e.tab.sleeping ? "\u2744" : "\u29c9", e.title, e.url,
     here(e) ? "Current tab" : e.win === window ? "" : "Other window",
     () => switchToTab(e)));
   add("Recently closed", closed, c => tabSearchRow("\u21ba", c.title, c.url, "", () => {
