@@ -765,6 +765,17 @@ function initTitlebar() {
   paint();
 }
 
+// ---------- links from other programs ----------
+// ColdFoxGlue puts them in window.coldfoxLinks and sends a message. A window that is still
+// opening is not listening yet, so it picks them up itself once its tabs are there.
+let chromeReady = false;
+const takeLinks = () => window.coldfoxLinks?.splice(0) || [];
+window.addEventListener("message", e => {
+  if (e.data?.coldfoxOpenUrls && chromeReady) {
+    takeLinks().forEach(u => newTab(u));
+  }
+});
+
 // ---------- chrome wiring ----------
 function initChrome(urls) {
   ExtBridge.host = {
@@ -822,11 +833,6 @@ function initChrome(urls) {
     }
   });
   $("urlbar").addEventListener("focus", () => $("urlbar").select());
-  window.addEventListener("message", e => {
-    if (e.data?.coldfoxOpenUrls) {
-      e.data.coldfoxOpenUrls.forEach(u => newTab(u));
-    }
-  });
   $("shield").addEventListener("click", () => {
     setSetting("adblock", !AdBlock.enabled);
     renderShield();
@@ -862,10 +868,11 @@ function initChrome(urls) {
   // Saved tabs come as { url, title, active } and wait to be opened before they load;
   // addresses (a link, the home page) come as text and load at once.
   let saved = urls.filter(u => typeof u !== "string");
-  let links = urls.filter(u => typeof u === "string");
+  let links = [...urls.filter(u => typeof u === "string"), ...takeLinks()];
+  chromeReady = true;
   let restored = saved.map(t => newTab(t.url, false, { lazy: true, title: t.title, prefs: t.url === SETTINGS_URL }));
   links.forEach((u, i) => newTab(u, i === links.length - 1));
-  if (!urls.length) {
+  if (!saved.length && !links.length) {
     newTab();
   } else if (!links.length) {
     selectTab(restored[saved.findIndex(t => t.active)] || restored.at(-1));
@@ -994,7 +1001,9 @@ function saveSession(closing) {
   let json = JSON.stringify({ windows });
   if (json !== ExtBridge.lastSession) {
     ExtBridge.lastSession = json;
-    IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir, "session.json"), json).catch(() => {});
+    // a second file first, so a crash half way leaves the old session whole
+    let file = PathUtils.join(PathUtils.profileDir, "session.json");
+    IOUtils.writeUTF8(file, json, { tmpPath: file + ".tmp" }).catch(console.error);
   }
 }
 
@@ -1014,7 +1023,21 @@ function keepSessionOnClose() {
     if (!ExtBridge.quitting && ![...Services.wm.getEnumerator("coldfox:main")].some(w => w !== window && !w.closed)) {
       savePinned(window);
     }
+    forgetRestored();
   });
+  if (!PRIVATE) {
+    ExtBridge.allClosed = false;
+  }
+}
+
+// The last normal window closed but the browser stays (a private window is open): the next
+// normal window brings the saved tabs back, like a start (pinned ones: see restorePinned).
+function forgetRestored() {
+  let others = [...Services.wm.getEnumerator("coldfox:main")].some(w => w !== window && !w.closed);
+  if (PRIVATE || ExtBridge.quitting || others || ExtBridge.restoreQueue.length) {
+    return;
+  }
+  ExtBridge.allClosed = true;
 }
 
 async function readSession() {
@@ -1036,7 +1059,9 @@ async function startupUrls() {
     case "restore": {
       // only the browser's start brings the tabs back: a later window is either one more
       // window of that session, or an empty one (Ctrl+N)
-      if (window.coldfoxLaterWindow) {
+      let reopening = ExtBridge.allClosed;
+      ExtBridge.allClosed = false; // only one window brings them back
+      if (window.coldfoxLaterWindow && !reopening) {
         return ExtBridge.restoreQueue.shift() || [];
       }
       let [mine = [], ...others] = await readSession();

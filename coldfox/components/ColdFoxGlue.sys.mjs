@@ -65,6 +65,8 @@ export class ColdFoxCommandLineHandler {
     if (existing) {
       existing.focus();
       if (urls.length) {
+        // Kept on the window too: one that is still opening does not hear the message yet.
+        (existing.coldfoxLinks ||= []).push(...urls);
         existing.postMessage({ coldfoxOpenUrls: urls }, "*");
       }
     } else {
