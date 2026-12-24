@@ -408,6 +408,11 @@ function makeListener(tab) {
     QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
     onLocationChange(webProgress, request, location, flags) {
       if (webProgress.isTopLevel && tab.browser) {
+        // the screenshot panel would go on hiding the new page behind the old picture
+        let shot = globalThis.ColdFoxScreenshot;
+        if (shot?.browser === tab.browser && location.spec !== shot.url) {
+          ColdFoxScreenshot.close();
+        }
         tab.url = location.spec;
         ColdFoxSecurity.locationChanged(tab, location.spec);
         ExtBridge.emitTab("updated", tab, {
