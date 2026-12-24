@@ -47,7 +47,6 @@ const el = (tag, attrs = {}, ...kids) => {
 
 const tabs = [];
 let selected = null;
-let nextId = 1;
 
 // ---------- address handling ----------
 async function searchUrl(query) {
@@ -179,7 +178,8 @@ function openSettings() {
 function newTab(url = NEWTAB_URL, select = true, opts = {}) {
   url = url || "about:blank";
   let tab = {
-    id: nextId++,
+    id: ExtBridge.newTabId(),
+    list: tabs, // the window's tabs: ExtBridge passes on events of the host window only
     url,
     title: opts.lazy ? opts.title || url : "New tab",
     sleeping: false,
