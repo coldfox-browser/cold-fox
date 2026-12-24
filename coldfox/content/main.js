@@ -523,6 +523,7 @@ function selectTab(tab) {
   }
   updateHome();
   ColdFoxDialogs.sync();
+  window.ColdFoxPrint?.sync();
   refresh();
 }
 
@@ -708,9 +709,10 @@ function releaseMemory() {
   }
 }
 
-// The page waits for the person: a dialog of its own, or a permission it asked for.
+// The page waits for the person: a dialog of its own, a permission it asked for,
+// or the print panel over it.
 function hasQuestion(browser) {
-  return ColdFoxDialogs.has(browser) || ColdFoxPermissionBar.asks(browser);
+  return ColdFoxDialogs.has(browser) || ColdFoxPermissionBar.asks(browser) || !!window.ColdFoxPrint?.has(browser);
 }
 
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.

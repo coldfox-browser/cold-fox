@@ -2,8 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Print (to a PDF in Downloads) and Save page (HTML + files folder in Downloads), both silent.
-// Also what a page asks for itself: window.print() and window.close().
+// Save page (HTML + files folder in Downloads), and what a page asks for itself:
+// window.close(), and window.print() where there is no tab to show the print panel over
+// (that one saves a PDF in Downloads). Printing from a tab is in printing.js.
 
 const ColdFoxPageTools = {
   // A safe, unique file path in Downloads for the current tab.
@@ -56,40 +57,6 @@ const ColdFoxPageTools = {
       }
     }, 0);
     return pv;
-  },
-
-  // Ctrl+P: prints the page into a PDF file. No dialog.
-  async print() {
-    let b = selected?.browser;
-    if (!b || !b.currentURI) {
-      return null;
-    }
-    let file = await this.targetFile(".pdf");
-    let settings = this.pdfSettings(file, b.currentURI.spec);
-    // Printing works on a hidden copy of the page, like the Firefox print preview does.
-    let src = b.browsingContext.top;
-    let pv = document.createXULElement("browser");
-    pv.setAttribute("type", "content");
-    pv.setAttribute("initialBrowsingContextGroupId", src.group.id);
-    if (src.currentRemoteType) {
-      pv.setAttribute("remoteType", src.currentRemoteType);
-      pv.setAttribute("remote", "true");
-    }
-    pv.style.visibility = "collapse";
-    $("content").append(pv);
-    try {
-      await pv.frameLoader.printPreview(settings, src);
-      await pv.browsingContext.print(settings);
-    } catch (e) {
-      (window.__ptlog ||= []).push("print " + e);
-      console.error(e);
-      showToast("Could not save the PDF");
-      return null;
-    } finally {
-      pv.remove();
-    }
-    showToast("Saved PDF: " + PathUtils.filename(file.path));
-    return file.path;
   },
 
   // Ctrl+S: saves the whole page (HTML and its images, styles, scripts).

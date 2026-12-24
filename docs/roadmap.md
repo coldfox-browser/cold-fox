@@ -6,7 +6,7 @@
 - Own name, logo and colours, no Firefox branding; telemetry off, DuckDuckGo by default.
 - Vertical or top tabs: dragging, pinning, muting, optional sleeping.
 - Private windows, padlock and certificate card, site permissions, pop-up and ad blocking.
-- Reader view, save page, print to PDF, downloads, passwords, form suggestions, bookmarks in folders.
+- Reader view, save page, printing with a preview, downloads, passwords, form suggestions, bookmarks in folders.
 - WebExtensions with toolbar buttons, popups and a memory limit; AI agent link.
 - Content sandbox level 9, site isolation, Mozilla-signed extensions only.
 - Windows installer and first-run setup.

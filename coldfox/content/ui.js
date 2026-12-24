@@ -180,7 +180,9 @@ function cyclePanes() {
   } else if (active === $("urlbar") && selected) {
     selected.node.focus();
   } else if (selected && active?.closest?.("#sidebar")) {
-    if (selected.browser && !$("content").hidden) {
+    if (window.ColdFoxPrint?.has(selected.browser)) {
+      ColdFoxPrint.focus(selected.browser); // not the page behind the print panel
+    } else if (selected.browser && !$("content").hidden) {
       selected.browser.focus();
     } else {
       $(selected.prefs ? "prefs" : "home").querySelector("input, button")?.focus();
@@ -693,7 +695,7 @@ function pageMenu(browser, d) {
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
       { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
-      { label: "Print to PDF", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
+      { label: "Print\u2026", hint: "Ctrl+P", action: () => ColdFoxPrint.print() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }
@@ -884,6 +886,8 @@ function onKey(e) {
     } else if (!$("bookmarks").hidden) {
       globalThis.ColdFoxA11y?.closing($("bookmarks"));
       $("bookmarks").hidden = true;
+    } else if (e.target.ownerDocument === document && window.ColdFoxPrint?.has(selected?.browser)) {
+      ColdFoxPrint.close(selected.browser); // inside the print panel Esc is the panel's own
     } else {
       handled = false;
       selected?.browser?.stop();
@@ -958,7 +962,7 @@ function onKey(e) {
   } else if (e.shiftKey && k.toLowerCase() === "i") {
     ColdFoxDevTools.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "p") {
-    ColdFoxPageTools.print();
+    ColdFoxPrint.print();
   } else if (e.shiftKey && k.toLowerCase() === "p") {
     openPrivateWindow();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {
@@ -1008,7 +1012,7 @@ function installBrowserDOMWindow() {
     },
     createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
       if (w === NB.OPEN_PRINT_BROWSER) {
-        return ColdFoxPageTools.printForPage(params.openWindowInfo);
+        return ColdFoxPrint.printForPage(params.openWindowInfo);
       }
       where = w;
       return open(uri, params, false, nextRemoteTabId);
