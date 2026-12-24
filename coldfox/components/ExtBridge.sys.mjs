@@ -22,6 +22,8 @@ export const ExtBridge = {
   menus: new Map(),
   // Extension id -> the keyboard shortcuts it asked for (see ext-coldfox-commands.js).
   commands: new Map(),
+  // Extension id -> its sidebarAction API instance (see ext-coldfox-sidebar.js).
+  sidebars: new Map(),
   // Restoring a session (see main.js): tabs of the windows that are still opening.
   restoreQueue: [],
   // Cold Fox windows that a command line asked for and that have no tabs yet, "normal" and
@@ -45,6 +47,7 @@ export const ExtBridge = {
   closedTabs: [],
   _tabListeners: new Set(),
   _actionListeners: new Set(),
+  _sidebarListeners: new Set(),
 
   get window() {
     return this.host?.window ?? null;
@@ -119,6 +122,25 @@ export const ExtBridge = {
 
   offActions(fn) {
     this._actionListeners.delete(fn);
+  },
+
+  onSidebars(fn) {
+    this._sidebarListeners.add(fn);
+  },
+
+  offSidebars(fn) {
+    this._sidebarListeners.delete(fn);
+  },
+
+  // A sidebar came or went, or an extension changed its title, icon or page.
+  sidebarsChanged() {
+    for (let fn of [...this._sidebarListeners]) {
+      try {
+        fn();
+      } catch (e) {
+        console.error(e);
+      }
+    }
   },
 
   actionsChanged() {

@@ -13,6 +13,10 @@ const SettingsPrefs = {
   density: ["coldfox.density", "comfortable"],
   sidebarWidth: ["coldfox.sidebar.width", 232],
   sidebarCollapsed: ["coldfox.sidebar.collapsed", false],
+  // extension sidebar (see extsidebar.js): width, the one open now and the one used last
+  extSidebarWidth: ["coldfox.extsidebar.width", 340],
+  extSidebar: ["coldfox.extsidebar.open", ""],
+  extSidebarLast: ["coldfox.extsidebar.last", ""],
   textSize: ["coldfox.textsize", 100],
   zoom: ["coldfox.zoom.default", 100],
   sleep: ["coldfox.sleep.minutes", 0],
@@ -96,6 +100,11 @@ function applySettings() {
         applyScheme(t.browser);
       }
     }
+  }
+
+  let sidebarPage = globalThis.ColdFoxExtSidebar?.shown?.browser;
+  if (sidebarPage) {
+    applyScheme(sidebarPage);
   }
 
   let level = getSetting("tracking");

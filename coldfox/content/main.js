@@ -243,6 +243,9 @@ function watchSettings() {
     if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc|sidebar\.width|sidebar\.collapsed)$/)) {
       applySettings();
     }
+    if (has(/^coldfox\.extsidebar\.width$/)) {
+      globalThis.ColdFoxExtSidebar?.render();
+    }
     if (has(/^coldfox\.home\.(clock|search|links|calendar|stats|weather|notes)$/) && homeTab) {
       Home.show(false);
     }
@@ -680,6 +683,7 @@ function refresh() {
     return;
   }
   renderExtActions();
+  globalThis.ColdFoxExtSidebar?.render(); // a tab may have a page of its own there
   renderPopups();
   // The agent's button shows in every normal window, whichever one it was switched on in.
   if (!PRIVATE) {
@@ -986,6 +990,7 @@ function initChrome(urls) {
     selectTab,
     load,
     openActionPopup: id => openActionPopupById(id),
+    extSidebar: globalThis.ColdFoxExtSidebar,
     refreshMenu: () => ColdFoxExt.refresh(),
     openExtensionSettings: () => {
       Prefs.category = "extensions";

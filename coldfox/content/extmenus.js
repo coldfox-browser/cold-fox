@@ -176,7 +176,8 @@ var ColdFoxExt = {
       return false; // plain typing
     }
     let commands = new Map([...ExtBridge.commands].map(([id, c]) => {
-      let usable = [...c.commands].filter(([name]) => name !== "_execute_page_action" && name !== "_execute_sidebar_action");
+      let usable = [...c.commands].filter(([name]) => name !== "_execute_page_action" &&
+        (name !== "_execute_sidebar_action" || ExtBridge.sidebars.has(id)));
       return [id, new Map(usable)];
     }));
     let hit = this.lib.findCommand(commands, shortcut);
@@ -187,6 +188,9 @@ var ColdFoxExt = {
     let extension = ExtBridge.commands.get(hit.extensionId);
     if (hit.name === (extension.manifestVersion < 3 ? "_execute_browser_action" : "_execute_action")) {
       this.triggerAction(hit.extensionId);
+    } else if (hit.name === "_execute_sidebar_action") {
+      leaveFullScreen(); // the sidebar is not shown there
+      ColdFoxExtSidebar.toggle(hit.extensionId);
     } else {
       extension.run(hit.name);
     }

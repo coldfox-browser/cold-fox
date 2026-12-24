@@ -1363,6 +1363,14 @@ window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener(
 
 
 // ---------- extension toolbar buttons and their popups ----------
+// An extension page that runs in this process sends its load events up to the window,
+// where they would look like the window's own and set everything up a second time.
+function keepLoadEvents(browser) {
+  for (let type of ["DOMContentLoaded", "load", "pageshow"]) {
+    browser.addEventListener(type, e => e.stopPropagation());
+  }
+}
+
 let extActionsSig = "";
 let extPopup = null;
 
@@ -1467,6 +1475,7 @@ async function openExtPopupInner(extension, url, anchor) {
   browser.setAttribute("disableglobalhistory", "true");
   browser.setAttribute("messagemanagergroup", "webext-browsers");
   browser.setAttribute("webextension-view-type", "popup");
+  keepLoadEvents(browser);
   browser.setAttribute("transparent", "true");
   browser.setAttribute("forcemessagemanager", "true");
   browser.setAttribute("initialBrowsingContextGroupId", extension.policy.browsingContextGroupId);
