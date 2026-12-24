@@ -52,6 +52,10 @@ export const ExtBridge = {
     this._actionListeners.add(fn);
   },
 
+  offActions(fn) {
+    this._actionListeners.delete(fn);
+  },
+
   actionsChanged() {
     for (let fn of [...this._actionListeners]) {
       try {
