@@ -38,9 +38,10 @@ function fmtLeft(seconds) {
   return (min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min") + " left";
 }
 
-// Whether a stopped download can go on from where it is. The engine also keeps what it
-// saved of a file whose server cannot continue: only a server that can gives an entity ID.
-const resumable = d => !!(d.hasPartialData && d.saver?.entityID);
+// Whether a download can go on from where it is. The engine keeps what it saved even of a
+// file its server cannot continue. Its "entity ID" is ETag/size/date: without an ETag or a
+// date there is no telling that the file is the same one, and such servers do not continue.
+const resumable = d => !!(d.hasPartialData && d.saver?.entityID && !/^\/[^/]*\/$/.test(d.saver.entityID));
 
 // A data: address carries its content instead of a name: its type gives the ending.
 const DATA_ENDINGS = {

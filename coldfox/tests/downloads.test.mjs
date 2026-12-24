@@ -247,6 +247,7 @@ test("each state has its words and its buttons", async () => {
     [{ ...canceled, ...resumes, totalBytes: 2048, currentBytes: 1024 }, "Paused \u00b7 1 KB of 2 KB", ["Resume", "Cancel", "\u00d7"]],
     // what was saved of a file whose server cannot continue it is not a pause
     [{ ...canceled, hasPartialData: true, saver: { entityID: null } }, "Canceled", ["Retry", "\u00d7"]],
+    [{ ...canceled, hasPartialData: true, saver: { entityID: "/20971520/" } }, "Canceled", ["Retry", "\u00d7"]],
   ];
   for (let [state] of cases) {
     await win.list.add(download(state));
