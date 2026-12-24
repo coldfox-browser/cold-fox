@@ -168,6 +168,16 @@ test("a sign-in holds five minutes, and coming back to Settings hides the passwo
   assert.equal(p.world.asked.length, 2);
 });
 
+test("an open edit does not keep its password past the sign-in", async () => {
+  let p = await load();
+  await p.press("Edit");
+  await p.ui.refresh();
+  assert.equal(p.one(".pwpass").value, "made-up-amy");
+  p.world.now += 5 * 60 * 1000 + 1;
+  await p.ui.refresh();
+  assert.equal(p.all(".pwpass").length, 0);
+});
+
 test("edit changes the login, and says why it cannot", async () => {
   let p = await load();
   await p.press("Edit");

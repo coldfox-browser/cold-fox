@@ -390,6 +390,10 @@ var ColdFoxPasswordPage = {
       refresh() {
         shown.clear();
         removing = null;
+        // An open edit holds its password in a field: it stays only while the sign-in holds.
+        if (Date.now() >= ColdFoxPasswordPage.unlockedUntil) {
+          edit = null;
+        }
         return reload();
       },
     };
