@@ -84,7 +84,8 @@ var ColdFoxScreenshot = {
     let fit = shotFit(size.width, size.height, scale);
     let canvas = this.canvas(Math.floor(fit.width * scale), Math.floor(fit.height * scale));
     let draw = canvas.getContext("2d");
-    for (let y = 0; y < fit.height; y += SHOT_TILE) {
+    // stops when the screenshot is put away half way
+    for (let y = 0; y < fit.height && this.browser === browser; y += SHOT_TILE) {
       for (let x = 0; x < fit.width; x += SHOT_TILE) {
         // two pixels over, so no seam shows between the pieces
         let rect = new DOMRect(size.x + x, size.y + y, Math.min(SHOT_TILE + 2, fit.width - x), Math.min(SHOT_TILE + 2, fit.height - y));
@@ -133,7 +134,8 @@ var ColdFoxScreenshot = {
 
   build() {
     let panel = el("div", { id: "shot", role: "dialog", "aria-label": "Screenshot" });
-    panel.append(el("div", { class: "shot-view" }), el("div", { class: "shot-bar" }));
+    // focusable, so the keyboard can scroll a long picture
+    panel.append(el("div", { class: "shot-view", tabindex: "0", "aria-label": "Preview" }), el("div", { class: "shot-bar" }));
     panel.addEventListener("contextmenu", e => e.preventDefault());
     this.panel = panel;
     $("content").append(panel);
@@ -174,8 +176,10 @@ var ColdFoxScreenshot = {
       return;
     }
     let real = canvas.width / window.devicePixelRatio;
-    let k = Math.min(1, view.clientWidth / real);
-    if (this.panel.getAttribute("data-mode") === "choose") {
+    let choosing = this.panel.getAttribute("data-mode") === "choose";
+    // a finished picture has 16px of air on each side, see main.css
+    let k = Math.min(1, (view.clientWidth - (choosing ? 0 : 32)) / real);
+    if (choosing) {
       k = Math.min(k, view.clientHeight / (canvas.height / window.devicePixelRatio));
     }
     canvas.style.width = Math.floor(real * k) + "px";
