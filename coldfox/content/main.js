@@ -348,7 +348,48 @@ function selectTab(tab) {
   refresh();
 }
 
-function closeTab(tab) {
+// A page with unsaved work may ask to stay (beforeunload). Cold Fox ships without the
+// engine's own "leave page?" box, so the question is asked here, one tab at a time.
+let closeQuestions = Promise.resolve();
+function askThenClose(tab) {
+  if (tab.closeAsked) {
+    return;
+  }
+  tab.closeAsked = true;
+  closeQuestions = closeQuestions.then(async () => {
+    let browser = tab.browser;
+    let permit = true;
+    try {
+      if (browser) {
+        // runs the page's handlers; false when one of them wants the user asked
+        ({ permitUnload: permit } = await browser.asyncPermitUnload("dontUnload"));
+      }
+    } catch (e) {
+      console.error(e); // the page cannot be asked: close it
+    }
+    tab.closeAsked = false;
+    // the tab may be gone, or showing something else, by the time the page answers
+    if (!tabs.includes(tab) || tab.browser !== browser) {
+      return;
+    }
+    if (!permit) {
+      selectTab(tab); // so the question is about the page on screen
+      const P = Services.prompt;
+      permit = P.confirmEx(window, "Leave this page?", "Changes you made may not be saved.",
+        P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING,
+        "Leave page", "Stay", null, null, {}) === 0;
+    }
+    if (permit && tabs.includes(tab)) {
+      closeTab(tab, true);
+    }
+  }).catch(console.error);
+}
+
+function closeTab(tab, asked) {
+  if (!asked && tab.browser?.hasBeforeUnload) {
+    askThenClose(tab);
+    return;
+  }
   let i = tabs.indexOf(tab);
   let closedUrl = tab.browser?.currentURI?.spec || tab.url;
   if (closedUrl && !tab.prefs && !closedUrl.startsWith("chrome:") && closedUrl !== "about:blank") {
