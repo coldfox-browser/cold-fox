@@ -95,9 +95,10 @@ test("closing lets the engine read what was picked, then empties the list", () =
   assert.equal(box.children.length, 0);
 });
 
-test("passwords are filled only on request, and only for the page's own origin", () => {
+test("saved passwords are filled only for the page's own origin", () => {
   let prefs = read("../app/profile/coldfox.js");
-  for (let name of ["autofillForms", "includeOtherSubdomainsInLookup", "schemeUpgrades", "generation.enabled"]) {
+  assert.ok(prefs.includes('pref("signon.autofillForms", true);'), "autofillForms");
+  for (let name of ["includeOtherSubdomainsInLookup", "schemeUpgrades", "generation.enabled"]) {
     assert.ok(prefs.includes(`pref("signon.${name}", false);`), name);
   }
 });
