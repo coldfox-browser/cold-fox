@@ -211,7 +211,7 @@ class CFTab extends TabBase {
   }
 
   get pinned() {
-    return false;
+    return !!this.nativeTab.pinned;
   }
 
   get active() {
