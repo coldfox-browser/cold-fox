@@ -60,8 +60,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #urlbar { flex: 1; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; }
 #urlbar:focus { border-color: var(--accent); }
 #content { flex: 1; min-height: 0; position: relative; }
-#content browser { position: absolute; inset: 0; width: 100%; height: 100%; }
-#content browser[hidden] { display: none; }
+#content > browser { position: absolute; inset: 0; width: 100%; height: 100%; }
+#content > browser[hidden] { display: none; }
+/* the engine's print panel over the tab being printed: preview on the left, settings on the right */
+.printstack { position: absolute; inset: 0; z-index: 3; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.printstack[hidden] { display: none; }
+.printstack.offscreen { visibility: hidden; }
+.printstack > .dialogOverlay { grid-area: 1 / 1; min-width: 0; min-height: 0; visibility: hidden; background: var(--panel); }
+.printstack > .dialogOverlay[hidden] { display: none; }
+.printstack .dialogBox { flex: 1; min-width: 0; min-height: 0; }
+.printstack print-preview { flex: 1; min-width: 0; min-height: 0; }
 .pagedialog { position: absolute; inset: 0; z-index: 2; display: flex; justify-content: center; align-items: flex-start; padding: 40px 18px; background: rgba(0,0,0,.35); }
 .pagedialog[hidden] { display: none; }
 .pagedialog-card { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 100%; max-width: 420px; max-height: 100%; padding: 16px 18px; border-radius: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: calc(13px * var(--ts)); animation: popIn .12s var(--ease); }
