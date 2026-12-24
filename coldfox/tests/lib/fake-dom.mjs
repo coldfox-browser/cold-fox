@@ -40,7 +40,11 @@ export class Element extends Target {
   children = [];
   attributes = new Map();
   dataset = {};
-  style = {};
+  style = {
+    setProperty(name, value) {
+      this[name] = value;
+    },
+  };
   hidden = false;
   disabled = false;
   value = "";

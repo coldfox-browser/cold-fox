@@ -144,6 +144,7 @@ export class App {
   arrive = true;
   windows = [];
   observers = [];
+  prefObservers = [];
   contexts = 0;
   errors = [];
   bookmarks = new Set();
@@ -341,7 +342,12 @@ class Window {
       return b;
     };
     let pref = (name, fallback) => (app.prefs.has(name) ? app.prefs.get(name) : fallback);
-    let setPref = (name, value) => app.prefs.set(name, value);
+    let setPref = (name, value) => {
+      if (app.prefs.get(name) !== value) {
+        app.prefs.set(name, value);
+        app.prefObservers.filter(o => name.startsWith(o.branch)).forEach(o => o.fn(null, "nsPref:changed", name));
+      }
+    };
     let nothing = () => {};
     let Ci = new Proxy({
       nsIWebProgressListener: {
@@ -409,6 +415,8 @@ class Window {
         prefs: {
           getIntPref: pref, getBoolPref: pref, getStringPref: pref,
           setIntPref: setPref, setBoolPref: setPref, setStringPref: setPref,
+          addObserver: (branch, fn) => app.prefObservers.push({ branch, fn }),
+          removeObserver: (branch, fn) => (app.prefObservers = app.prefObservers.filter(o => o.fn !== fn || o.branch !== branch)),
         },
         env: { get: () => "", exists: () => false },
         obs: {
@@ -452,7 +460,7 @@ class Window {
       ColdFoxFullscreen: { leave: nothing },
       ColdFoxDefault: { upgrade: nothing },
       Home: { show: nothing, hide: nothing },
-      Prefs: { open: nothing },
+      Prefs: { open: nothing, refresh: nothing, sync: nothing },
       renderPopups: nothing,
     };
   }
