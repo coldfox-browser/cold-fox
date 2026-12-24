@@ -183,7 +183,7 @@ class CFTab extends TabBase {
   }
 
   get discarded() {
-    return !!this.nativeTab.sleeping;
+    return !!(this.nativeTab.sleeping || this.nativeTab.pending);
   }
 
   get height() {

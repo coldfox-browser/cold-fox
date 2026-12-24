@@ -41,6 +41,7 @@ function duplicateTab(tab) {
 }
 
 function closeOthers(tab) {
+  selectTab(tab); // first, so no tab on its way out gets opened
   for (let t of [...tabs]) {
     if (t !== tab) {
       closeTab(t);
@@ -50,6 +51,10 @@ function closeOthers(tab) {
 
 function closeToTheRight(tab) {
   let i = tabs.indexOf(tab);
+  // or closing them one by one would open, and so load, each neighbour on the way
+  if (tabs.indexOf(selected) > i) {
+    selectTab(tab);
+  }
   for (let t of tabs.slice(i + 1)) {
     closeTab(t);
   }
@@ -238,7 +243,7 @@ function tabMenu(tab, e) {
     { sep: true },
     { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
     { label: "Duplicate tab", action: () => duplicateTab(tab) },
-    { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && tabs.length < 2, action: () => {
+    { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && (tabs.length < 2 || !tab.browser), action: () => {
       if (tab.sleeping) {
         selectTab(tab);
       } else {

@@ -9,6 +9,8 @@ export const ExtBridge = {
   host: null,
   // Extension id -> browserAction API instance (see ext-coldfox-action.js).
   actions: new Map(),
+  // Restoring a session (see main.js): tabs of the windows that are still opening.
+  restoreQueue: [],
   _tabListeners: new Set(),
   _actionListeners: new Set(),
 
