@@ -37,6 +37,10 @@ var ColdFoxPermissionBar = {
     });
   },
 
+  asks(browser) {
+    return this.queue.some(q => q.browser === browser);
+  },
+
   update() {
     if (!this.bar) {
       return;
@@ -60,6 +64,10 @@ var ColdFoxPermissionBar = {
     this.bar.hidden = !this.shown;
     if (!this.shown) {
       return;
+    }
+    // In full screen the page draws everything, and the bar belongs under the address bar.
+    if (document.fullscreenElement) {
+      ColdFoxFullscreen.leave();
     }
     let { keys, origin, embeddedIn, canRemember } = this.shown.info;
     this.bar.querySelector(".perm-origin").textContent = origin;

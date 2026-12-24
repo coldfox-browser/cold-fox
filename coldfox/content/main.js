@@ -438,8 +438,8 @@ function closeTab(tab, asked) {
 
 function sleep(tab) {
   // a tab showing a refused certificate has no page to come back to after sleeping,
-  // and a sleeping tab would drop an open page dialog
-  if (tab.sleeping || !tab.browser || tab.pinned || ColdFoxDialogs.has(tab.browser) || (tab.tlsError && tab.tlsError.url === tab.url)) {
+  // and a sleeping tab would drop an open page dialog or permission question
+  if (tab.sleeping || !tab.browser || tab.pinned || hasQuestion(tab.browser) || (tab.tlsError && tab.tlsError.url === tab.url)) {
     return;
   }
   tab.saved = saveForWake(tab);
@@ -538,10 +538,15 @@ function releaseMemory() {
   }
 }
 
+// The page waits for the person: a dialog of its own, or a permission it asked for.
+function hasQuestion(browser) {
+  return ColdFoxDialogs.has(browser) || ColdFoxPermissionBar.asks(browser);
+}
+
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
 function isMediaPlaying(tab) {
   // Neither may one whose page is waiting for an answer: sleeping would drop the question.
-  if (ColdFoxDialogs.has(tab.browser)) {
+  if (hasQuestion(tab.browser)) {
     return true;
   }
   try {
@@ -1010,12 +1015,18 @@ function keepSessionOnClose() {
   // Quitting closes the windows one by one: save while all of them are still there.
   let quitting = () => {
     saveSession();
+    savePinned(); // or a restored session and pinned.json disagree, and a tab comes back twice
     ExtBridge.quitting = true;
   };
   Services.obs.addObserver(quitting, "quit-application-granted");
   window.addEventListener("unload", () => {
     Services.obs.removeObserver(quitting, "quit-application-granted");
     saveSession(window);
+    // Only for the last normal window: one closed among others takes its pinned tabs with it.
+    // When quitting they are saved already, with every window still there.
+    if (!ExtBridge.quitting && ![...Services.wm.getEnumerator("coldfox:main")].some(w => w !== window && !w.closed)) {
+      savePinned(window);
+    }
   });
 }
 
