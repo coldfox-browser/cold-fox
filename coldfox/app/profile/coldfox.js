@@ -44,6 +44,13 @@ pref("signon.generation.enabled", false);
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);
 
+// Picture in picture, from the right-click menu or Ctrl+Shift+]. Only when asked: no button over videos,
+// nothing opens by itself when you leave a tab (the engine's default for that is on).
+pref("media.videocontrols.picture-in-picture.enabled", true);
+pref("media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled", false);
+pref("media.videocontrols.picture-in-picture.audio-toggle.enabled", true);
+pref("media.videocontrols.picture-in-picture.keyboard-controls.enabled", true);
+
 // Reader view (F9) takes long articles too; the engine's default stops at 3000 elements.
 pref("reader.parse-node-limit", 0);
 

@@ -73,6 +73,8 @@ export class ColdFoxContextChild extends JSWindowActorChild {
         paused: media.paused,
         muted: media.muted,
         loop: media.loop,
+        pip: !!media.isCloningElementVisually,
+        ready: media.videoWidth > 0,
       },
       can: editable ? Object.fromEntries(EDIT_COMMANDS.map(c => [c, this.docShell.isCommandEnabled(c)])) : null,
     };
@@ -277,6 +279,10 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       e.muted = command === "mute";
     } else if (command === "loop" || command === "unloop") {
       e.loop = command === "loop";
+    } else if (command === "pip" && e.localName === "video") {
+      // What Firefox's own menu sends to the engine's player; on a video already in it, it closes it.
+      let win = this.contentWindow;
+      win.windowUtils.dispatchEventToChromeOnly(e, new win.CustomEvent("MozTogglePictureInPicture", { bubbles: true, detail: { reason: "ContextMenu" } }));
     }
   }
 

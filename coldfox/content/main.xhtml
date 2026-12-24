@@ -10,6 +10,8 @@
   <meta charset="utf-8"/>
   <title>Cold Fox</title>
   <link rel="stylesheet" href="chrome://coldfox/content/main.css"/>
+  <!-- the picture-in-picture player needs this window to have document.l10n, see pip.js -->
+  <link rel="localization" href="toolkit/pictureinpicture/pictureinpicture.ftl"/>
   <script src="chrome://global/content/customElements.js"></script>
   <script src="chrome://coldfox/content/private.js" defer="defer"></script>
   <script src="chrome://coldfox/content/store.js" defer="defer"></script>
@@ -28,6 +30,7 @@
   <script src="chrome://coldfox/content/devtools.js" defer="defer"></script>
   <script src="chrome://coldfox/content/security.js" defer="defer"></script>
   <script src="chrome://coldfox/content/fullscreen.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/pip.js" defer="defer"></script>
   <script src="chrome://coldfox/content/formpopup.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
@@ -55,6 +58,9 @@
         <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
         <button id="shield" type="button" title="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
+        <!-- never shown: the picture-in-picture player writes to these, see pip.js -->
+        <span id="picture-in-picture-button" hidden="hidden"></span>
+        <span id="key_togglePictureInPicture" hidden="hidden"></span>
         <button id="agent-btn" type="button" hidden="hidden" title="AI agent link"><span class="pico">&#xE99A;</span></button>
         <button id="ext-btn" type="button" title="Extensions"><span class="pico">&#xEA86;</span></button>
         <button id="dl-btn" type="button" hidden="hidden" title="Downloads (Ctrl+J)"><span class="pico">&#xE896;</span><span id="dl-pct"></span></button>

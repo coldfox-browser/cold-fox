@@ -25,6 +25,7 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 - O lokalizację, kamerę, mikrofon i powiadomienia przeglądarka najpierw pyta; zapamiętane odpowiedzi są w Ustawieniach.
 - Widok do czytania (F9) dla artykułów: sam tekst, krój i rozmiar czcionki, jasny i ciemny (strona czytnika z samego silnika).
 - Menu pod prawym przyciskiem, szukanie na stronie, powiększenie, wideo na pełnym ekranie, zapis strony (Ctrl+S), drukowanie do pliku PDF (Ctrl+P).
+- Obraz w obrazie: prawy przycisk na filmie albo Ctrl+Shift+] (pływający odtwarzacz z silnika).
 - Sprawdzanie pisowni w polach tekstowych, podpowiedzi pod prawym przyciskiem. W zestawie jest angielski (USA); słownik Hunspell (dwa pliki, np. `pl.aff` i `pl.dic`) włożony do folderu `dictionaries` (Settings, General, Spelling) dodaje język. Bez polskiego słownika polski tekst nie jest podkreślany.
 - Panel pobierania; pliki trafiają do folderu Pobrane bez okna dialogowego.
 
