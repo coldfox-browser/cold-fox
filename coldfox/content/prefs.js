@@ -371,6 +371,8 @@ const Prefs = {
           { value: "left", label: "Side" },
           { value: "top", label: "Top" },
         ], () => G("layout"), v => S("layout", v))),
+        this.row("Narrow tab list", "With the tab bar at the side: only a letter for each tab. Drag the edge of the list to change its width.",
+          this.toggle(() => G("sidebarCollapsed"), v => S("sidebarCollapsed", v))),
         this.row("Spacing", "How roomy the window feels.", this.select([
           { value: "comfortable", label: "Comfortable" },
           { value: "compact", label: "Compact" },

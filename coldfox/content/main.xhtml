@@ -42,6 +42,7 @@
   <script src="chrome://coldfox/content/tabsearch.js" defer="defer"></script>
   <script src="chrome://coldfox/content/zoom.js" defer="defer"></script>
   <script src="chrome://coldfox/content/extmenus.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/sidebar.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -51,10 +52,12 @@
       <div id="brand">
         <img id="logo" src="chrome://branding/content/about-logo.svg" alt=""/>
         <span id="brand-name">Cold Fox</span>
+        <button id="collapse" type="button" title="Collapse tab list" aria-label="Collapse tab list" aria-controls="tabs" aria-expanded="true">&#xE76B;</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Tabs">
         <button id="new-tab" type="button" title="New tab (Ctrl+T)" aria-label="New tab (Ctrl+T)"><span class="plus" aria-hidden="true">+</span><span class="lbl"> New tab</span></button>
       </div>
+      <div id="side-resize" role="separator" aria-orientation="vertical" aria-label="Width of the tab list" tabindex="0" title="Drag to resize, double-click to reset"></div>
     </aside>
     <main id="main">
       <div id="toolbar">
