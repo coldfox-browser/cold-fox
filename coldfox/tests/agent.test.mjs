@@ -22,6 +22,7 @@ function host({ frames, allowed = false }) {
     },
   };
   let ctx = vm.createContext({
+    PRIVATE: false,
     Services: { prefs: { getBoolPref: (name, def) => (name === "coldfox.agent.sensitive" ? allowed : def) } },
     document: { createElementNS: () => canvas },
     selected: { id: 1, browser: { browsingContext: { currentWindowGlobal: wg }, currentURI: { spec: "https://bank.example/" } } },

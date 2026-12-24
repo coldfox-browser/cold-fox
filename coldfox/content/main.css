@@ -544,6 +544,8 @@ button.link { color: var(--accent); padding: 4px 0; font-size: 13px; }
 #popup-btn .pico { font-size: 16px; }
 #popup-count { font-size: 11px; }
 #dl-btn { display: inline-flex; align-items: center; gap: 4px; }
+/* display above would otherwise show them while they are meant to be hidden */
+#popup-btn[hidden], #agent-btn[hidden], #dl-btn[hidden] { display: none; }
 #dl-btn .pico { font-size: 16px; }
 #dl-btn[active] .pico { color: var(--accent); animation: agentpulse 1.2s ease-in-out infinite; }
 #dl-pct { font-size: 11px; color: var(--muted); }

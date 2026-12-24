@@ -554,7 +554,7 @@ function textItems(d, cmd) {
 
 // The new window gets the link and the clicked frame's principal as its second argument.
 function openLinkWindow(url, principal) {
-  window.openDialog("chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820", "", { url, principal });
+  window.openDialog("chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820" + (PRIVATE ? ",private" : ""), "", { url, principal });
 }
 
 // In that window: the link takes the place of the empty start tab, loaded with the

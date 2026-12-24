@@ -82,13 +82,14 @@ function menuFor(data) {
   let ctx = vm.createContext({
     window,
     ChromeUtils: { importESModule: () => ({ ColdFoxContextHook: {} }) },
+    PRIVATE: false,
     Services: { scriptSecurityManager: ssm, io: { newURI: spec => ({ spec }) } },
   });
   vm.runInContext(read("content/ui.js"), ctx);
   ctx.showMenu = list => (items = list);
   ctx.newTab = (url, select, opts) => opened.push({ url, principal: opts?.principal });
   ctx.ColdFoxDownloads = { saveUrl: url => opened.push({ url }) };
-  ctx.pageMenu({ browsingContext: {} }, { screenX: 0, screenY: 0, ...data });
+  ctx.pageMenu({ browsingContext: { id: 1, top: { id: 1 } } }, { screenX: 0, screenY: 0, ...data });
   return { item: label => items.find(i => i.label === label), opened };
 }
 
