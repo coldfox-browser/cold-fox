@@ -1,0 +1,44 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+// What the address bar opens and what it searches for. Run with: node --test coldfox/tests/
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const main = fs.readFileSync(new URL("../content/main.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// The block under "address handling": the patterns and resolveInput.
+const start = main.indexOf("// ---------- address handling ----------");
+const source = main.slice(start, main.indexOf("// ---------- tabs ----------"));
+const ctx = vm.createContext({ SearchService: { init: async () => { throw new Error("off"); } } });
+vm.runInContext(source, ctx);
+const open = async text => ctx.resolveInput(text);
+const searched = url => url.startsWith("https://duckduckgo.com/?q=");
+
+test("addresses on this computer and the home network open over http", async () => {
+  for (let text of ["localhost", "localhost:3000/app", "192.168.1.1", "127.0.0.1:8080/x?y=1", "10.0.0.5", "[::1]:8000", "router/"]) {
+    assert.equal(await open(text), "http://" + text, text);
+  }
+});
+
+test("domains open over https, in any alphabet", async () => {
+  for (let text of ["example.com", "sub.example.co.uk:8443/a b".replace(" ", "%20"), "żółw.pl", "пример.рф", "xn--w-uga1v.pl"]) {
+    assert.equal(await open(text), "https://" + text, text);
+  }
+});
+
+test("full addresses are left as typed", async () => {
+  for (let text of ["http://example.com", "about:config", "file:///C:/x.html", "data:text/plain,hi"]) {
+    assert.equal(await open(text), text);
+  }
+});
+
+test("everything else is a search, and nothing for empty text", async () => {
+  for (let text of ["how to tie a tie", "3.14", "192.168.1", "999.1.1.1", "and/or", "fox", "e.g.", "what is example.com"]) {
+    assert.ok(searched(await open(text)), text + " -> " + (await open(text)));
+  }
+  assert.equal(await open("   "), null);
+});
