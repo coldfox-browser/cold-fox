@@ -16,10 +16,16 @@ fn log_line(text: &str) {
     }
 }
 
+/// The folder after `--dir`. A flag with no folder gives "", which setup refuses: PowerShell
+/// drops an empty argument, and that must not turn into the default folder or the next flag.
+fn dir_argument(args: &[String]) -> Option<String> {
+    let at = args.iter().position(|a| a.eq_ignore_ascii_case("--dir"))?;
+    Some(args.get(at + 1).filter(|v| !v.starts_with("--")).cloned().unwrap_or_default())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a.eq_ignore_ascii_case(flag));
-    let value_of = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
 
     let exe_stem = std::env::current_exe()
         .ok()
@@ -37,20 +43,28 @@ fn main() {
                     1
                 }
             };
+            install::clean_up();
             std::process::exit(code);
         }
         ui::run(ui::Mode::Uninstall, Options::default());
+        // The window is closed, so uninstall.exe and its folder can go now.
+        install::clean_up();
         return;
     }
 
     let mut opts = Options::default();
-    if let Some(dir) = value_of("--dir") {
+    if let Some(dir) = dir_argument(&args) {
         opts.dir = PathBuf::from(dir);
     }
     if silent {
         opts.desktop_shortcut = has("--desktop");
         opts.launch = has("--launch");
-        let code = match install::install(&opts, &|_, _| {}) {
+        // Resolved first, so the log names the folder that was really used.
+        let installed = install::install_dir(&opts.dir).and_then(|dir| {
+            opts.dir = dir;
+            install::install(&opts, &|_, _| {})
+        });
+        let code = match installed {
             Ok(()) => {
                 log_line(&format!("OK: installed to {}", opts.dir.display()));
                 0
@@ -64,4 +78,18 @@ fn main() {
     }
 
     ui::run(ui::Mode::Install, opts);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dir_without_a_folder_is_empty_not_the_default() {
+        let dir = |line: &[&str]| super::dir_argument(&line.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        assert_eq!(dir(&["--silent"]), None);
+        assert_eq!(dir(&["--dir", r"D:\Apps"]).as_deref(), Some(r"D:\Apps"));
+        assert_eq!(dir(&["--DIR", "x"]).as_deref(), Some("x"));
+        for line in [&["--dir", ""][..], &["--silent", "--dir"], &["--dir", "--desktop"]] {
+            assert_eq!(dir(line).as_deref(), Some(""), "{line:?}");
+        }
+    }
 }

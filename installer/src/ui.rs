@@ -1,7 +1,7 @@
 //! Okno instalatora (egui, bez przeglądarki): ciemne, żółte, własnoręcznie rysowane.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -174,7 +174,7 @@ fn check_row(ui: &mut Ui, value: &mut bool, label: &str) {
 
 impl App {
     fn new(mode: Mode, opts: Options, logo: egui::TextureHandle) -> Self {
-        Self {
+        let mut app = Self {
             logo,
             mode,
             screen: Screen::Welcome,
@@ -185,10 +185,22 @@ impl App {
             shown: 0.0,
             error: String::new(),
             lang: i18n::detect(),
+        };
+        app.show_final_path();
+        app
+    }
+
+    /// Puts into the path field the folder setup will really use, see `install::install_dir`.
+    fn show_final_path(&mut self) {
+        if let Ok(dir) = install::install_dir(Path::new(self.path_text.trim())) {
+            self.path_text = dir.to_string_lossy().into_owned();
         }
     }
 
     fn start(&mut self, ctx: &egui::Context) {
+        if self.mode == Mode::Install {
+            self.show_final_path();
+        }
         self.screen = Screen::Working;
         *self.shared.lock().unwrap() = Shared::default();
         let shared = self.shared.clone();
@@ -257,6 +269,8 @@ impl App {
     fn welcome_install(&mut self, ui: &mut Ui, ctx: &egui::Context) {
         self.header(ui, "Cold Fox", &tr(self.lang, "Leave tracks in snow, not on the web."));
         ui.add_space(14.0);
+        // The folder on screen when this frame began, checked when Install is clicked.
+        let mut seen = String::new();
 
         Frame::new()
             .fill(SURFACE)
@@ -268,15 +282,20 @@ impl App {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let w = ui.available_width() - 96.0;
-                    ui.add(
+                    seen.clone_from(&self.path_text);
+                    let field = ui.add(
                         egui::TextEdit::singleline(&mut self.path_text)
                             .font(FontId::monospace(13.0))
                             .desired_width(w)
                             .margin(Margin::symmetric(9, 7)),
                     );
+                    if field.lost_focus() {
+                        self.show_final_path();
+                    }
                     if ghost_button(ui, &tr(self.lang, "Browse"), vec2(84.0, 32.0)).clicked() {
                         if let Some(dir) = rfd::FileDialog::new().set_title(tr(self.lang, "Choose where to install Cold Fox")).pick_folder() {
                             self.path_text = dir.join("Cold Fox").to_string_lossy().into_owned();
+                            self.show_final_path();
                         }
                     }
                 });
@@ -300,7 +319,9 @@ impl App {
                     .color(MUTED),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if primary_button(ui, &tr(self.lang, "Install"), vec2(150.0, 46.0)).clicked() && !self.path_text.trim().is_empty() {
+                // Clicking Install also leaves the path field. If that just changed the folder,
+                // this click only shows the new one.
+                if primary_button(ui, &tr(self.lang, "Install"), vec2(150.0, 46.0)).clicked() && !self.path_text.trim().is_empty() && Path::new(seen.trim()) == Path::new(&self.path_text) {
                     self.start(ctx);
                 }
             });
@@ -453,5 +474,77 @@ impl eframe::App for App {
                 (Screen::Failed, _) => self.failed(ui, &ctx),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Event, PointerButton, Pos2, RawInput, Shape};
+
+    /// The middle of the painted text `wanted`.
+    fn find_text(shape: &Shape, wanted: &str) -> Option<Pos2> {
+        match shape {
+            Shape::Text(t) if t.galley.text() == wanted => Some(t.visual_bounding_rect().center()),
+            Shape::Vec(list) => list.iter().find_map(|s| find_text(s, wanted)),
+            _ => None,
+        }
+    }
+
+    /// Whether a hovered primary button is painted under `at`.
+    fn hovered_button(shape: &Shape, at: Pos2) -> bool {
+        match shape {
+            Shape::Rect(r) => r.fill == YELLOW_HOVER && r.rect.contains(at),
+            Shape::Vec(list) => list.iter().any(|s| hovered_button(s, at)),
+            _ => false,
+        }
+    }
+
+    /// One frame of the welcome screen, drawn into memory: no window is opened.
+    fn frame(ctx: &egui::Context, app: &mut App, events: Vec<Event>) -> Vec<Shape> {
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(640.0, 490.0));
+        let input = RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            let panel = Frame::new().inner_margin(Margin::same(30));
+            egui::CentralPanel::default().frame(panel).show_inside(ui, |ui| app.welcome_install(ui, ctx));
+        });
+        out.textures_delta.clear(); // nothing paints them
+        out.shapes.into_iter().map(|c| c.shape).collect()
+    }
+
+    fn click(ctx: &egui::Context, app: &mut App, at: Pos2) -> Vec<Shape> {
+        let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(ctx, app, vec![Event::PointerMoved(at)]);
+        frame(ctx, app, vec![button(true)]);
+        frame(ctx, app, vec![button(false)])
+    }
+
+    #[test]
+    fn a_typed_folder_with_other_things_is_shown_before_setup_starts() {
+        let root = std::env::temp_dir().join(format!("coldfox-setup-test-{}-ui", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let docs = root.join("docs");
+        std::fs::create_dir_all(&docs).unwrap();
+        std::fs::write(docs.join("thesis.docx"), "mine").unwrap();
+
+        let ctx = egui::Context::default();
+        setup_style(&ctx);
+        let logo = ctx.load_texture("logo", egui::ColorImage::filled([1, 1], Color32::WHITE), Default::default());
+        let opts = Options { dir: root.join("new"), desktop_shortcut: false, launch: false };
+        let mut app = App::new(Mode::Install, opts, logo);
+        app.lang = 0;
+        frame(&ctx, &mut app, vec![]);
+        let shapes = frame(&ctx, &mut app, vec![]);
+        let field = shapes.iter().find_map(|s| find_text(s, &app.path_text)).expect("path field");
+        let install_button = shapes.iter().find_map(|s| find_text(s, "Install")).expect("Install button");
+
+        click(&ctx, &mut app, field);
+        app.path_text = docs.to_string_lossy().into_owned(); // the person types a folder...
+        let shapes = click(&ctx, &mut app, install_button); // ...and goes straight to Install
+
+        assert!(shapes.iter().any(|s| hovered_button(s, install_button)), "the click was on the button");
+        assert_eq!(PathBuf::from(&app.path_text), docs.join("Cold Fox"));
+        assert!(app.screen == Screen::Welcome, "setup must wait until the new folder has been seen");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
