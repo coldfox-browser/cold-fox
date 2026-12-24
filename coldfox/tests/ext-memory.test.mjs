@@ -12,11 +12,39 @@ let addons = [];
 globalThis.ChromeUtils = {
   importESModule: url => url.includes("AddonManager")
     ? { AddonManager: { getAddonsByTypes: async () => addons, getAddonByID: async id => addons.find(a => a.id === id) } }
-    : { setInterval },
+    : { setInterval, setTimeout, clearTimeout },
 };
 globalThis.Services = { prefs: { getIntPref: (name, def) => def }, wm: { getMostRecentWindow: () => null } };
 
 const { ExtManager } = await import("../components/ExtManager.sys.mjs");
+
+// The engine's memory reporter: a request made while one is running is dropped without an answer.
+let reporting = false;
+let reports = 0;
+globalThis.Cc = { "@mozilla.org/memory-reporter-manager;1": { getService: () => ({
+  getReports(handler, data, finished) {
+    if (reporting) {
+      return;
+    }
+    reporting = true;
+    reports++;
+    setImmediate(() => {
+      reporting = false;
+      finished.callback();
+    });
+  },
+}) } };
+globalThis.Ci = {};
+
+const measureForReal = ExtManager.measure.bind(ExtManager);
+
+test("two questions at once share one report, and both are answered", async () => {
+  let answers = await Promise.all([measureForReal(), measureForReal()]);
+  assert.equal(reports, 1);
+  assert.equal(answers.length, 2);
+  await measureForReal();
+  assert.equal(reports, 2);
+});
 
 let measured = 0;
 ExtManager.measure = async () => (measured++, new Map(addons.map(a => [a.id, a.bytes])));
