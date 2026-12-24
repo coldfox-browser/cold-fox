@@ -14,6 +14,7 @@ function press(key, mods = {}) {
   let focused = false;
   let ctx = vm.createContext({
     window: { addEventListener() {} },
+    leaveFullScreen() {},
     ChromeUtils: { importESModule: () => ({ ColdFoxContextHook: {} }) },
     $: id => ({ hidden: true, focus: () => (focused = id === "urlbar") }),
   });

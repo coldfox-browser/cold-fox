@@ -48,6 +48,7 @@ const ColdFoxDevTools = {
   },
 
   build() {
+    leaveFullScreen();
     let p = $("devpanel");
     if (!p.firstChild) {
       let head = el("div", { class: "devhead" });

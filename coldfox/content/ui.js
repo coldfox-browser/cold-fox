@@ -356,6 +356,7 @@ function clearBrowsingData() {
 
 // ---------- history panel ----------
 function toggleHistory() {
+  leaveFullScreen();
   let box = $("bookmarks");
   let showing = !box.hidden && box.dataset.kind === "history";
   if (showing) {
@@ -388,6 +389,7 @@ function toggleHistory() {
 }
 
 function toggleBookmarksPanel() {
+  leaveFullScreen();
   let box = $("bookmarks");
   let showing = !box.hidden && box.dataset.kind !== "history";
   if (showing) {
@@ -455,6 +457,7 @@ function toggleMute(tab) {
 
 // ---------- find in page ----------
 function openFind() {
+  leaveFullScreen();
   let bar = $("findbar");
   bar.hidden = false;
   $("find-input").focus();
@@ -853,8 +856,10 @@ function onKey(e) {
   } else if ((ctrl && e.shiftKey && k.toLowerCase() === "r") || (ctrl && k === "F5")) {
     selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
   } else if (k === "F6" && !ctrl && !e.altKey) {
+    leaveFullScreen(); // the address bar, tabs and questions it walks to are not drawn
     cyclePanes();
   } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
+    leaveFullScreen();
     $("urlbar").focus();
   } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {
     goBack(selected);
