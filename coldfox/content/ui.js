@@ -250,10 +250,7 @@ function tabMenu(tab, e) {
       if (tab.sleeping) {
         selectTab(tab);
       } else {
-        if (tab === selected) {
-          selectTab(tabs[i === tabs.length - 1 ? i - 1 : i + 1]);
-        }
-        sleep(tab);
+        sleepByHand(tab, tabs[i === tabs.length - 1 ? i - 1 : i + 1]);
       }
     } },
     { label: ColdFoxStore.isBookmarked(tab.url) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", disabled: !canBookmark(tab.url), action: () => {
@@ -555,7 +552,7 @@ function initUI() {
   try {
     ChromeUtils.registerWindowActor("ColdFoxContext", {
       parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },
-      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
+      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, input: { capture: true }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
       allFrames: true,
       remoteTypes: ["web", "file"], // "file": pages opened from disk have a right-click menu too
       safeForUntrustedWebProcess: true,
