@@ -304,8 +304,16 @@ export const AdBlock = {
     if (i.lastModified < l.lastModified) {
       return false;
     }
-    let d = JSON.parse(await IOUtils.readUTF8(indexPath));
-    if (d.v !== 3) {
+    // A damaged index is only a lost shortcut: the list itself is parsed again.
+    let d;
+    try {
+      d = JSON.parse(await IOUtils.readUTF8(indexPath));
+    } catch (e) {
+      console.error("adblock index", e);
+      return false;
+    }
+    let lists = ["domains", "allow", "generic", "limited", "allowLimited", "paths", "hostCss"];
+    if (d?.v !== 3 || !lists.every(k => Array.isArray(d[k]))) {
       return false;
     }
     // About 100 000 entries: added in slices, so the window keeps answering meanwhile.
@@ -336,7 +344,7 @@ export const AdBlock = {
       generic: [...this._generic],
       paths: [...this._paths],
       hostCss: [...this._hostCss],
-    }));
+    }), { tmpPath: indexPath + ".tmp" });
   },
 
   async _loadChunked(text) {
@@ -458,7 +466,7 @@ export const AdBlock = {
     if (onlyIfChanged && (await IOUtils.exists(file)) && (await IOUtils.readUTF8(file)) === css) {
       return;
     }
-    await IOUtils.writeUTF8(file, css);
+    await IOUtils.writeUTF8(file, css, { tmpPath: file + ".tmp" });
   },
 
   cssForHost(host) {
@@ -576,7 +584,9 @@ export const AdBlock = {
     }
     // The startup parse may still be adding the old list; let it finish first.
     await this.ready;
-    await IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir, LIST_FILE), text);
+    // Through a second file: a list cut short would be used for a week.
+    let listPath = PathUtils.join(PathUtils.profileDir, LIST_FILE);
+    await IOUtils.writeUTF8(listPath, text, { tmpPath: listPath + ".tmp", flush: true });
     this._domains.clear();
     this._limited.clear();
     this._paths.clear();

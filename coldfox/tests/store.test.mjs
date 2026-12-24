@@ -15,8 +15,10 @@ const free = path => {
     throw new Error("NotReadableError: " + path + " is in use");
   }
 };
+let SafeFile;
 globalThis.ChromeUtils = {
   importESModule: () => ({
+    SafeFile,
     setTimeout,
     clearTimeout,
     AsyncShutdown: { profileBeforeChange: { addBlocker: (name, fn) => blockers.push(fn) } },
@@ -53,6 +55,7 @@ async function start(initial = {}, locked = []) {
   held = new Set(locked);
   writes = [];
   blockers = [];
+  ({ SafeFile } = await import("../components/SafeFile.sys.mjs?" + n));
   let { ColdFoxStore } = await import("../components/Store.sys.mjs?" + n++);
   await ColdFoxStore.load();
   return ColdFoxStore;

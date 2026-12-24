@@ -22,8 +22,16 @@ export const ExtBridge = {
   restoreQueue: [],
   // pinned.json, read once for all windows. Read here: a promise made in a window would keep
   // that window in memory after it closed.
-  readPinned() {
-    return IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "pinned.json")).catch(() => []);
+  // null while another program holds the file. files is SafeFile.
+  readPinned(files, path) {
+    return files.read(path, this.checkPinned).then(found => (found.unreadable ? null : found.value || []));
+  },
+  // The entries of pinned.json that can be used (see SafeFile).
+  checkPinned(saved, lost) {
+    if (!Array.isArray(saved)) {
+      throw new Error("not a list");
+    }
+    return saved.filter(p => typeof p?.url === "string" || (lost(), false));
   },
   _tabListeners: new Set(),
   _actionListeners: new Set(),
