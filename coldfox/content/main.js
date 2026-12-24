@@ -1002,6 +1002,7 @@ function followActiveWindow(host) {
     ExtBridge.host = host;
     if (ColdFoxAgent.server.running) {
       ColdFoxAgent.server.host = ColdFoxAgent.host();
+      ColdFoxAgent.server.onUse = () => ColdFoxAgent.paintButton();
     }
   };
   window.addEventListener("activate", window.coldfoxTakeOver);
@@ -1237,7 +1238,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   // build has a Google key). Firefox does this in its own front end.
   ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
   await AdBlock.init();
-  ExtManager.onPaused = (name, mb) => {
+  window.coldfoxExtensionPaused = (name, mb) => {
     Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
   };
   ExtManager.start();

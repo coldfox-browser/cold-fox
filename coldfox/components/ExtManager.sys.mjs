@@ -33,7 +33,9 @@ const PERMISSION_TEXT = {
 
 export const ExtManager = {
   paused: new Map(), // id -> MB it used when it was switched off
-  onPaused: null, // callback(name, mb)
+  // callback(name, mb). Told in the window used last: a window's function kept here would keep
+  // that window in memory after it closed.
+  onPaused: (name, mb) => Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxExtensionPaused?.(name, mb),
   _timer: null,
 
   get limitMB() {
