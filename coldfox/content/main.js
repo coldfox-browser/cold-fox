@@ -304,6 +304,7 @@ function makeListener(tab) {
           ExtBridge.emitTab("updated", tab, { status: "loading" });
         } else if (state & Ci.nsIWebProgressListener.STATE_STOP) {
           tab.loading = false;
+          ColdFoxSecurity.render();
           // A tab in the background that finished loading may go to sleep right away.
           if (tab !== selected) {
             scheduleSweep();
@@ -417,7 +418,9 @@ function closeTab(tab, asked) {
 }
 
 function sleep(tab) {
-  if (tab.sleeping || !tab.browser || tab.pinned) {
+  // a tab showing a refused certificate has no page to come back to after sleeping,
+  // and a sleeping tab would drop an open page dialog
+  if (tab.sleeping || !tab.browser || tab.pinned || ColdFoxDialogs.has(tab.browser) || (tab.tlsError && tab.tlsError.url === tab.url)) {
     return;
   }
   tab.saved = saveForWake(tab);
@@ -472,7 +475,7 @@ function refresh() {
     } else if (t.home) {
       t.title = "New tab";
     } else if (t.browser) {
-      t.title = t.browser.contentTitle || t.title;
+      t.title = ColdFoxSecurity.problem(t)?.title || t.browser.contentTitle || t.title;
     }
     let label = t.title || t.url;
     if (t.shownTitle !== label) {
@@ -495,6 +498,7 @@ function refresh() {
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
   renderShield();
+  ColdFoxSecurity.render();
   let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
   if (document.title !== winTitle) {
     document.title = winTitle;
