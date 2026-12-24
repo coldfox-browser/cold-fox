@@ -117,6 +117,34 @@ test("a data: link from a page can be saved, but not opened or bookmarked", () =
   assert.equal(m.item("Bookmark link").disabled, true);
 });
 
+test("a frame cannot make the menu act as another frame of the tab", async () => {
+  let got = [];
+  let window = { browsingContext: { id: 5 }, addEventListener() {} };
+  globalThis.JSWindowActorParent ??= class {};
+  globalThis.Cu = { getGlobalForObject: () => window };
+  let { ColdFoxContextHook, ColdFoxContextParent } = await import("../components/ContextParent.sys.mjs");
+  ColdFoxContextHook.onMenu = (browser, data) => got.push(data);
+  let actor = new ColdFoxContextParent();
+  actor.manager = { documentPrincipal: "the frame's" };
+  actor.browsingContext = { id: 7, top: { embedderElement: { ownerDocument: { defaultView: window } } } };
+  actor.receiveMessage({ name: "menu", data: { frame: 1, principal: "forged" } });
+  assert.deepEqual(got, [{ frame: 7, principal: "the frame's" }]);
+});
+
+test("the address shown leaves out the name and password part", () => {
+  let createExposableURI = uri => {
+    let u = new URL(uri.spec);
+    u.username = u.password = "";
+    return { spec: u.href };
+  };
+  let shownUrl = vm.runInNewContext("(" + mainFunction("shownUrl") + ")", {
+    Services: { io: { newURI: spec => ({ spec }), createExposableURI } },
+  });
+  assert.equal(shownUrl("https://bank.example:pw@evil.example/a@b"), "https://evil.example/a@b");
+  assert.equal(shownUrl("https://evil.example/"), "https://evil.example/");
+  assert.equal(shownUrl(undefined), "");
+});
+
 // ---------- links from other programs ----------
 globalThis.ChromeUtils = { importESModule: () => ({}), generateQI: () => () => {} };
 globalThis.Services = { catMan: { addCategoryEntry() {} } };

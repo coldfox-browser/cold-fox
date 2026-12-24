@@ -256,7 +256,7 @@ const ColdFoxSecurity = {
     box.toggleAttribute("cert", problem.cert);
     box.replaceChildren(el("div", { class: "le-card" },
       el("h1", { text: problem.title }),
-      el("p", { class: "le-url", text: problem.url }),
+      el("p", { class: "le-url", text: shownUrl(problem.url) }),
       el("p", { text: problem.text }),
       el("p", { class: "le-code", text: problem.code }),
       el("div", {}, back, again)));

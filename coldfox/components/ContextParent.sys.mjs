@@ -40,7 +40,9 @@ export class ColdFoxContextParent extends JSWindowActorParent {
     if (name === "menu") {
       let browser = this.browsingContext.top.embedderElement;
       if (browser) {
-        ColdFoxContextHook.onMenu?.(browser, { ...data, principal });
+        // The clicked frame is the one that sent this, whatever the message says: another
+        // site's frame in the same tab must not act as it, or send it commands.
+        ColdFoxContextHook.onMenu?.(browser, { ...data, frame: this.browsingContext.id, principal });
       }
     }
   }
