@@ -20,6 +20,14 @@ if (!L10nRegistry.getInstance().hasSource("coldfox-app")) {
 function externalUrl(cmdLine, arg) {
   let uri;
   try {
+    // A file named from the folder the program was started in: "#", "?" and "%" are part of
+    // its name, not of an address. (A name cannot hold ":", so this is not an address.)
+    if (arg && !arg.includes(":") && !arg.startsWith("\\")) {
+      let file = cmdLine.resolveFile(arg);
+      if (file?.isFile()) {
+        return Services.io.newFileURI(file).spec;
+      }
+    }
     // The engine only takes a Windows path with backslashes; "C:/x" would be the scheme "c:".
     if (/^[a-z]:\//i.test(arg)) {
       arg = arg.replaceAll("/", "\\");
@@ -37,6 +45,13 @@ function externalUrl(cmdLine, arg) {
   return allowed ? uri.spec : null;
 }
 
+// The last used Cold Fox window of the asked kind, or null.
+function lastWindow(isPrivate) {
+  let win = Services.wm.getMostRecentWindow(isPrivate ? "coldfox:private" : "coldfox:main");
+  // a private window calls itself "coldfox:main" until its scripts have run
+  return win && !!win.browsingContext?.usePrivateBrowsing === isPrivate ? win : null;
+}
+
 // Opens the Cold Fox window on startup and for later launches.
 export class ColdFoxCommandLineHandler {
   QueryInterface = ChromeUtils.generateQI(["nsICommandLineHandler"]);
@@ -51,7 +66,13 @@ export class ColdFoxCommandLineHandler {
   }
 
   _handle(cmdLine) {
-    let existing = Services.wm.getMostRecentWindow("coldfox:main");
+    // "-private-window <url>" (Windows may send it after -osint too): nothing of it may land
+    // in a normal window, where it would be recorded.
+    let isPrivate = cmdLine.findFlag("private-window", false) >= 0;
+    let existing = lastWindow(isPrivate);
+    const { ExtBridge } = ChromeUtils.importESModule("resource:///modules/ExtBridge.sys.mjs");
+    let kind = isPrivate ? "private" : "normal";
+    let opening = ExtBridge.opening[kind];
     let urls = [];
     for (let i = 0; i < cmdLine.length; i++) {
       let arg = cmdLine.getArgument(i);
@@ -69,6 +90,10 @@ export class ColdFoxCommandLineHandler {
         (existing.coldfoxLinks ||= []).push(...urls);
         existing.postMessage({ coldfoxOpenUrls: urls }, "*");
       }
+    } else if (opening && !opening.window.closed) {
+      // Several files opened at once start the program once each, before the first window
+      // is there: they become tabs of that window, not a window each.
+      opening.links.push(...urls);
     } else {
       let args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
       let str = Cc["@mozilla.org/supports-string;1"].createInstance(
@@ -76,18 +101,20 @@ export class ColdFoxCommandLineHandler {
       );
       str.data = urls.join("\n");
       args.appendElement(str);
-      Services.ww.openWindow(
+      let window = Services.ww.openWindow(
         null,
         MAIN_WINDOW_URL,
         "_blank",
-        "chrome,dialog=no,all,resizable,width=1280,height=820",
+        "chrome," + (isPrivate ? "private," : "") + "dialog=no,all,resizable,width=1280,height=820",
         args
       );
+      ExtBridge.opening[kind] = { window, links: [] };
     }
     cmdLine.preventDefault = true;
   }
 
   get helpInfo() {
-    return "  <url>              Open a page in Cold Fox\n";
+    return "  <url>              Open a page in Cold Fox\n" +
+      "  --private-window [<url>] Open it in a private window\n";
   }
 }

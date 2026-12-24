@@ -10,8 +10,8 @@
 const PRIVATE = window.browsingContext.usePrivateBrowsing;
 
 if (PRIVATE) {
-  // Not a "coldfox:main" window: links from other programs, extensions and anything that
-  // collects the windows' tabs pass it by.
+  // Not a "coldfox:main" window: extensions and anything that collects the windows' tabs
+  // pass it by, and links from other programs come here only with -private-window.
   document.documentElement.setAttribute("windowtype", "coldfox:private");
   document.documentElement.setAttribute("private", "");
 }

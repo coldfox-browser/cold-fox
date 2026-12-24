@@ -940,9 +940,15 @@ function initTitlebar() {
 
 // ---------- links from other programs ----------
 // ColdFoxGlue puts them in window.coldfoxLinks and sends a message. A window that is still
-// opening is not listening yet, so it picks them up itself once its tabs are there.
+// opening is not listening yet, so it picks them up itself once its tabs are there, along
+// with those that arrived before the window could be found (ExtBridge.opening).
 let chromeReady = false;
-const takeLinks = () => window.coldfoxLinks?.splice(0) || [];
+const takeLinks = () => {
+  let kind = PRIVATE ? "private" : "normal";
+  let waiting = ExtBridge.opening[kind]?.links || [];
+  delete ExtBridge.opening[kind];
+  return [...waiting, ...(window.coldfoxLinks?.splice(0) || [])];
+};
 window.addEventListener("message", e => {
   if (e.data?.coldfoxOpenUrls && chromeReady) {
     takeLinks().forEach(u => newTab(u));
@@ -1328,7 +1334,11 @@ function clearDataIfAsked() {
   // This is the first thing every window does, so here it learns whether the browser was
   // already running. A second window must not wipe the cookies you are using.
   window.coldfoxLaterWindow = !!ExtBridge.browserStarted;
-  ExtBridge.browserStarted = true;
+  // A private window opened from another program does not count as the start: the first
+  // normal window after it still brings the tabs back.
+  if (!PRIVATE) {
+    ExtBridge.browserStarted = true;
+  }
   if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
     // opening a private window is not the browser starting: keep the cookies in use
@@ -1394,7 +1404,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {
       console.error(e);
     }
-    showSettings("setup");
+    if (!PRIVATE) {
+      showSettings("setup"); // the first normal window shows it
+    }
   }
 }, { once: true });
 
