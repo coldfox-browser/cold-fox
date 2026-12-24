@@ -65,10 +65,15 @@ function switchToTab({ win, tab }) {
   return true;
 }
 
-// Closed tabs that have not been opened again, the last closed first.
+// Closed tabs that have not been opened again, the last closed first. Shown like the open
+// ones: a name part in the address ("https://bank.com@evil.example/") is not listed.
 function recentlyClosed() {
   let list = PRIVATE ? sameKindWindows().flatMap(w => w.closedEntries()) : ExtBridge.closedTabs;
-  return list.filter(c => !c.taken).sort((a, b) => b.time - a.time);
+  return list.filter(c => !c.taken).sort((a, b) => b.time - a.time).map(closed => {
+    let url = shownUrl(ColdFoxReader.pageUrl(closed.url));
+    let title = closed.title && closed.title !== closed.url ? closed.title : url;
+    return { title, url, closed };
+  });
 }
 
 // ---------- the tab search panel ----------
@@ -132,10 +137,10 @@ function renderTabSearch() {
     e.tab.sleeping ? "\u2744" : "\u29c9", e.title, e.url,
     here(e) ? "Current tab" : e.win === window ? "" : "Other window",
     () => switchToTab(e)));
-  add("Recently closed", closed, c => tabSearchRow("\u21ba", c.title || c.url, c.url, "", () => {
+  add("Recently closed", closed, c => tabSearchRow("\u21ba", c.title, c.url, "", () => {
     let from = selected;
-    takeClosed(c);
-    newTab(c.url);
+    takeClosed(c.closed);
+    newTab(c.closed.url);
     leaveStartPage(from);
     return true;
   }));
