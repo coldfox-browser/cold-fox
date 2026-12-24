@@ -176,6 +176,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #toast { position: fixed; z-index: 30; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; background: var(--panel);
   border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 #toast[hidden] { display: none; }
+/* Full screen video: the engine keeps a <browser> in the page flow, so everything around it goes. */
+:root[domfullscreen] :is(#sidebar, #winctl, #pwbar, #ctxmenu, #toast, #extpopup, #main > :not(#content)) { display: none !important; }
+:root[domfullscreen] :is(#app, #main, #content) { margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; }
+#fs-hint { position: fixed; inset: auto; top: 28px; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 13px; }
 
 /* ---------- motion ---------- */
 :root { --ease: cubic-bezier(.2, .8, .2, 1); }
