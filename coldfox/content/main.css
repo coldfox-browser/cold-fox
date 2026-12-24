@@ -165,6 +165,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 :root[data-layout="top"] #new-tab .lbl { display: none; }
 :root:not([data-layout="top"]) #new-tab .plus { display: inline-block; width: 18px; }
 
+/* ---------- pinned tabs: small squares with the site's letter, in front ---------- */
+.tab[pinned] { justify-content: center; flex: none; width: 38px; }
+.tab[pinned]:not([selected]) { background: var(--hover); }
+.tab[pinned] .dot, .tab[pinned] .title, .tab[pinned] .close { display: none !important; }
+.tab[pinned]::before { content: attr(data-letter); font-weight: 600; line-height: 20px; }
+:root[data-layout="top"] .tab[pinned] { flex: none; min-width: 38px; max-width: 38px; }
+/* in the sidebar they sit side by side, the other tabs keep a row each */
+:root:not([data-layout="top"]) #tabs:has(.tab[pinned]) { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+:root:not([data-layout="top"]) #tabs:has(.tab[pinned]) > :not([pinned]) { flex: 0 0 100%; }
+
 /* ---------- find bar, context menu, toast ---------- */
 #findbar { position: absolute; z-index: 6; top: 8px; right: 14px; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.3); }

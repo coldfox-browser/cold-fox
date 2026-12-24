@@ -43,7 +43,7 @@ function duplicateTab(tab) {
 function closeOthers(tab) {
   selectTab(tab); // first, so no tab on its way out gets opened
   for (let t of [...tabs]) {
-    if (t !== tab) {
+    if (t !== tab && !t.pinned) {
       closeTab(t);
     }
   }
@@ -56,8 +56,100 @@ function closeToTheRight(tab) {
     selectTab(tab);
   }
   for (let t of tabs.slice(i + 1)) {
-    closeTab(t);
+    if (!t.pinned) {
+      closeTab(t);
+    }
   }
+}
+
+// ---------- pinned tabs ----------
+// Pinned tabs stay in front, are small, never sleep and come back at every start.
+function pinTab(tab, on) {
+  // the newly pinned tab goes last among the pinned ones, an unpinned one right after them
+  let to = tabs.filter(t => t !== tab && t.pinned).length;
+  tab.pinned = on;
+  tab.node.toggleAttribute("pinned", on);
+  tabs.splice(tabs.indexOf(tab), 1);
+  tabs.splice(to, 0, tab);
+  $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
+  if (on && tab.sleeping) {
+    wake(tab);
+    tab.browser.hidden = tab !== selected;
+  }
+  paintPin(tab);
+  savePinned();
+  refresh();
+}
+
+// A pinned tab shows only the first letter of its site.
+function paintPin(tab) {
+  let letter = "", tip = "";
+  if (tab.pinned) {
+    let host = "";
+    try {
+      host = tab.home || tab.prefs ? "" : Services.io.newURI(tab.url).host.replace(/^www\./, "");
+    } catch (e) {
+      // no host in this address
+    }
+    letter = (host || tab.title || "?")[0].toUpperCase();
+    tip = tab.title || tab.url;
+  }
+  if ((tab.node.dataset.letter || "") !== letter) {
+    tab.node.dataset.letter = letter;
+  }
+  if (tab.node.title !== tip) {
+    tab.node.title = tip;
+  }
+}
+
+// This window's pinned tabs. The other windows call this too.
+function pinnedTabs() {
+  return tabs.filter(t => t.pinned).map(t => {
+    let spec = t.browser?.currentURI?.spec;
+    return { url: !spec || spec === "about:blank" ? t.url : spec, title: t.title };
+  });
+}
+
+// pinned.json holds the pinned tabs of all windows: [{ url, title }].
+function savePinned() {
+  if (!ExtBridge.pinnedReady) {
+    return; // not all of them are back yet
+  }
+  let list = [...Services.wm.getEnumerator("coldfox:main")].flatMap(w => (!w.closed && w.pinnedTabs?.()) || []);
+  let json = JSON.stringify(list);
+  if (json !== ExtBridge.pinnedJson) {
+    ExtBridge.pinnedJson = json;
+    let file = PathUtils.join(PathUtils.profileDir, "pinned.json");
+    IOUtils.writeUTF8(file, json, { tmpPath: file + ".tmp" }).catch(console.error);
+  }
+}
+
+// They come back whatever the start-up setting says. A restored session already holds
+// them, so those are only marked.
+async function restorePinned() {
+  let first = !ExtBridge.pinnedSaved;
+  ExtBridge.pinnedSaved ||= IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "pinned.json")).catch(() => []);
+  // tabs that other windows of the session are still going to bring back
+  let elsewhere = (ExtBridge.restoreQueue || []).flat().map(t => t.url);
+  let saved = await ExtBridge.pinnedSaved;
+  for (let p of Array.isArray(saved) ? saved : []) {
+    if (p.done || typeof p.url !== "string") {
+      continue;
+    }
+    let tab = tabs.find(t => !t.pinned && t.url === p.url);
+    if (!tab && first && !elsewhere.includes(p.url)) {
+      tab = newTab(p.url, false, { prefs: p.url === SETTINGS_URL });
+      tab.title = p.title || tab.title;
+    }
+    if (tab) {
+      p.done = true;
+      pinTab(tab, true);
+    }
+  }
+  if (first) {
+    ExtBridge.pinnedReady = true;
+  }
+  setInterval(savePinned, 5000);
 }
 
 function zoomBy(dir) {
@@ -290,6 +382,7 @@ function tabMenu(tab, e) {
   showMenu([
     { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
     { sep: true },
+    { label: tab.pinned ? "Unpin tab" : "Pin tab", action: () => pinTab(tab, !tab.pinned) },
     { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
     { label: "Duplicate tab", action: () => duplicateTab(tab) },
     { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && (tabs.length < 2 || !tab.browser), action: () => {
@@ -307,10 +400,10 @@ function tabMenu(tab, e) {
     { label: tab.muted ? "Unmute tab" : "Mute tab", action: () => toggleMute(tab) },
     { sep: true },
     { label: "Close tab", hint: "Ctrl+W", action: () => closeTab(tab) },
-    { label: "Close other tabs", disabled: tabs.length < 2, action: () => closeOthers(tab) },
-    { label: "Close tabs to the right", disabled: i === tabs.length - 1, action: () => closeToTheRight(tab) },
+    { label: "Close other tabs", disabled: !tabs.some(t => t !== tab && !t.pinned), action: () => closeOthers(tab) },
+    { label: "Close tabs to the right", disabled: !tabs.slice(i + 1).some(t => !t.pinned), action: () => closeToTheRight(tab) },
     { label: "Reopen closed tab", hint: "Ctrl+Shift+T", disabled: !closedTabs.length, action: reopenClosedTab },
-  ], e.clientX, e.clientY);
+  ].filter(it => !(tab.pinned && it.label === "Put tab to sleep")), e.clientX, e.clientY);
 }
 
 // A link or picture address comes from the page, so it may only lead where the page itself
@@ -755,6 +848,7 @@ function initUI() {
       zoomBy(e.deltaY < 0 ? 1 : -1);
     }
   }, { passive: false });
+  setTimeout(restorePinned); // once initChrome has made this window's tabs
   installBrowserDOMWindow();
   try {
     ChromeUtils.registerWindowActor("ColdFoxContext", {

@@ -398,6 +398,9 @@ function closeTab(tab, asked) {
     closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
   }
   tabs.splice(i, 1);
+  if (tab.pinned) {
+    savePinned();
+  }
   ExtBridge.emitTab("removed", tab);
   tab.browser?.remove();
   sfx("close");
@@ -414,7 +417,7 @@ function closeTab(tab, asked) {
 }
 
 function sleep(tab) {
-  if (tab.sleeping || !tab.browser) {
+  if (tab.sleeping || !tab.browser || tab.pinned) {
     return;
   }
   tab.saved = saveForWake(tab);
@@ -476,6 +479,9 @@ function refresh() {
       t.shownTitle = label;
       t.node.querySelector(".title").textContent = label;
     }
+    if (t.pinned) {
+      paintPin(t);
+    }
   }
   if (!selected) {
     return;
@@ -486,6 +492,7 @@ function refresh() {
   }
   $("back").disabled = !b?.canGoBack;
   $("forward").disabled = !b?.canGoForward;
+  $("sleep-now").disabled = !!selected.pinned;
   renderStar();
   renderShield();
   let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
@@ -557,7 +564,11 @@ async function runSleepSweep() {
   if (maxAwake > 0) {
     let awake = tabs.filter(t => !t.sleeping && !t.pending);
     let extra = awake.length - maxAwake;
-    for (let t of awake.sort((a, b) => a.lastActive - b.lastActive)) {
+    for (let t of awake.sort((a, b) => !!b.pinned - !!a.pinned || a.lastActive - b.lastActive)) {
+      if (t.pinned) {
+        extra--; // never sleeps, and takes none of the awake places
+        continue;
+      }
       if (extra <= 0) {
         break;
       }
