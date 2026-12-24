@@ -20,18 +20,18 @@ class List {
   views = new Set();
   async addView(view) {
     this.views.add(view);
-    this.downloads.forEach(d => view.onDownloadAdded(d));
+    this.downloads.forEach(d => view.onDownloadAdded?.(d));
   }
   removeView(view) {
     this.views.delete(view);
   }
   async add(d) {
     this.downloads.push(d);
-    this.views.forEach(v => v.onDownloadAdded(d));
+    this.views.forEach(v => v.onDownloadAdded?.(d));
   }
   async remove(d) {
     this.downloads = this.downloads.filter(x => x !== d);
-    this.views.forEach(v => v.onDownloadRemoved(d));
+    this.views.forEach(v => v.onDownloadRemoved?.(d));
   }
   async removeFinished() {
     for (let d of this.downloads.filter(x => x.succeeded)) {
@@ -40,7 +40,7 @@ class List {
   }
   change(d, state) {
     Object.assign(d, state);
-    this.views.forEach(v => v.onDownloadChanged(d));
+    this.views.forEach(v => v.onDownloadChanged?.(d));
   }
 }
 
@@ -62,9 +62,27 @@ const download = (state = running, name = "file.zip") => ({
   finalized: false,
   async finalize(removePartialData) {
     this.finalized = removePartialData;
+    this.calls.push("finalize " + removePartialData);
+  },
+  async cancel() {
+    this.calls.push("cancel");
+    Object.assign(this, { stopped: true, canceled: true });
+  },
+  async removePartialData() {
+    this.calls.push("removePartialData");
+    this.hasPartialData = false;
+  },
+  async launch() {
+    this.calls.push("launch");
+  },
+  async showContainingDirectory() {
+    this.calls.push("show");
   },
   ...state,
+  calls: [],
 });
+// one whose server can continue it: what was saved is kept and the source has an entity ID
+const resumes = { hasPartialData: true, saver: { entityID: "e" } };
 
 // The lists the engine keeps, one for normal and one for private windows.
 function engine() {
@@ -75,10 +93,17 @@ async function open(lists, { isPrivate = false } = {}) {
   let document = new Document();
   let window = new Target();
   let log = { toasts: [], sounds: [], created: [] };
-  if (isPrivate) {
-    lists.windows.push(window);
-    window.addEventListener("unload", () => lists.windows.splice(lists.windows.indexOf(window), 1));
-  }
+  window.document = document;
+  window.type = isPrivate ? "coldfox:private" : "coldfox:main";
+  window.close = () => {
+    window.closed = true;
+    lists.windows.splice(lists.windows.indexOf(window), 1);
+    window.emit("unload");
+  };
+  lists.windows.push(window);
+  window.addEventListener("unload", () => lists.windows.includes(window) && lists.windows.splice(lists.windows.indexOf(window), 1));
+  let answers = []; // to the question asked before closing: 0 closes, 1 keeps downloading
+  log.asked = [];
   let Downloads = {
     PUBLIC: "PUBLIC",
     PRIVATE: "PRIVATE",
@@ -86,7 +111,7 @@ async function open(lists, { isPrivate = false } = {}) {
     getPreferredDownloadsDirectory: async () => "C:\\Downloads",
     createDownload: async options => {
       log.created.push(options);
-      return Object.assign(download({ stopped: true, succeeded: false }), { source: options.source, target: { path: options.target } });
+      return Object.assign(download({ stopped: true, succeeded: false }), { source: options.source, target: options.target });
     },
   };
   let FileUtils = { File: class { constructor(path) { this.path = path; } } };
@@ -101,7 +126,18 @@ async function open(lists, { isPrivate = false } = {}) {
     console,
     PRIVATE: isPrivate,
     PathUtils: { join: (...parts) => parts.join("\\"), filename: path => path.split("\\").pop() },
-    Services: { wm: { getEnumerator: () => [...lists.windows] } },
+    Services: {
+      wm: { getEnumerator: type => lists.windows.filter(w => w.type === type) },
+      prompt: {
+        confirmEx: (parent, title, text, flags, first, second) => {
+          log.asked.push({ title, text, buttons: [first, second], flags });
+          return answers.length ? answers.shift() : 1;
+        },
+      },
+    },
+    Ci: { nsIPromptService: { BUTTON_POS_0: 1, BUTTON_POS_1: 256, BUTTON_TITLE_IS_STRING: 127, BUTTON_POS_1_DEFAULT: 1 << 24 } },
+    Cr: { NS_ERROR_ENTITY_CHANGED: 100, NS_ERROR_NOT_RESUMABLE: 101 },
+    IOUtils: { exists: async path => !path.includes("gone") },
     ChromeUtils: { importESModule: () => ({ Downloads, DownloadPaths, FileUtils, registerDownloadDialog() {} }) },
     $: id => document.getElementById(id),
     el: (tag, attrs = {}, ...kids) => {
@@ -131,7 +167,7 @@ async function open(lists, { isPrivate = false } = {}) {
   let rows = () => $("dlpanel").querySelectorAll(".dlrow");
   let buttons = row => row.querySelectorAll("button").map(b => b.textContent);
   let press = (row, label) => row.querySelectorAll("button").find(b => b.textContent === label).click();
-  return { downloads, list, $, log, rows, buttons, press, window, document, context };
+  return { lists, downloads, list, $, log, rows, buttons, press, window, document, context, answers };
 }
 
 test("a new download shows the button and opens the panel", async () => {
@@ -200,11 +236,17 @@ test("the button adds up the progress of running downloads", async () => {
 test("each state has its words and its buttons", async () => {
   let win = await open(engine());
   let cases = [
-    [{ ...running, totalBytes: 2097152, currentBytes: 1048576, speed: 2048 }, "1.0 MB of 2.0 MB \u00b7 2 KB/s", ["Cancel", "\u00d7"]],
-    [{ ...done, totalBytes: 500 }, "Done \u00b7 500 B", ["Open", "Show", "\u00d7"]],
+    [{ ...running, totalBytes: 2097152, currentBytes: 1048576, speed: 2048 }, "1.0 MB of 2.0 MB \u00b7 2 KB/s \u00b7 9 min left", ["Cancel", "\u00d7"]],
+    [{ ...running, ...resumes, totalBytes: 2097152, currentBytes: 1048576, speed: 104858 }, "1.0 MB of 2.0 MB \u00b7 102 KB/s \u00b7 10 s left", ["Pause", "Cancel", "\u00d7"]],
+    [{ ...running, totalBytes: 9e9, currentBytes: 0, speed: 1048576 }, "0 B of 8.38 GB \u00b7 1.0 MB/s \u00b7 2 h 24 min left", ["Cancel", "\u00d7"]],
+    [{ ...running, currentBytes: 2048, speed: 1024 }, "2 KB \u00b7 1 KB/s", ["Cancel", "\u00d7"]],
+    [{ ...done, totalBytes: 500 }, "Done \u00b7 500 B", ["Open", "Show in folder", "\u00d7"]],
     [{ stopped: true, succeeded: false, error: {} }, "Failed", ["Retry", "\u00d7"]],
+    [{ stopped: true, succeeded: false, error: {}, ...resumes, totalBytes: 2048, currentBytes: 1024 }, "Failed \u00b7 1 KB of 2 KB saved", ["Retry", "\u00d7"]],
     [canceled, "Canceled", ["Retry", "\u00d7"]],
-    [{ ...canceled, hasPartialData: true }, "Paused", ["Retry", "\u00d7"]],
+    [{ ...canceled, ...resumes, totalBytes: 2048, currentBytes: 1024 }, "Paused \u00b7 1 KB of 2 KB", ["Resume", "Cancel", "\u00d7"]],
+    // what was saved of a file whose server cannot continue it is not a pause
+    [{ ...canceled, hasPartialData: true, saver: { entityID: null } }, "Canceled", ["Retry", "\u00d7"]],
   ];
   for (let [state] of cases) {
     await win.list.add(download(state));
@@ -229,8 +271,8 @@ test("removing the last download takes the button away", async () => {
   assert.equal(win.$("dl-btn").hidden, true);
 });
 
-test("taking an unfinished download off the list removes what it had saved", async () => {
-  for (let [state, removes] of [[{ ...canceled, hasPartialData: true }, true], [{ stopped: true, succeeded: false, error: {} }, true], [done, false], [running, false]]) {
+test("taking an unfinished download off the list stops it and removes what it had saved", async () => {
+  for (let [state, removes] of [[{ ...canceled, hasPartialData: true }, true], [{ stopped: true, succeeded: false, error: {} }, true], [done, false], [running, true]]) {
     let win = await open(engine());
     let d = download(state);
     await win.list.add(d);
@@ -246,6 +288,7 @@ test("a closed window is no longer told about downloads", async () => {
   let win = await open(engine());
   win.window.emit("unload");
   assert.equal(win.list.views.size, 0);
+  assert.equal(win.lists.PRIVATE.views.size, 0);
 });
 
 test("private windows have their own list, emptied when a new private session starts", async () => {
@@ -266,7 +309,7 @@ test("a saved link is named after the end of its address", async () => {
   let win = await open(engine());
   let name = async url => {
     await win.downloads.saveUrl(url);
-    return win.log.created.at(-1).target.split("\\").pop();
+    return win.log.created.at(-1).target.path.split("\\").pop();
   };
   assert.equal(await name("https://a.example/dir/My%20file.pdf?x=1/2#top"), "My file.pdf");
   assert.equal(await name("https://a.example/"), "download");
@@ -293,7 +336,7 @@ test("a picture inside a page's address is saved under a name with its type", as
   ];
   for (let [url, expected] of cases) {
     await win.downloads.saveUrl(url);
-    assert.equal(win.log.created.at(-1).target, "C:\\Downloads\\" + expected, url);
+    assert.equal(win.log.created.at(-1).target.path, "C:\\Downloads\\" + expected, url);
   }
 });
 
@@ -344,4 +387,159 @@ test("a download that finishes under the keyboard does not hand the focus to Ope
   win.document.activeElement = win.rows()[0].querySelector("button");
   win.list.change(d, done);
   assert.deepEqual(focused, ["\u00d7"]);
+});
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+async function shown(state, name) {
+  let win = await open(engine());
+  let d = download(state, name);
+  await win.list.add(d);
+  win.downloads.open();
+  return { ...win, d, row: () => win.rows()[0] };
+}
+
+test("Pause keeps what was saved, Resume goes on, Cancel removes it", async () => {
+  let win = await shown({ ...running, ...resumes });
+  win.press(win.row(), "Pause");
+  assert.deepEqual(win.d.calls, ["cancel"]);
+  win.list.change(win.d, {});
+  assert.deepEqual(win.buttons(win.row()), ["Resume", "Cancel", "\u00d7"]);
+  win.press(win.row(), "Resume");
+  assert.equal(win.d.starts, 1);
+  win.list.change(win.d, running);
+  win.press(win.row(), "Cancel");
+  await tick();
+  assert.deepEqual(win.d.calls, ["cancel", "cancel", "removePartialData"]);
+});
+
+test("a saved link can be paused: it is written to a part file that is kept", async () => {
+  let win = await open(engine());
+  await win.downloads.saveUrl("https://a.example/big.iso");
+  let options = win.log.created[0];
+  assert.equal(options.tryToKeepPartialData, true);
+  assert.equal(options.target.path, "C:\\Downloads\\big.iso");
+  assert.match(options.target.partFilePath, /^C:\\Downloads\\big\.iso\.\w+\.part$/);
+});
+
+test("Retry starts over when the file cannot be continued any more", async () => {
+  for (let [result, calls] of [[100, ["removePartialData"]], [101, ["removePartialData"]], [7, []]]) {
+    let win = await shown({ stopped: true, succeeded: false, error: { result }, ...resumes });
+    win.press(win.row(), "Retry");
+    await tick();
+    assert.deepEqual(win.d.calls, calls, "error " + result);
+    assert.equal(win.d.starts, 1);
+  }
+});
+
+test("Open and Show in folder say so when the file is gone", async () => {
+  let there = await shown(done, "here.zip");
+  there.press(there.row(), "Open");
+  there.press(there.row(), "Show in folder");
+  await tick();
+  assert.deepEqual(there.d.calls, ["launch", "show"]);
+  let gone = await shown(done, "gone.zip");
+  gone.press(gone.row(), "Open");
+  gone.press(gone.row(), "Show in folder");
+  await tick();
+  assert.deepEqual(gone.d.calls, []);
+  assert.deepEqual(gone.log.toasts, ["gone.zip was moved or deleted", "gone.zip was moved or deleted"]);
+});
+
+test("while only the numbers move, a button stays the same button", async () => {
+  let win = await shown({ ...running, totalBytes: 100, currentBytes: 10, hasProgress: true, progress: 10 });
+  let button = win.row().querySelector("button");
+  win.list.change(win.d, { currentBytes: 50, progress: 50 });
+  assert.equal(win.row().querySelector("button"), button);
+  assert.equal(win.row().querySelector(".dlstat").textContent, "50 B of 100 B");
+  assert.equal(win.row().querySelector(".dlbar").getAttribute("aria-valuenow"), "50");
+  assert.equal(win.row().querySelector("i").style.width, "50%");
+  win.list.change(win.d, done);
+  assert.deepEqual(win.buttons(win.row()), ["Open", "Show in folder", "\u00d7"]);
+});
+
+// ---------- closing ----------
+const closeByOs = win => {
+  let event = {};
+  win.window.emit("close", event);
+  return !!event.defaultPrevented;
+};
+
+test("closing the last window with a download running asks, and keeping it is the default", async () => {
+  let win = await shown({ ...running, ...resumes });
+  await win.downloads.closeWindow();
+  assert.equal(win.window.closed, undefined);
+  assert.equal(closeByOs(win), true, "Alt+F4 and the taskbar too");
+  assert.deepEqual(win.d.calls, []);
+  assert.equal(win.log.asked[0].title, "A download is still running");
+  assert.equal(win.log.asked[0].text, "It will be paused. You can resume it the next time you open Cold Fox.");
+  assert.deepEqual(win.log.asked[0].buttons, ["Close anyway", "Keep downloading"]);
+  assert.ok(win.log.asked[0].flags & (1 << 24), "the second button is the default");
+});
+
+test("Close anyway pauses what can be resumed and removes the rest, then closes", async () => {
+  let lists = engine();
+  let win = await open(lists);
+  let kept = download({ ...running, ...resumes });
+  let lost = download(running);
+  let paused = download({ ...canceled, ...resumes });
+  for (let d of [kept, lost, paused]) {
+    await win.list.add(d);
+  }
+  await lists.PRIVATE.add(download(running, "secret.zip"));
+  win.answers.push(0);
+  await win.downloads.closeWindow();
+  assert.equal(win.window.closed, true);
+  assert.equal(win.log.asked[0].title, "3 downloads are still running");
+  assert.equal(win.log.asked[0].text, "1 will be paused, to resume next time. 2 will be canceled and their unfinished files removed.");
+  assert.deepEqual(kept.calls, ["cancel"]);
+  assert.deepEqual(lost.calls, ["finalize true"]);
+  assert.deepEqual(lists.PRIVATE.downloads[0].calls, ["finalize true"], "a private one leaves no file behind");
+  assert.deepEqual(paused.calls, [], "one already paused stays so");
+});
+
+test("no question without a running download, or while another window keeps Cold Fox open", async () => {
+  let win = await shown({ ...canceled, ...resumes });
+  await win.downloads.closeWindow();
+  assert.equal(win.window.closed, true);
+  assert.equal(win.log.asked.length, 0);
+
+  let lists = engine();
+  let first = await open(lists);
+  let second = await open(lists);
+  await first.list.add(download());
+  assert.equal(closeByOs(first), false);
+  await first.downloads.closeWindow();
+  assert.equal(first.window.closed, true);
+  assert.equal(second.log.asked.length, 0);
+  assert.equal(closeByOs(second), true, "now it is the last one");
+
+  // a private window that stays open keeps the normal downloads going
+  let other = engine();
+  let normal = await open(other);
+  let secret = await open(other, { isPrivate: true });
+  await normal.list.add(download());
+  await normal.downloads.closeWindow();
+  assert.equal(normal.window.closed, true);
+  assert.equal(normal.log.asked.length, 0);
+  assert.equal(closeByOs(secret), true, "and closing it then asks about them");
+});
+
+test("closing the last private window asks about private downloads only", async () => {
+  let lists = engine();
+  let normal = await open(lists);
+  await normal.list.add(download(running, "normal.zip"));
+  let secret = await open(lists, { isPrivate: true });
+  await secret.downloads.closeWindow();
+  assert.equal(secret.window.closed, true, "a normal download goes on");
+  assert.equal(secret.log.asked.length, 0);
+
+  let again = await open(lists, { isPrivate: true });
+  let d = download({ ...running, ...resumes }, "secret.zip");
+  await again.list.add(d);
+  again.answers.push(0);
+  await again.downloads.closeWindow();
+  assert.equal(again.log.asked[0].text, "It will be canceled and its unfinished file removed.");
+  assert.deepEqual(d.calls, ["finalize true"]);
+  assert.deepEqual(lists.PUBLIC.downloads[0].calls, []);
 });

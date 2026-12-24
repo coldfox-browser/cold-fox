@@ -924,7 +924,7 @@ function initTitlebar() {
       window.maximize();
     }
   });
-  $("win-close").addEventListener("click", () => window.close());
+  $("win-close").addEventListener("click", () => ColdFoxDownloads.closeWindow().catch(console.error));
   window.addEventListener("sizemodechange", paint);
   paint();
 }
