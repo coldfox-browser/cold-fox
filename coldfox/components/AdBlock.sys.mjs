@@ -7,13 +7,14 @@
 // part of the EasyList / uBlock syntax: ||domain^ , ||domain/path , @@ rules.
 // Page-element hiding is not done (network blocking only).
 
-const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+const { setTimeout, setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 const PREF_ENABLED = "coldfox.adblock";
 const PREF_LISTS = "coldfox.adblock.lists";
 const LIST_FILE = "adblock-list.txt";
 const INDEX_FILE = "adblock-index.json";
 const COSMETIC_DIR = "coldfox-cosmetic";
 const COSMETIC_FILE = "adblock-cosmetic.css";
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // lists older than this are downloaded again
 
 // Request kinds a rule can name ($script, $image, ...), and the nsIContentPolicy types each
 // covers. Anything not listed counts as "other".
@@ -203,6 +204,8 @@ export const AdBlock = {
     return this._rules;
   },
 
+  updated: 0, // when the downloaded lists were saved (ms since 1970), 0 if there are none
+
   countFor(browser) {
     return this.perBrowser.get(browser) || 0;
   },
@@ -222,6 +225,11 @@ export const AdBlock = {
     // The big filter list is parsed after the window is up, in small slices, so
     // starting the browser never waits for it.
     this.ready = this._loadListLater();
+    if (!Services.env.get("COLDFOX_AUTOTEST")) {
+      // Not during startup, then again from time to time for a browser that stays open.
+      setTimeout(() => this.refreshIfOld(), 60 * 1000);
+      setInterval(() => this.refreshIfOld(), 6 * 60 * 60 * 1000);
+    }
     let cssPath = PathUtils.join(PathUtils.profileDir, COSMETIC_DIR, COSMETIC_FILE);
     if (!(await IOUtils.exists(cssPath))) {
       await this._writeGenericCss();
@@ -256,6 +264,7 @@ export const AdBlock = {
       let path = PathUtils.join(PathUtils.profileDir, LIST_FILE);
       let indexPath = PathUtils.join(PathUtils.profileDir, INDEX_FILE);
       if (await IOUtils.exists(path)) {
+        this.updated = (await IOUtils.stat(path)).lastModified;
         await new Promise(r => setTimeout(r, Services.env.get("COLDFOX_AUTOTEST") ? 0 : 500));
         if (await this._loadIndex(path, indexPath)) {
           return;
@@ -269,6 +278,19 @@ export const AdBlock = {
       }
     } catch (e) {
       console.error("adblock list", e);
+    }
+  },
+
+  // Quiet weekly refresh. If it fails the old lists stay and the next check tries again.
+  async refreshIfOld() {
+    await this.ready;
+    if (Date.now() - this.updated < MAX_AGE_MS) {
+      return;
+    }
+    try {
+      await this.update();
+    } catch (e) {
+      console.error("adblock refresh", e);
     }
   },
 
@@ -544,16 +566,19 @@ export const AdBlock = {
     for (let u of urls) {
       try {
         let res = await fetch(u);
-        if (res.ok) {
-          text += (await res.text()) + "\n";
+        let body = res.ok ? await res.text() : "";
+        // A sign-in page of a public network is not a filter list.
+        if (/^\s*[^<\s]/.test(body)) {
+          text += body + "\n";
           ok++;
         }
       } catch (e) {
         console.error("adblock update", u, e);
       }
     }
-    if (!ok) {
-      throw new Error("Could not download any list");
+    // Saved lists are only replaced by a complete download.
+    if (!ok || (this.updated && ok < urls.length)) {
+      throw new Error(ok ? "Could not download every list" : "Could not download any list");
     }
     // The startup parse may still be adding the old list; let it finish first.
     await this.ready;
@@ -570,6 +595,7 @@ export const AdBlock = {
     await this._loadChunked(text);
     await this._writeGenericCss(true);
     await this._saveIndex(PathUtils.join(PathUtils.profileDir, INDEX_FILE));
+    this.updated = Date.now();
     return this._rules;
   },
 };
