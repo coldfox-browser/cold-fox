@@ -2,7 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-const COMMANDS = { cmd_copy: "copy", cmd_cut: "cut", cmd_paste: "paste", cmd_selectAll: "selectAll" };
+const COMMANDS = { cmd_copy: "copy", cmd_cut: "cut", cmd_paste: "paste", cmd_selectAll: "selectAll", cmd_undo: "undo", cmd_redo: "redo", cmd_delete: "delete" };
+// The ones a text field's menu greys out when there is nothing for them to do.
+const EDIT_COMMANDS = ["cmd_undo", "cmd_redo", "cmd_cut", "cmd_copy", "cmd_paste", "cmd_delete"];
 
 // Runs inside the page: describes what was right-clicked.
 export class ColdFoxContextChild extends JSWindowActorChild {
@@ -35,10 +37,19 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       return;
     }
     let link = t.closest?.("a[href]");
-    let img = t.closest?.("img[src]");
+    let img = t.closest?.("img");
     let tag = t.localName;
+    // A click on a player's built-in controls lands inside the video's own shadow tree.
+    let media = t;
+    while (media && media.localName !== "video" && media.localName !== "audio") {
+      media = media.parentNode || media.host;
+    }
+    // What the menu's commands will act on.
+    this.target = t;
+    this.element = media || img;
     let editable = !!(t.isContentEditable || tag === "textarea" || (tag === "input" && !/^(button|checkbox|radio|submit|reset|image|range|color|file)$/.test(t.type)));
     this.sendAsyncMessage("menu", {
+      frame: this.browsingContext.id,
       screenX: event.screenX,
       screenY: event.screenY,
       linkURL: link?.href || "",
@@ -46,6 +57,15 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       imageURL: img?.currentSrc || img?.src || "",
       editable,
       selection: (win.getSelection()?.toString() || "").trim().slice(0, 500),
+      imageReady: !!(img?.complete && img.naturalWidth),
+      media: media && {
+        kind: media.localName,
+        url: /^(https?|data|file):/i.test(media.currentSrc) ? media.currentSrc : "",
+        paused: media.paused,
+        muted: media.muted,
+        loop: media.loop,
+      },
+      can: editable ? Object.fromEntries(EDIT_COMMANDS.map(c => [c, this.docShell.isCommandEnabled(c)])) : null,
     });
   }
 
@@ -84,12 +104,40 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     }
     if (name === "cmd" && COMMANDS[data]) {
       this.document.execCommand(COMMANDS[data]);
+    } else if (name === "cmd") {
+      this.elementCommand(data);
     } else if (name === "eval") {
       return this.evalCode(data);
     } else if (name === "dom") {
-      return this.domOutline();
+      return this.domOutline(data);
     }
     return undefined;
+  }
+
+  // Commands for the picture, video or audio that was right-clicked.
+  elementCommand(command) {
+    let e = this.element;
+    if (!e?.isConnected) {
+      return;
+    }
+    if (command === "copyImage" && e.localName === "img") {
+      this.docShell.docViewer.QueryInterface(Ci.nsIDocumentViewerEdit).setCommandNode(e);
+      this.docShell.doCommand("cmd_copyImageContents");
+    } else if (command === "play") {
+      // The click happened in our menu, so tell the page's autoplay rules a person asked.
+      let input = this.contentWindow.windowUtils.setHandlingUserInput(true);
+      try {
+        e.play()?.catch(() => {});
+      } finally {
+        input.destruct();
+      }
+    } else if (command === "pause") {
+      e.pause();
+    } else if (command === "mute" || command === "unmute") {
+      e.muted = command === "mute";
+    } else if (command === "loop" || command === "unloop") {
+      e.loop = command === "loop";
+    }
   }
 
   // Developer panel console: runs code with the page's globals, outside the page's CSP.
@@ -124,12 +172,26 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     }
   }
 
-  // A plain indented outline of the page's elements.
-  domOutline() {
+  // A plain indented outline of the page's elements. With markTarget it also says which
+  // line is the right-clicked element, and never cuts the way down to it.
+  domOutline(markTarget) {
     let out = [];
+    let mark = -1;
+    let target = markTarget ? this.target : null;
+    // The outline does not look into shadow trees: mark the element that holds one.
+    while (target && target.getRootNode() !== this.document) {
+      target = target.getRootNode().host;
+    }
+    let path = new Set();
+    for (let n = target; n; n = n.parentElement) {
+      path.add(n);
+    }
     let walk = (node, depth) => {
-      if (out.length > 800 || depth > 14) {
+      if ((out.length > 800 || depth > 14) && !path.has(node)) {
         return;
+      }
+      if (node === target) {
+        mark = out.length;
       }
       let id = node.id ? "#" + node.id : "";
       let cls = typeof node.className === "string" && node.className.trim() ? "." + node.className.trim().split(/\s+/).join(".") : "";
@@ -142,6 +204,6 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     if (this.document.documentElement) {
       walk(this.document.documentElement, 0);
     }
-    return out.join("\n");
+    return markTarget ? { text: out.join("\n"), mark } : out.join("\n");
   }
 }
