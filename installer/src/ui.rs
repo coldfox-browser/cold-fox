@@ -459,6 +459,10 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // Alt+F4 or the taskbar must not cut setup off halfway, like the close cross.
+        if self.screen == Screen::Working && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        }
         let panel = Frame::new()
             .fill(BG)
             .stroke(Stroke::new(1.0, LINE))

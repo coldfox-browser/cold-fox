@@ -35,7 +35,9 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { dir: default_dir(), desktop_shortcut: true, launch: true }
+        // An update goes where Cold Fox already is, not into a second copy in the default folder.
+        let installed = registered_install().filter(|exe| exe.is_file()).and_then(|exe| exe.parent().map(Path::to_path_buf));
+        Self { dir: installed.unwrap_or_else(default_dir), desktop_shortcut: true, launch: true }
     }
 }
 
@@ -513,16 +515,8 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     })?;
     let uninstaller = opts.dir.join("uninstall.exe");
 
-    progress(0.92, "Creating shortcuts");
     let exe = opts.dir.join("coldfox.exe");
-    make_lnk(&exe, &opts.dir, &start_menu_lnk())?;
-    if opts.desktop_shortcut {
-        make_lnk(&exe, &opts.dir, &desktop_lnk())?;
-    } else {
-        let _ = fs::remove_file(desktop_lnk());
-    }
-
-    progress(0.97, "Registering with Windows");
+    progress(0.92, "Registering with Windows");
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (k, _) = hkcu.create_subkey(UNINSTALL_KEY).map_err(|e| format!("Registry: {e}"))?;
     let s = |name: &str, v: &str| k.set_value(name, &v.to_string()).map_err(|e| format!("Registry: {e}"));
@@ -536,6 +530,14 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     k.set_value("EstimatedSize", &((total / 1024) as u32)).map_err(|e| format!("Registry: {e}"))?;
     k.set_value("NoModify", &1u32).map_err(|e| format!("Registry: {e}"))?;
     k.set_value("NoRepair", &1u32).map_err(|e| format!("Registry: {e}"))?;
+
+    progress(0.97, "Creating shortcuts");
+    make_lnk(&exe, &opts.dir, &start_menu_lnk())?;
+    if opts.desktop_shortcut {
+        // Windows may guard the desktop against programs it does not know. Cold Fox is
+        // installed and in the Start menu by now, so that alone is no failure.
+        let _ = make_lnk(&exe, &opts.dir, &desktop_lnk());
+    }
 
     progress(1.0, "Done");
     if opts.launch {
