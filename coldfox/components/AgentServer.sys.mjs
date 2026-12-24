@@ -120,7 +120,11 @@ export const AgentServer = {
         }
       }
       if (end < 0) {
-        return buf.length > 65536 ? reply("431 Too Large", "{}") : false;
+        if (buf.length <= 65536) {
+          return false;
+        }
+        reply("431 Too Large", "{}");
+        return true; // answered: stop reading
       }
       let head = dec.decode(buf.slice(0, end));
       let lines = head.split("\r\n");
@@ -134,7 +138,8 @@ export const AgentServer = {
       }
       let len = parseInt(headers["content-length"] || "0", 10) || 0;
       if (len > 1048576) {
-        return reply("413 Too Large", "{}");
+        reply("413 Too Large", "{}");
+        return true;
       }
       if (buf.length < end + 4 + len) {
         return false;

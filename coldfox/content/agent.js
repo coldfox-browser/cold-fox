@@ -79,7 +79,7 @@ const ColdFoxAgent = {
       ChromeUtils.registerWindowActor("ColdFoxAgent", {
         parent: { esModuleURI: "resource:///modules/AgentParent.sys.mjs" },
         child: { esModuleURI: "resource:///modules/AgentChild.sys.mjs" },
-        allFrames: false,
+        allFrames: true,
         remoteTypes: ["web"],
         safeForUntrustedWebProcess: true,
       });
@@ -119,6 +119,21 @@ const ColdFoxAgent = {
     b.hidden = !this.enabled;
     b.toggleAttribute("active", this.enabled && Date.now() - this.server.lastUse < 120000);
     b.title = this.enabled ? "AI agent link is on. Click to turn it off." : "AI agent link";
+  },
+
+  async hasPasswordField(wg) {
+    for (let context of wg.browsingContext.getAllBrowsingContextsInSubtree()) {
+      try {
+        if (await context.currentWindowGlobal?.getActor("ColdFoxAgent").sendQuery("sensitive")) {
+          return true;
+        }
+      } catch (e) {
+        // A frame that cannot be asked is treated as if it had one.
+        console.error(e);
+        return true;
+      }
+    }
+    return false;
   },
 
   host() {
@@ -169,6 +184,11 @@ const ColdFoxAgent = {
         let wg = tab?.browser?.browsingContext?.currentWindowGlobal;
         if (!wg || !/^https?:/.test(tab.browser.currentURI?.spec || "")) {
           throw new Error("the active tab is not a website");
+        }
+        // The picture shows every frame, so a password field in any of them hides it, the
+        // same as the page's text.
+        if (!Services.prefs.getBoolPref(PREF_AGENT_SENSITIVE, false) && (await this.hasPasswordField(wg))) {
+          throw new Error("This page has a password field, so it cannot be captured. You can allow this in Cold Fox Settings, AI agent.");
         }
         let bmp = await wg.drawSnapshot(null, 1, "rgb(255,255,255)");
         let canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
