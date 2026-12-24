@@ -37,7 +37,7 @@ function reopenClosedTab() {
 }
 
 function duplicateTab(tab) {
-  newTab(tab.browser?.currentURI?.spec || tab.url);
+  newTab(tabAddress(tab));
 }
 
 function closeOthers(tab) {
@@ -103,10 +103,7 @@ function paintPin(tab) {
 
 // This window's pinned tabs. The other windows call this too.
 function pinnedTabs() {
-  return tabs.filter(t => t.pinned).map(t => {
-    let spec = t.browser?.currentURI?.spec;
-    return { url: !spec || spec === "about:blank" ? t.url : spec, title: t.title };
-  });
+  return tabs.filter(t => t.pinned).map(t => ({ url: tabAddress(t), title: t.title }));
 }
 
 // pinned.json holds the pinned tabs of all windows: [{ url, title }].

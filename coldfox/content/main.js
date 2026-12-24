@@ -113,6 +113,13 @@ function shownUrl(url) {
 }
 
 // ---------- tabs ----------
+// The address of a tab's page. One that has not arrived yet still reads as about:blank,
+// so the address that was asked for stands in for it.
+function tabAddress(tab) {
+  let spec = tab.browser?.currentURI?.spec;
+  return spec && spec !== "about:blank" ? spec : tab.url;
+}
+
 function createBrowser(opts = {}) {
   let b = document.createXULElement("browser");
   if (opts.openWindowInfo) {
@@ -537,7 +544,7 @@ function closeTab(tab, asked) {
     return;
   }
   let i = tabs.indexOf(tab);
-  let closedUrl = tab.browser?.currentURI?.spec || tab.url;
+  let closedUrl = tabAddress(tab);
   if (closedUrl && !tab.prefs && !closedUrl.startsWith("chrome:") && closedUrl !== "about:blank") {
     closedTabs.push({ url: closedUrl, title: tab.title });
     closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
@@ -569,11 +576,7 @@ function sleep(tab) {
   }
   tab.saved = saveForWake(tab);
   tab.title = tab.browser.contentTitle || tab.title;
-  // A first load that has not arrived yet still shows about:blank; keep the asked-for address.
-  let spec = tab.browser.currentURI?.spec;
-  if (spec && spec !== "about:blank") {
-    tab.url = spec;
-  }
+  tab.url = tabAddress(tab);
   tab.browser.remove();
   tab.browser = null;
   tab.sleeping = true;
@@ -1093,9 +1096,7 @@ function moveSuggestion(step) {
 function sessionTabs() {
   let list = [];
   for (let t of tabs) {
-    // a page that has not arrived yet still reads as about:blank
-    let spec = t.browser?.currentURI?.spec;
-    let url = !spec || spec === "about:blank" ? t.url : spec;
+    let url = tabAddress(t);
     if (url && !url.startsWith("chrome://")) {
       let title = t.browser?.contentTitle || (t.title === "New tab" ? "" : t.title);
       list.push({ url, title, active: t === selected });
