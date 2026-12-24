@@ -573,7 +573,7 @@ function closeTab(tab, asked) {
     selectTab(tabs[Math.min(i, tabs.length - 1)]);
   }
   // closed from the tab strip with the keyboard: stay there
-  if (focused) {
+  if (focused && globalThis.ColdFoxA11y?.byKeyboard) {
     tabs[Math.min(i, tabs.length - 1)].node.focus();
   }
 }

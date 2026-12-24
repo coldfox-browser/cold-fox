@@ -499,6 +499,7 @@ function showMenu(items, x, y) {
     let b = el("button", { type: "button", class: "item", role: "menuitem", tabindex: "-1", text: it.label });
     if (it.hint) {
       b.append(el("span", { class: "hint", text: it.hint }));
+      b.setAttribute("aria-label", it.label + ", " + it.hint); // or the two run together
     }
     b.disabled = !!it.disabled;
     b.addEventListener("click", () => {

@@ -675,7 +675,9 @@ const Prefs = {
     let nav = el("nav", { class: "pnav", "aria-label": "Settings categories" }, ...this.CATEGORIES.map(c => {
       let b = el("button", { type: "button", class: "pnavitem", "data-key": c.id }, el("span", { class: "pico", "aria-hidden": "true", text: c.icon }), el("span", { text: c.label }));
       b.toggleAttribute("on", !this.query && c.id === this.category);
-      b.toggleAttribute("aria-current", !this.query && c.id === this.category);
+      if (!this.query && c.id === this.category) {
+        b.setAttribute("aria-current", "page");
+      }
       b.addEventListener("click", () => {
         this.query = "";
         this.category = c.id;
@@ -691,7 +693,11 @@ const Prefs = {
       nav.querySelectorAll(".pnavitem").forEach((b, i) => {
         let on = !this.query && this.CATEGORIES[i].id === this.category;
         b.toggleAttribute("on", on);
-        b.toggleAttribute("aria-current", on);
+        if (on) {
+          b.setAttribute("aria-current", "page");
+        } else {
+          b.removeAttribute("aria-current");
+        }
       });
     });
     let body = el("div", { class: "pbody" });

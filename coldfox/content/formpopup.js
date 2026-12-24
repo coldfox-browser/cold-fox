@@ -19,7 +19,10 @@ const ColdFoxFormPopup = {
     const rows = () => [...box.children];
     const select = i => {
       index = rows()[i] && !rows()[i].hasAttribute("note") ? i : -1;
-      rows().forEach((r, n) => r.toggleAttribute("selected", n === index));
+      rows().forEach((r, n) => {
+        r.toggleAttribute("selected", n === index);
+        r.setAttribute?.("aria-selected", String(n === index));
+      });
       rows()[index]?.scrollIntoView({ block: "nearest" });
     };
 
