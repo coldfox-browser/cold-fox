@@ -145,6 +145,7 @@ function toggleHistory() {
     closeHistory();
     return;
   }
+  globalThis.closeCards?.();
   $("bookmarks").hidden = true;
   $("tabsearch").hidden = true;
   $("suggest").hidden = true;

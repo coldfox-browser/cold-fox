@@ -353,6 +353,31 @@ function clearBrowsingData() {
   showToast("Browsing data cleared");
 }
 
+// The downloads and connection cards hang over the same corner as history, bookmarks and
+// tab search, and would cover them: opening one side puts the other away.
+function closeCards() {
+  if (!$("dlpanel").hidden) {
+    ColdFoxDownloads.close?.();
+  }
+  ColdFoxSecurity.closeCard?.();
+}
+
+// A history, bookmarks or tab search panel someone is in: nothing pops up over it.
+function dropDownOpen() {
+  return ["hist", "bookmarks", "tabsearch"].some(id => !$(id).hidden);
+}
+
+function closeDropDowns() {
+  closeHistory();
+  closeTabSearch();
+  let box = $("bookmarks");
+  if (!box.hidden) {
+    globalThis.ColdFoxA11y?.closing(box);
+    box.hidden = true;
+  }
+  ColdFoxSecurity.closeCard?.();
+}
+
 function toggleBookmarksPanel() {
   leaveFullScreen();
   closeHistory();
@@ -363,6 +388,7 @@ function toggleBookmarksPanel() {
   }
   box.hidden = showing;
   if (!showing) {
+    closeCards();
     renderBookmarks();
     globalThis.ColdFoxA11y?.opened(box, box.querySelector("[data-press]"));
   }
@@ -469,6 +495,7 @@ function clearFindMarks(browser) {
 
 function openFind() {
   leaveFullScreen();
+  globalThis.ColdFoxScreenshot?.close(); // it would hide what is found
   let bar = $("findbar");
   paintFindOptions();
   bar.hidden = false;
