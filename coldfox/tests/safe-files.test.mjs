@@ -165,13 +165,16 @@ test("clearing browsing data removes the copies put aside", async () => {
     return url.includes("FormHistory") ? { FormHistory: { update: async () => {} } } : load(url);
   };
   win.context.Services.prompt.confirm = () => true;
-  win.context.Services.clearData = { deleteData() {} };
+  let cleared = 0;
+  win.context.Services.clearData = { deleteData: flags => (cleared |= flags) };
+  win.context.Ci.nsIClearDataService = { CLEAR_COOKIES: 1, CLEAR_DOM_QUOTA: 2, CLEAR_ALL_CACHES: 4, CLEAR_DOWNLOADS: 8 };
   win.run("ColdFoxStore.clearHistory = () => {}");
   win.run("clearBrowsingData()");
   await app.settle();
   assert.deepEqual(copies(app, "session.json", "."), []);
   assert.deepEqual(copies(app, "pinned.json", "."), []);
   assert.ok(textOf(app, "session.json"));
+  assert.ok(cleared & 8, "the list of downloads goes too");
 });
 
 // ----- the modules on their own -----
