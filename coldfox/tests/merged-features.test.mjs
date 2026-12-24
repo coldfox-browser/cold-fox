@@ -25,10 +25,7 @@ function open({ windows = [], disk = [], bridge = {}, isPrivate = false }) {
     ChromeUtils: { importESModule: () => ({ ColdFoxContextHook: {} }) },
     Services: { wm: { getEnumerator: () => windows } },
     PathUtils: { profileDir: "profile", join: (...p) => p.join("/") },
-    IOUtils: {
-      readJSON: async () => disk,
-      writeUTF8: async (path, json) => writes.push(JSON.parse(json).map(p => p.url)),
-    },
+    SafeFile: { write: async (path, json) => writes.push(JSON.parse(json).map(p => p.url)) },
     setInterval: () => {},
     console,
   });

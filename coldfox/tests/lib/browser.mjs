@@ -27,6 +27,10 @@ const settle = async () => {
 
 let copies = 0;
 
+// The module that guards the profile's files, run against one app's stand-ins.
+const SAFE_FILE = new vm.Script(fs.readFileSync(new URL("../../components/SafeFile.sys.mjs", import.meta.url), "utf8")
+  .replace("export const SafeFile", "globalThis.SafeFile"), { filename: "SafeFile.sys.mjs" });
+
 // The preferences Cold Fox ships with (the plain ones: text, numbers and switches).
 const DEFAULT_PREFS = [...fs.readFileSync(new URL("../../app/profile/coldfox.js", import.meta.url), "utf8")
   .matchAll(/^pref\("(coldfox\.[^"]+)", (".*"|-?\d+|true|false)\);/gm)]
@@ -137,6 +141,8 @@ export class App {
   // The profile folder.
   files = new Map();
   locked = new Set();
+  // true: there is no room for copies.
+  noCopies = false;
   prefs = new Map([...DEFAULT_PREFS, ["coldfox.setup.done", true]]);
   // Titles the pages at these addresses have.
   titles = {};
@@ -177,21 +183,55 @@ export class App {
   }
 
   io() {
-    let read = async path => {
+    // A path in `locked` cannot be read or replaced, as when another program holds it.
+    let free = path => {
       if (this.locked.has(path)) {
         throw new Error("NotReadableError: " + path);
       }
+    };
+    let read = async path => {
+      free(path);
       if (!this.files.has(path)) {
         throw new Error("NotFoundError: " + path);
       }
       return this.files.get(path);
     };
     return {
+      exists: async path => this.files.has(path),
+      read: async path => new TextEncoder().encode(await read(path)),
       readJSON: async path => JSON.parse(await read(path)),
       writeUTF8: async (path, text) => {
+        free(path);
         this.files.set(path, text);
       },
+      copy: async (from, to) => {
+        if (this.noCopies) {
+          throw new Error("NoSpaceError: " + to);
+        }
+        this.files.set(to, await read(from));
+      },
+      getChildren: async dir => [...this.files.keys()].filter(k => k.startsWith(dir + "/")),
+      remove: async path => this.files.delete(path),
     };
+  }
+
+  pathUtils() {
+    return { profileDir: "profile", join: (...parts) => parts.join("/"), filename: path => path.split("/").pop() };
+  }
+
+  // One for the whole program, as a system module is.
+  get safeFile() {
+    if (!this._safeFile) {
+      let context = vm.createContext({ IOUtils: this.io(), PathUtils: this.pathUtils(), TextDecoder, console: { error: e => this.errors.push(e) } });
+      SAFE_FILE.runInContext(context);
+      this._safeFile = context.SafeFile;
+    }
+    return this._safeFile;
+  }
+
+  // Names in the profile.
+  names() {
+    return [...this.files.keys()].map(k => k.slice("profile/".length)).sort();
   }
 
   // Opens a window the way the browser does: urls are the links it was started with.
@@ -362,6 +402,7 @@ class Window {
       SearchService: { SearchService: { init: async () => {}, defaultEngine: { getSubmission: q => ({ uri: { spec: "https://search.example/?q=" + encodeURIComponent(q) } }) } } },
       AdBlock: { AdBlock: { init: async () => {}, enabled: true, resetFor: nothing, countFor: () => 0 } },
       SpellCheck: { SpellCheck: { start: nothing, forgetSites: nothing } },
+      SafeFile: { SafeFile: app.safeFile },
       ExtManager: { ExtManager: { start: nothing, watchWebInstalls: nothing } },
       ExtensionParent: { ExtensionParent: {} },
       ExtBridge: { ExtBridge },
@@ -409,7 +450,7 @@ class Window {
       Ci,
       Cc: new Proxy({}, { get: () => ({ getService: () => ({ copyString: nothing }) }) }),
       Components: { isSuccessCode: code => code === 0 },
-      PathUtils: { profileDir: "profile", join: (...parts) => parts.join("/") },
+      PathUtils: app.pathUtils(),
       IOUtils: app.io(),
       Services: {
         prefs: {

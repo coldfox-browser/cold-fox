@@ -9,6 +9,8 @@
 const { setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 const { AsyncShutdown } = ChromeUtils.importESModule("resource://gre/modules/AsyncShutdown.sys.mjs");
 
+const { SafeFile } = ChromeUtils.importESModule("resource:///modules/SafeFile.sys.mjs");
+
 const SAVE_MS = 1500;
 const RETRY_MS = 5000;
 
@@ -47,36 +49,18 @@ export const ColdFoxStore = {
   },
 
   // The saved list, or null when the file must not be written over: it cannot
-  // be read, or it is damaged and no copy of it could be made.
+  // be read, or it is damaged and no copy of it could be made (see SafeFile).
   async _read(kind) {
-    let path = this._path(kind + ".json");
-    let bytes;
-    try {
-      if (!(await IOUtils.exists(path))) {
-        return []; // first run: nothing saved yet
-      }
-      bytes = await IOUtils.read(path);
-    } catch (e) {
-      console.error("ColdFox: could not read " + kind, e);
-      return null;
-    }
-    try {
-      let data = JSON.parse(new TextDecoder().decode(bytes));
+    let found = await SafeFile.read(this._path(kind + ".json"), (data, lost) => {
       if (!Array.isArray(data)) {
         throw new Error("not a list");
       }
       if (kind === "folders") {
-        return [...new Set(data.filter(it => typeof it === "string" && it))];
+        return [...new Set(data.filter(it => (typeof it === "string" && !!it) || (lost(), false)))];
       }
-      return data.filter(it => typeof it?.url === "string");
-    } catch (e) {
-      // Keep what is there: the next save would replace it with a nearly empty list.
-      console.error("ColdFox: damaged " + kind, e);
-      return IOUtils.copy(path, path + ".broken-" + Date.now()).then(() => [], err => {
-        console.error(err);
-        return null;
-      });
-    }
+      return data.filter(it => typeof it?.url === "string" || (lost(), false));
+    });
+    return found.unsafe ? null : found.value || []; // no file: the first run
   },
 
   _write(kind) {
@@ -114,7 +98,7 @@ export const ColdFoxStore = {
     let failed;
     for (let file of await IOUtils.getChildren(PathUtils.profileDir)) {
       let name = PathUtils.filename(file);
-      if (name === kind + ".json.tmp" || name.startsWith(kind + ".json.broken-")) {
+      if (name === kind + ".json.tmp" || name.startsWith(kind + ".json.broken-") || name.startsWith(kind + ".json.unread-")) {
         await IOUtils.remove(file).catch(e => (failed = e));
       }
     }
@@ -334,7 +318,7 @@ export const ColdFoxStore = {
         if (out.length >= limit) {
           return out;
         }
-        if (!seen.has(it.url) && (it.url.toLowerCase().includes(q) || (it.title || "").toLowerCase().includes(q))) {
+        if (!seen.has(it.url) && (it.url.toLowerCase().includes(q) || String(it.title || "").toLowerCase().includes(q))) {
           seen.add(it.url);
           out.push({ kind, title: it.title || it.url, url: it.url });
         }

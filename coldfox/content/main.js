@@ -1130,9 +1130,10 @@ function saveSession(closing) {
   let json = JSON.stringify({ windows });
   if (json !== ExtBridge.lastSession) {
     ExtBridge.lastSession = json;
-    // a second file first, so a crash half way leaves the old session whole
-    let file = PathUtils.join(PathUtils.profileDir, "session.json");
-    IOUtils.writeUTF8(file, json, { tmpPath: file + ".tmp" }).catch(console.error);
+    SafeFile.write(PathUtils.join(PathUtils.profileDir, "session.json"), json, checkSession).catch(e => {
+      ExtBridge.lastSession = null; // not written: the next round tries again
+      console.error(e);
+    });
   }
 }
 
@@ -1169,15 +1170,24 @@ function forgetRestored() {
   ExtBridge.allClosed = true;
 }
 
+// The windows in what was saved. What cannot be used is reported with lost().
+function checkSession(saved, lost) {
+  // older versions saved a plain list of addresses
+  let windows = Array.isArray(saved) ? [saved.map(url => ({ url }))] : saved.windows;
+  return windows.filter(w => Array.isArray(w) || (lost(), false))
+    .map(w => w.filter(t => typeof t?.url === "string" || (lost(), false)))
+    .filter(w => w.length);
+}
+
 async function readSession() {
-  try {
-    let saved = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
-    // older versions saved a plain list of addresses
-    let windows = Array.isArray(saved) ? [saved.map(url => ({ url }))] : saved.windows;
-    return windows.map(w => w.filter(t => typeof t?.url === "string")).filter(w => w.length);
-  } catch (e) {
-    return []; // nothing saved
+  let file = PathUtils.join(PathUtils.profileDir, "session.json");
+  let found = await SafeFile.read(file, checkSession);
+  // held for a moment by a virus scanner or a backup
+  for (let again = 0; found.unreadable && again < 3; again++) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    found = await SafeFile.read(file, checkSession);
   }
+  return found.value || [];
 }
 
 async function startupUrls() {

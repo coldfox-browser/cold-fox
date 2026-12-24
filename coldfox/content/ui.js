@@ -119,8 +119,10 @@ function savePinned(closing) {
   let json = JSON.stringify(list);
   if (json !== ExtBridge.pinnedJson) {
     ExtBridge.pinnedJson = json;
-    let file = PathUtils.join(PathUtils.profileDir, "pinned.json");
-    IOUtils.writeUTF8(file, json, { tmpPath: file + ".tmp" }).catch(console.error);
+    SafeFile.write(PathUtils.join(PathUtils.profileDir, "pinned.json"), json, ExtBridge.checkPinned).catch(e => {
+      ExtBridge.pinnedJson = null; // not written: the next round tries again
+      console.error(e);
+    });
   }
 }
 
@@ -137,12 +139,20 @@ async function restorePinned() {
     ExtBridge.pinnedSaved = null;
   }
   let first = !ExtBridge.pinnedSaved;
-  ExtBridge.pinnedSaved ||= ExtBridge.readPinned();
+  let reading = (ExtBridge.pinnedSaved ||= ExtBridge.readPinned(SafeFile, PathUtils.join(PathUtils.profileDir, "pinned.json")));
   // tabs that other windows of the session are still going to bring back
   let elsewhere = (ExtBridge.restoreQueue || []).flat().map(t => t.url);
-  let saved = await ExtBridge.pinnedSaved;
-  for (let p of Array.isArray(saved) ? saved : []) {
-    if (typeof p?.url !== "string" || p.done) {
+  let saved = await reading;
+  if (!saved) {
+    // nothing is saved until the pinned tabs are back, so ask again
+    if (ExtBridge.pinnedSaved === reading) {
+      ExtBridge.pinnedSaved = null;
+    }
+    setTimeout(restorePinned, 5000);
+    return;
+  }
+  for (let p of saved) {
+    if (p.done) {
       continue;
     }
     let tab = tabs.find(t => !t.pinned && t.url === p.url);
@@ -219,6 +229,10 @@ function clearBrowsingData() {
   // Saved site icons tell which sites were visited, so they go with the history.
   const { IconStore } = ChromeUtils.importESModule("resource:///modules/ColdFoxIconParent.sys.mjs");
   IconStore.clear().catch(console.error);
+  // Copies put aside of damaged files of open and pinned tabs name pages too.
+  for (let name of ["session.json", "pinned.json"]) {
+    SafeFile.removeCopies(PathUtils.join(PathUtils.profileDir, name)).catch(console.error);
+  }
   const C = Ci.nsIClearDataService;
   Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
   const { FormHistory } = ChromeUtils.importESModule("resource://gre/modules/FormHistory.sys.mjs");
