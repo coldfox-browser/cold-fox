@@ -197,8 +197,15 @@ const ColdFoxDownloads = {
     }
     // redrawn while a download runs: the focus stays on the same button
     let restore = globalThis.ColdFoxA11y?.keepFocus(box);
+    let was = restore && document.activeElement?.dataset?.key;
     box.replaceChildren(head, el("div", { class: "dllist" }, ...rows));
     restore?.();
+    // A finished download has "Open" where "Cancel" was: the key press meant to stop the
+    // file must not run it. The focus goes to the row's "remove" button instead.
+    let now = restore && document.activeElement;
+    if (now?.dataset?.key?.endsWith("Open") && now.dataset.key !== was && box.contains(now)) {
+      [...now.parentNode.children].at(-1).focus();
+    }
   },
 
   row(d) {
