@@ -39,6 +39,8 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 | `docs/` | Setup, roadmap, patch list, trademark notes |
 | `website/` | Website drafts |
 
+Tests of the app's own logic run with Node, no build needed: `node --test coldfox/tests/`.
+
 ## Building
 
 1. Follow [`docs/setup-windows.md`](docs/setup-windows.md) (Visual Studio Build Tools, MozillaBuild).

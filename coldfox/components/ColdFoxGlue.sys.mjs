@@ -15,6 +15,28 @@ for (let [category, name, url] of [
   Services.catMan.addCategoryEntry(category, name, url, false, true);
 }
 
+// Addresses handed to us by other programs: web pages and files only, never browser pages
+// (chrome:, about:) or scripts.
+function externalUrl(cmdLine, arg) {
+  let uri;
+  try {
+    // The engine only takes a Windows path with backslashes; "C:/x" would be the scheme "c:".
+    if (/^[a-z]:\//i.test(arg)) {
+      arg = arg.replaceAll("/", "\\");
+    }
+    uri = cmdLine.resolveURI(arg);
+    // "example.com" resolves to a file that is not there and "localhost:3000" looks like
+    // a scheme: treat both as web addresses. The scheme check below still applies.
+    if (/^[\w.-]+:\d+(\/|$)/.test(arg) || (uri.schemeIs("file") && !uri.QueryInterface(Ci.nsIFileURL).file.exists())) {
+      uri = Services.uriFixup.getFixupURIInfo(arg).preferredURI || uri;
+    }
+  } catch (e) {
+    return null;
+  }
+  let allowed = uri.schemeIs("http") || uri.schemeIs("https") || uri.schemeIs("file") || uri.spec === "about:blank";
+  return allowed ? uri.spec : null;
+}
+
 // Opens the Cold Fox window on startup and for later launches.
 export class ColdFoxCommandLineHandler {
   QueryInterface = ChromeUtils.generateQI(["nsICommandLineHandler"]);
@@ -34,7 +56,10 @@ export class ColdFoxCommandLineHandler {
     for (let i = 0; i < cmdLine.length; i++) {
       let arg = cmdLine.getArgument(i);
       if (!arg.startsWith("-")) {
-        urls.push(arg);
+        let url = externalUrl(cmdLine, arg);
+        if (url) {
+          urls.push(url);
+        }
       }
     }
     if (existing) {
@@ -47,7 +72,7 @@ export class ColdFoxCommandLineHandler {
       let str = Cc["@mozilla.org/supports-string;1"].createInstance(
         Ci.nsISupportsString
       );
-      str.data = urls.join("|");
+      str.data = urls.join("\n");
       args.appendElement(str);
       Services.ww.openWindow(
         null,

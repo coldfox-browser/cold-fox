@@ -47,9 +47,31 @@ const ColdFoxDefault = {
     return choice === this.URL;
   },
 
+  // -osint: Windows pastes the address into this line, so the engine accepts nothing
+  // else after it, even if a crafted link tries to smuggle in more options.
+  _command(exe) {
+    return '"' + exe + '" -osint -url "%1"';
+  },
+
+  // Registrations made before -osint keep the old line until it is rewritten. Only ours,
+  // and only where it starts this install.
+  upgrade() {
+    if (!this.available) {
+      return;
+    }
+    let exe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
+    let old = ('"' + exe + '" "%1"').toLowerCase();
+    for (let id of [this.HTML, this.URL]) {
+      let path = "Software\\Classes\\" + id + "\\shell\\open\\command";
+      if (this._read(path, "")?.toLowerCase() === old) {
+        this._write(path, { "": this._command(exe) });
+      }
+    }
+  },
+
   register() {
     let exe = Services.dirsvc.get("XREExeF", Ci.nsIFile).path;
-    let cmd = '"' + exe + '" "%1"';
+    let cmd = this._command(exe);
     for (let [id, desc] of [[this.HTML, "Cold Fox HTML Document"], [this.URL, "Cold Fox URL"]]) {
       let base = "Software\\Classes\\" + id;
       this._write(base, { "": desc });
