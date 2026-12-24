@@ -710,6 +710,9 @@ function installBrowserDOMWindow() {
       throw Components.Exception("Popups open as tabs", Cr.NS_ERROR_NOT_IMPLEMENTED);
     },
     createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
+      if (w === NB.OPEN_PRINT_BROWSER) {
+        return ColdFoxPageTools.printForPage(params.openWindowInfo);
+      }
       where = w;
       return open(uri, params, false, nextRemoteTabId);
     },
