@@ -111,14 +111,14 @@ test("arrows, Home, End and Enter on the edge", async () => {
   key(win, "ArrowRight");
   assert.equal(width(win), "420px");
   key(win, "Home");
-  assert.equal(width(win), "170px");
+  assert.equal(width(win), "180px");
   key(win, "ArrowLeft");
   assert.equal(rail(win), true, "narrower than the narrowest folds it");
   key(win, "ArrowLeft");
   assert.equal(rail(win), true);
   key(win, "ArrowRight");
   assert.equal(rail(win), false);
-  assert.equal(width(win), "170px");
+  assert.equal(width(win), "180px");
   key(win, "Enter");
   assert.equal(rail(win), true);
   assert.equal(win.$("side-resize").getAttribute("aria-valuetext"), "Collapsed");
@@ -126,7 +126,7 @@ test("arrows, Home, End and Enter on the edge", async () => {
   assert.equal(rail(win), false);
   assert.equal(key(win, "ArrowRight", { ctrlKey: true }), false, "shortcuts pass");
   assert.equal(key(win, "Tab"), false);
-  assert.equal(width(win), "170px");
+  assert.equal(width(win), "180px");
 });
 
 test("dragging the edge sizes the list and saves it when let go", async () => {
@@ -141,7 +141,7 @@ test("dragging the edge sizes the list and saves it when let go", async () => {
   pull(win, 300, 2000);
   assert.equal(width(win), "420px");
   pull(win, 420, 150);
-  assert.equal(width(win), "170px");
+  assert.equal(width(win), "180px");
   assert.equal(rail(win), false);
 });
 
@@ -193,7 +193,7 @@ test("a width nobody could drag to is brought back into range", async () => {
   let { win } = await five({ "coldfox.sidebar.width": 9000 });
   assert.equal(width(win), "420px");
   let again = await five({ "coldfox.sidebar.width": -5 });
-  assert.equal(width(again.win), "170px");
+  assert.equal(width(again.win), "180px");
 });
 
 test("in the folded list tabs are dragged up and down, pinned ones in front", async () => {

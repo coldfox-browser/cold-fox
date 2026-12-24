@@ -9,7 +9,7 @@
 // the same elements as ever, so clicks, menus, dragging and keys work as they do there.
 
 // widths in pixels; dragging the edge under SNAP folds the list to the rail
-const SideWidth = { RAIL: 56, SNAP: 130, MIN: 170, MAX: 420, STEP: 16 };
+const SideWidth = { RAIL: 56, SNAP: 130, MIN: 180, MAX: 420, STEP: 16 };
 
 const clampSideWidth = w => Math.max(SideWidth.MIN, Math.min(SideWidth.MAX, Math.round(w)));
 
