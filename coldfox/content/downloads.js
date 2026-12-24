@@ -7,6 +7,7 @@
 const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
 const { DownloadPaths } = ChromeUtils.importESModule("resource://gre/modules/DownloadPaths.sys.mjs");
 const { FileUtils: DlFileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+const { registerDownloadDialog } = ChromeUtils.importESModule("resource:///modules/DownloadDialog.sys.mjs");
 
 function fmtBytes(n) {
   if (!(n >= 0)) {
@@ -31,38 +32,11 @@ const ColdFoxDownloads = {
   _announced: new WeakSet(),
 
   async init() {
-    // Our own, silent "save this file" step instead of Firefox's dialog.
-    const impl = {
-      QueryInterface: ChromeUtils.generateQI([Ci.nsIHelperAppLauncherDialog]),
-      show(launcher, ctx, reason) {
-        (window.__cfh ||= []).push("show");
-        launcher.MIMEInfo.preferredAction = Ci.nsIMIMEInfo.saveToDisk;
-        launcher.saveToDisk(null, false);
-      },
-      promptForSaveToFileAsync(launcher, ctx, suggestedName, suggestedExt, forcePrompt) {
-        (window.__cfh ||= []).push("prompt " + suggestedName);
-        (async () => {
-          let dir = await Downloads.getPreferredDownloadsDirectory();
-          let name = (suggestedName || "download") + (suggestedName && suggestedName.includes(".") ? "" : suggestedExt || "");
-          name = DownloadPaths.sanitize(name) || "download";
-          let file = new DlFileUtils.File(PathUtils.join(dir, name));
-          file = DownloadPaths.createNiceUniqueFile(file);
-          launcher.saveDestinationAvailable(file, true);
-          (window.__cfh ||= []).push("saved " + file.path);
-        })().catch(e => {
-          (window.__cfh ||= []).push("err " + e);
-          console.error(e);
-          launcher.saveDestinationAvailable(null);
-        });
-      },
-    };
+    // Our own, silent "save this file" step (components/DownloadDialog.sys.mjs).
     try {
-      Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(
-        Components.ID("{8d2c7b1e-5a64-4f0e-9c3a-2b1f6e7d4a90}"), "ColdFoxHelperDialog",
-        "@mozilla.org/helperapplauncherdialog;1",
-        { QueryInterface: ChromeUtils.generateQI([Ci.nsIFactory]), createInstance: iid => impl.QueryInterface(iid) });
+      registerDownloadDialog();
     } catch (e) {
-      (window.__cfh ||= []).push("register failed " + e);
+      console.error(e);
     }
     this.panel = $("dlpanel");
     $("dl-btn").addEventListener("click", e => {
@@ -75,7 +49,7 @@ const ColdFoxDownloads = {
       }
     }, true);
     this.list = await Downloads.getList(Downloads.ALL);
-    await this.list.addView({
+    const view = {
       onDownloadAdded: d => {
         this.items.unshift(d);
         $("dl-btn").hidden = false;
@@ -100,7 +74,10 @@ const ColdFoxDownloads = {
         $("dl-btn").hidden = !this.items.length;
         this.changed();
       },
-    });
+    };
+    await this.list.addView(view);
+    // the list outlives the window: stop telling a closed one about downloads
+    window.addEventListener("unload", () => this.list.removeView(view));
   },
 
   name(d) {
