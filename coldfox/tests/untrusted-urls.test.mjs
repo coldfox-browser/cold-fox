@@ -161,7 +161,7 @@ function fakeWindow(isPrivate, type = isPrivate ? "coldfox:private" : "coldfox:m
   return win;
 }
 
-async function openFromOutside(args, windows = [fakeWindow(false)]) {
+async function openFromOutside(args, windows = [fakeWindow(false)], bridge = { opening: {} }) {
   let opened = [];
   globalThis.Services.wm = {
     getMostRecentWindow: type => windows.find(w => w.type === type) || null,
@@ -182,6 +182,7 @@ async function openFromOutside(args, windows = [fakeWindow(false)]) {
   globalThis.L10nRegistry = { getInstance: () => ({ hasSource: () => true }) };
   // files in the folder the program was started in
   globalThis.Services.io = { newFileURI: f => uriFor("file:///C:/cwd/" + encodeURIComponent(f.name)) };
+  globalThis.ChromeUtils.importESModule = () => ({ ExtBridge: bridge });
   let { ColdFoxCommandLineHandler } = await import("../components/ColdFoxGlue.sys.mjs");
   new ColdFoxCommandLineHandler().handle({
     length: args.length,
@@ -233,6 +234,32 @@ test("-private-window never reaches a normal window", async () => {
     let { opened } = await openFromOutside(args, [normal]);
     assert.deepEqual([normal.got, opened], [[], [{ private: true, urls }]]);
   }
+});
+
+test("links that arrive while the window opens go to that window, not to more windows", async () => {
+  let bridge = { opening: {} };
+  let first = await openFromOutside(["-url", "https://1.example/"], [], bridge);
+  let second = await openFromOutside(["-url", "https://2.example/"], [], bridge);
+  let third = await openFromOutside(["-url", "https://3.example/"], [], bridge);
+  assert.deepEqual([first.opened.length, second.opened.length, third.opened.length], [1, 0, 0]);
+  assert.deepEqual(bridge.opening.normal.links, ["https://2.example/", "https://3.example/"]);
+  // a private one is another window
+  assert.equal((await openFromOutside(["-private-window"], [], bridge)).opened.length, 1);
+  // a window that was closed before it loaded does not swallow them
+  bridge.opening.normal.window.closed = true;
+  assert.equal((await openFromOutside(["-url", "https://4.example/"], [], bridge)).opened.length, 1);
+});
+
+test("a window takes the links that waited for it, once", () => {
+  let bridge = { opening: { normal: { links: ["https://w.example/"] }, private: { links: ["https://p.example/"] } } };
+  let window = { coldfoxLinks: ["https://later.example/"] };
+  let ctx = vm.createContext({ window, PRIVATE: false, ExtBridge: bridge });
+  let main = read("content/main.js").replace(/\r\n/g, "\n");
+  let start = main.indexOf("const takeLinks");
+  vm.runInContext(main.slice(start, main.indexOf("\n};", start) + 3).replace("const ", "var "), ctx);
+  assert.deepEqual([...ctx.takeLinks()], ["https://w.example/", "https://later.example/"]);
+  assert.deepEqual([...ctx.takeLinks()], []);
+  assert.deepEqual(Object.keys(bridge.opening), ["private"]);
 });
 
 test("a normal link does not land in a private window that is still loading", async () => {

@@ -24,6 +24,9 @@ export const ExtBridge = {
   commands: new Map(),
   // Restoring a session (see main.js): tabs of the windows that are still opening.
   restoreQueue: [],
+  // Cold Fox windows that a command line asked for and that have no tabs yet, "normal" and
+  // "private": { window, links }. Links that arrive meanwhile wait here (see ColdFoxGlue).
+  opening: {},
   // pinned.json, read once for all windows. Read here: a promise made in a window would keep
   // that window in memory after it closed.
   // null while another program holds the file. files is SafeFile.

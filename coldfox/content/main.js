@@ -940,9 +940,15 @@ function initTitlebar() {
 
 // ---------- links from other programs ----------
 // ColdFoxGlue puts them in window.coldfoxLinks and sends a message. A window that is still
-// opening is not listening yet, so it picks them up itself once its tabs are there.
+// opening is not listening yet, so it picks them up itself once its tabs are there, along
+// with those that arrived before the window could be found (ExtBridge.opening).
 let chromeReady = false;
-const takeLinks = () => window.coldfoxLinks?.splice(0) || [];
+const takeLinks = () => {
+  let kind = PRIVATE ? "private" : "normal";
+  let waiting = ExtBridge.opening[kind]?.links || [];
+  delete ExtBridge.opening[kind];
+  return [...waiting, ...(window.coldfoxLinks?.splice(0) || [])];
+};
 window.addEventListener("message", e => {
   if (e.data?.coldfoxOpenUrls && chromeReady) {
     takeLinks().forEach(u => newTab(u));

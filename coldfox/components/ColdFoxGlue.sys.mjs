@@ -70,6 +70,9 @@ export class ColdFoxCommandLineHandler {
     // in a normal window, where it would be recorded.
     let isPrivate = cmdLine.findFlag("private-window", false) >= 0;
     let existing = lastWindow(isPrivate);
+    const { ExtBridge } = ChromeUtils.importESModule("resource:///modules/ExtBridge.sys.mjs");
+    let kind = isPrivate ? "private" : "normal";
+    let opening = ExtBridge.opening[kind];
     let urls = [];
     for (let i = 0; i < cmdLine.length; i++) {
       let arg = cmdLine.getArgument(i);
@@ -87,6 +90,10 @@ export class ColdFoxCommandLineHandler {
         (existing.coldfoxLinks ||= []).push(...urls);
         existing.postMessage({ coldfoxOpenUrls: urls }, "*");
       }
+    } else if (opening && !opening.window.closed) {
+      // Several files opened at once start the program once each, before the first window
+      // is there: they become tabs of that window, not a window each.
+      opening.links.push(...urls);
     } else {
       let args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
       let str = Cc["@mozilla.org/supports-string;1"].createInstance(
@@ -94,13 +101,14 @@ export class ColdFoxCommandLineHandler {
       );
       str.data = urls.join("\n");
       args.appendElement(str);
-      Services.ww.openWindow(
+      let window = Services.ww.openWindow(
         null,
         MAIN_WINDOW_URL,
         "_blank",
         "chrome," + (isPrivate ? "private," : "") + "dialog=no,all,resizable,width=1280,height=820",
         args
       );
+      ExtBridge.opening[kind] = { window, links: [] };
     }
     cmdLine.preventDefault = true;
   }
