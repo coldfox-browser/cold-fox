@@ -303,16 +303,16 @@ const Prefs = {
     cats.tabs = [
       this.section("Sleeping tabs",
         this.row("Put unused tabs to sleep after", "A sleeping tab frees its memory. Click it to wake it.", this.select([
-          { value: 1, label: "1 minute" },
-          { value: 3, label: "3 minutes" },
-          { value: 10, label: "10 minutes" },
           { value: 0, label: "Never" },
+          { value: 30, label: "30 minutes" },
+          { value: 10, label: "10 minutes" },
+          { value: 3, label: "3 minutes" },
         ], () => G("sleep"), v => S("sleep", v))),
         this.row("Tabs kept awake at once", "The rest fall asleep, oldest first.", this.select([
-          { value: 3, label: "3 tabs" },
-          { value: 5, label: "5 tabs" },
-          { value: 8, label: "8 tabs" },
           { value: 0, label: "No limit" },
+          { value: 15, label: "15 tabs" },
+          { value: 8, label: "8 tabs" },
+          { value: 5, label: "5 tabs" },
         ], () => G("maxAwake"), v => S("maxAwake", v)))),
     ];
 

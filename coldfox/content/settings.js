@@ -12,8 +12,8 @@ const SettingsPrefs = {
   layout: ["coldfox.layout", "left"],
   density: ["coldfox.density", "comfortable"],
   textSize: ["coldfox.textsize", 100],
-  sleep: ["coldfox.sleep.minutes", 3],
-  maxAwake: ["coldfox.sleep.maxAwake", 3],
+  sleep: ["coldfox.sleep.minutes", 0],
+  maxAwake: ["coldfox.sleep.maxAwake", 0],
   startup: ["coldfox.startup", "newtab"],
   homepage: ["coldfox.homepage", "https://duckduckgo.com/"],
   tracking: ["coldfox.tracking", "standard"],
@@ -195,20 +195,20 @@ async function buildPages() {
       { value: 130, label: "Extra large", hint: "130%" },
     ], () => getSetting("textSize"), v => setSetting("textSize", v))];
 
-  const sleepPage = () => [...sHeading("Sleeping tabs", "Tabs you are not using fall asleep and free their memory. Click one to wake it."),
+  const sleepPage = () => [...sHeading("Sleeping tabs", "Off unless you want it: tabs you are not using can fall asleep to free memory. Click one to wake it."),
     sGroup("Fall asleep after"),
     sChoices([
-      { value: 1, label: "1 minute", hint: "Lightest on memory" },
-      { value: 3, label: "3 minutes", hint: "Balanced" },
-      { value: 10, label: "10 minutes", hint: "Gentle" },
-      { value: 0, label: "Never", hint: "Only the limit below applies" },
+      { value: 0, label: "Never", hint: "Tabs stay loaded" },
+      { value: 30, label: "30 minutes", hint: "Gentle" },
+      { value: 10, label: "10 minutes", hint: "Balanced" },
+      { value: 3, label: "3 minutes", hint: "Lightest on memory" },
     ], () => getSetting("sleep"), v => setSetting("sleep", v)),
     sGroup("Tabs kept awake at once"),
     sChoices([
-      { value: 3, label: "3 tabs", hint: "Balanced, lightest on memory" },
-      { value: 5, label: "5 tabs", hint: "Roomy" },
-      { value: 8, label: "8 tabs", hint: "Generous" },
       { value: 0, label: "No limit", hint: "Keep everything awake" },
+      { value: 15, label: "15 tabs", hint: "Generous" },
+      { value: 8, label: "8 tabs", hint: "Balanced" },
+      { value: 5, label: "5 tabs", hint: "Lightest on memory" },
     ], () => getSetting("maxAwake"), v => setSetting("maxAwake", v))];
 
   const search = () => {
