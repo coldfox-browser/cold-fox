@@ -95,6 +95,10 @@ const ColdFoxPageTools = {
   // Ctrl+S: saves the whole page (HTML and its images, styles, scripts).
   async save() {
     let b = selected?.browser;
+    if (b?.currentURI?.spec.startsWith("about:reader?")) {
+      showToast("Close reader view (F9) to save this page");
+      return null;
+    }
     if (!b || !b.currentURI || !/^(https?|file):/.test(b.currentURI.spec)) {
       (window.__ptlog ||= []).push("skip " + b?.currentURI?.spec);
       return null;

@@ -197,7 +197,7 @@ function paintPin(tab) {
   if (tab.pinned) {
     let host = "";
     try {
-      host = tab.home || tab.prefs ? "" : Services.io.newURI(tab.url).host.replace(/^www\./, "");
+      host = tab.home || tab.prefs ? "" : Services.io.newURI(ColdFoxReader.pageUrl(tab.url)).host.replace(/^www\./, "");
     } catch (e) {
       // no host in this address
     }
