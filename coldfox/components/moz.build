@@ -24,6 +24,9 @@ EXTRA_JS_MODULES += [
     "DownloadDialog.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
+    "Permissions.sys.mjs",
+    "PermissionsChild.sys.mjs",
+    "PermissionsParent.sys.mjs",
     "Store.sys.mjs",
 ]
 

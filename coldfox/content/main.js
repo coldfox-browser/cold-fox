@@ -467,6 +467,8 @@ function pageAddress() {
 }
 
 function refresh() {
+  // Drops permission requests of pages that are gone, even while hidden.
+  ColdFoxPermissionBar.update();
   // Nothing to repaint while the window is minimized or hidden.
   if (document.hidden) {
     return;
@@ -561,7 +563,7 @@ async function runSleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
-  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t) && !isLoading(t);
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t) && !isLoading(t) && !ColdFoxPermissions.isCapturing(t.browser);
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
@@ -745,6 +747,7 @@ function initChrome(urls) {
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
   ColdFoxPasswords.init();
+  ColdFoxPermissionBar.init();
   $("new-tab").addEventListener("click", () => {
     newTab();
     $("urlbar").focus();

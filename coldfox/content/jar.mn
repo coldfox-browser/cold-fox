@@ -28,6 +28,7 @@ coldfox.jar:
   content/coldfox/popups.js         (popups.js)
   content/coldfox/dialogs.js        (dialogs.js)
   content/coldfox/passwords.js      (passwords.js)
+  content/coldfox/permissions.js    (permissions.js)
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)
   content/coldfox/devtools.js       (devtools.js)
