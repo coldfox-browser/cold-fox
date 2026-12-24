@@ -125,6 +125,7 @@ var ColdFoxScreenshot = {
       leaveFullScreen();
       closeMenu();
       this.browser = browser;
+      this.url = browser.currentURI.spec;
       this.visible = visible;
       this.build();
       this.choose();
@@ -354,6 +355,6 @@ var ColdFoxScreenshot = {
     this.panel = null;
     globalThis.ColdFoxA11y?.closing(panel);
     panel.remove();
-    this.browser = this.visible = this.picture = this.shown = null;
+    this.browser = this.visible = this.picture = this.shown = this.url = null;
   },
 };

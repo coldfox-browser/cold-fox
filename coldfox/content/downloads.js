@@ -116,7 +116,10 @@ const ColdFoxDownloads = {
         }
         if (!this._announced.has(d) && !d.succeeded && (listed || !d.stopped)) {
           this._announced.add(d);
-          this.open();
+          // not over a panel the person is working in: the button and the message say it
+          if (!globalThis.dropDownOpen?.()) {
+            this.open();
+          }
         }
         this.changed();
       },
@@ -227,6 +230,7 @@ const ColdFoxDownloads = {
     // in full screen an open panel is not drawn: show it rather than close it
     if (this.panel.hidden || document.fullscreenElement) {
       leaveFullScreen();
+      globalThis.closeDropDowns?.();
       this.open();
       // only when asked for: a download that starts must not take the focus
       globalThis.ColdFoxA11y?.opened(this.panel);

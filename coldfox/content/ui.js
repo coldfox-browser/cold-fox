@@ -353,6 +353,31 @@ function clearBrowsingData() {
   showToast("Browsing data cleared");
 }
 
+// The downloads and connection cards hang over the same corner as history, bookmarks and
+// tab search, and would cover them: opening one side puts the other away.
+function closeCards() {
+  if (!$("dlpanel").hidden) {
+    ColdFoxDownloads.close?.();
+  }
+  ColdFoxSecurity.closeCard?.();
+}
+
+// A history, bookmarks or tab search panel someone is in: nothing pops up over it.
+function dropDownOpen() {
+  return ["hist", "bookmarks", "tabsearch"].some(id => !$(id).hidden);
+}
+
+function closeDropDowns() {
+  closeHistory();
+  closeTabSearch();
+  let box = $("bookmarks");
+  if (!box.hidden) {
+    globalThis.ColdFoxA11y?.closing(box);
+    box.hidden = true;
+  }
+  ColdFoxSecurity.closeCard?.();
+}
+
 function toggleBookmarksPanel() {
   leaveFullScreen();
   closeHistory();
@@ -363,6 +388,7 @@ function toggleBookmarksPanel() {
   }
   box.hidden = showing;
   if (!showing) {
+    closeCards();
     renderBookmarks();
     globalThis.ColdFoxA11y?.opened(box, box.querySelector("[data-press]"));
   }
@@ -469,6 +495,7 @@ function clearFindMarks(browser) {
 
 function openFind() {
   leaveFullScreen();
+  globalThis.ColdFoxScreenshot?.close(); // it would hide what is found
   let bar = $("findbar");
   paintFindOptions();
   bar.hidden = false;
@@ -716,13 +743,14 @@ function pageMenu(browser, d) {
       { label: "Forward", hint: "Alt+\u2192", disabled: !browser.canGoForward, action: () => browser.goForward() },
       { label: "Reload", hint: "Ctrl+R", action: () => browser.reload() },
       { sep: true },
-      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
       { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
-      { label: "Find in page", hint: "Ctrl+F", action: openFind },
-      { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print\u2026", hint: "Ctrl+P", action: () => ColdFoxPrint.print() },
       { label: "Take screenshot", hint: "Ctrl+Shift+S", action: () => ColdFoxScreenshot.start() },
+      { sep: true },
+      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
+      { label: "Find in page", hint: "Ctrl+F", action: openFind },
+      { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }
@@ -948,7 +976,7 @@ function onKey(e) {
   } else if (k === "F6" && !ctrl && !e.altKey) {
     leaveFullScreen(); // the address bar, tabs and questions it walks to are not drawn
     cyclePanes();
-  } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
+  } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && !e.shiftKey && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && !e.shiftKey && k.toLowerCase() === "d")) {
     leaveFullScreen();
     $("urlbar").focus();
   } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {

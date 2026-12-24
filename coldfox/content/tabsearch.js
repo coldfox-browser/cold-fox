@@ -91,6 +91,7 @@ function toggleTabSearch() {
 function openTabSearch() {
   leaveFullScreen();
   closeMenu();
+  globalThis.closeCards?.();
   $("bookmarks").hidden = true;
   closeHistory();
   $("suggest").hidden = true;

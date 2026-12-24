@@ -26,6 +26,7 @@ var ColdFoxPermissionBar = {
     this.bar = document.getElementById("permbar");
     this.bar.querySelector(".perm-allow").addEventListener("click", () => this.answer(true));
     this.bar.querySelector(".perm-block").addEventListener("click", () => this.answer(false));
+    globalThis.window?.addEventListener?.("resize", () => this.shown && this.place());
     ColdFoxPermissions.init();
   },
 
@@ -85,11 +86,16 @@ var ColdFoxPermissionBar = {
     let allow = this.bar.querySelector(".perm-allow");
     allow.disabled = true;
     this.armTimer = setTimeout(() => (allow.disabled = false), 600);
-    // Hang from the address bar, over the toolbar, where no page can draw.
-    let anchor = document.getElementById("urlbar").getBoundingClientRect();
-    this.bar.style.left = Math.max(12, anchor.left) + "px";
-    this.bar.style.top = Math.max(12, anchor.bottom - 4) + "px";
+    this.place();
     globalThis.ColdFoxA11y?.permissionBar(this.bar, true);
+  },
+
+  // Hang from the address bar, over the toolbar, where no page can draw. In a narrow
+  // window it moves left, so that Block and Allow stay on screen.
+  place() {
+    let anchor = document.getElementById("urlbar").getBoundingClientRect();
+    this.bar.style.left = Math.max(12, Math.min(anchor.left, (globalThis.window?.innerWidth || 9999) - (this.bar.offsetWidth || 0) - 12)) + "px";
+    this.bar.style.top = Math.max(12, anchor.bottom - 4) + "px";
   },
 
   answer(allow) {
