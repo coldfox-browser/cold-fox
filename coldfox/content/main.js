@@ -156,6 +156,11 @@ function ensureBrowser(tab, opts = {}) {
 // anything; an address coming from a page or an extension carries theirs, so the
 // engine refuses what they could not open themselves.
 function load(tab, url, principal = SYSTEM_PRINCIPAL) {
+  // Settings is drawn by Cold Fox: no page can show that address
+  if (url === SETTINGS_URL && principal === SYSTEM_PRINCIPAL && !tab.prefs) {
+    openSettings();
+    return;
+  }
   tab.url = url;
   if (tab.sleeping) {
     wake(tab, principal);

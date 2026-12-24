@@ -67,3 +67,19 @@ test("an alert() from a tab that is already gone opens no window", async () => {
   }
   assert.equal(opened, 0);
 });
+
+test("the Settings address typed by hand opens Settings, not an error page", () => {
+  let main = read("main.js");
+  let start = main.indexOf("function load(tab, url, principal");
+  let opened = 0;
+  let ctx = vm.createContext({
+    SYSTEM_PRINCIPAL: "system",
+    SETTINGS_URL: "coldfox://settings",
+    openSettings: () => opened++,
+  });
+  vm.runInContext(main.slice(start, main.indexOf("\n}", start) + 2), ctx);
+  let tab = { url: "https://example.com/", browser: {} };
+  ctx.load(tab, "coldfox://settings");
+  assert.equal(opened, 1);
+  assert.equal(tab.url, "https://example.com/");
+});
