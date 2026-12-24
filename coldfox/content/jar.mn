@@ -8,6 +8,8 @@ coldfox.jar:
   content/coldfox/main.xhtml        (main.xhtml)
   content/coldfox/main.css          (main.css)
   content/coldfox/main.js           (main.js)
+  content/coldfox/autotest.js       (autotest.js)
+  content/coldfox/bench.js          (bench.js)
   content/coldfox/private.js        (private.js)
   content/coldfox/store.js          (store.js)
   content/coldfox/import.js         (import.js)

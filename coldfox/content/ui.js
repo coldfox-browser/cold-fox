@@ -314,7 +314,6 @@ function toggleMute(tab) {
 }
 
 // ---------- find in page ----------
-let findText = "";
 function openFind() {
   let bar = $("findbar");
   bar.hidden = false;

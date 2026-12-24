@@ -37,10 +37,10 @@ const ColdFoxImport = {
 
   // Opera keeps a single profile directly in its folder.
   OPERA_DIRS: [
-    ["Opera", "roaming", ["Opera Software", "Opera Stable"]],
-    ["Opera GX", "roaming", ["Opera Software", "Opera GX Stable"]],
-    ["Opera Developer", "roaming", ["Opera Software", "Opera Developer"]],
-    ["Opera Neon", "roaming", ["Opera Software", "Opera Neon", "User Data"]],
+    ["Opera", ["Opera Software", "Opera Stable"]],
+    ["Opera GX", ["Opera Software", "Opera GX Stable"]],
+    ["Opera Developer", ["Opera Software", "Opera Developer"]],
+    ["Opera Neon", ["Opera Software", "Opera Neon", "User Data"]],
   ],
 
   // Firefox and its forks (Zen, Waterfox, LibreWolf, Floorp): <root>\Profiles\<id>.<name>
@@ -96,7 +96,7 @@ const ColdFoxImport = {
         }
       }
     }
-    for (let [name, where, parts] of this.OPERA_DIRS) {
+    for (let [name, parts] of this.OPERA_DIRS) {
       let p = PathUtils.join(roaming, ...parts);
       if (await IOUtils.exists(PathUtils.join(p, "Bookmarks")) || await IOUtils.exists(PathUtils.join(p, "History"))) {
         found.push({ id: name, label: name, kind: "chromium", path: p });
