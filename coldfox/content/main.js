@@ -367,6 +367,11 @@ function wake(tab, principal) {
   load(tab, tab.url, principal);
 }
 
+// What the address bar shows for the selected tab when you are not typing in it.
+function pageAddress() {
+  return selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : selected.url || "";
+}
+
 function refresh() {
   // Nothing to repaint while the window is minimized or hidden.
   if (document.hidden) {
@@ -393,7 +398,7 @@ function refresh() {
   }
   let b = selected.browser;
   if (document.activeElement !== $("urlbar")) {
-    $("urlbar").value = selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : selected.url || "";
+    $("urlbar").value = pageAddress();
   }
   $("back").disabled = !b?.canGoBack;
   $("forward").disabled = !b?.canGoForward;
@@ -538,7 +543,13 @@ function initChrome(urls) {
         selected.browser?.focus(); // Settings has no page behind it
       }
     } else if (e.key === "Escape") {
-      refresh();
+      $("suggest").hidden = true;
+      $("urlbar").value = pageAddress();
+      $("urlbar").select();
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !$("suggest").hidden &&
+        !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      moveSuggestion(e.key === "ArrowDown" ? 1 : -1);
     }
   });
   $("urlbar").addEventListener("focus", () => $("urlbar").select());
@@ -666,7 +677,7 @@ function showSuggestions() {
     return;
   }
   box.replaceChildren(...items.map(it => {
-    let row = el("div", { class: "row" },
+    let row = el("div", { class: "row", "data-url": it.url },
       el("span", { class: "k", text: it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
       el("span", { class: "t", text: it.title }),
       el("span", { class: "u", text: it.url }));
@@ -680,7 +691,20 @@ function showSuggestions() {
     });
     return row;
   }));
+  box.dataset.typed = $("urlbar").value;
   box.hidden = false;
+}
+
+// Up and Down walk the suggestions. One step past either end brings back what you typed.
+function moveSuggestion(step) {
+  let box = $("suggest");
+  let rows = [...box.children];
+  let i = rows.findIndex(r => r.hasAttribute("selected"));
+  rows[i]?.removeAttribute("selected");
+  let n = rows.length + 1; // the extra place is your own text
+  i = ((i + 1 + step + n) % n) - 1;
+  rows[i]?.setAttribute("selected", "");
+  $("urlbar").value = rows[i]?.dataset.url ?? box.dataset.typed;
 }
 
 // ---------- session (restore tabs) ----------
