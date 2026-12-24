@@ -75,6 +75,22 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 /* ---------- toolbar extras ---------- */
 #star[on] { color: var(--accent); }
+
+/* ---------- padlock and load errors ---------- */
+#toolbar #sitesec { width: auto; min-width: 32px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; white-space: nowrap; color: var(--muted); }
+#toolbar #sitesec[hidden], #secpanel[hidden], #loaderror[hidden] { display: none; }
+#toolbar #sitesec[level="insecure"], #secpanel[level="insecure"] b { color: #B86E00; }
+#toolbar #sitesec[level="danger"], #secpanel[level="danger"] b { color: #D93036; }
+#secpanel { position: fixed; z-index: 30; width: 340px; max-width: calc(100vw - 16px); padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.28); }
+#secpanel p { margin: 6px 0 10px; color: var(--muted); line-height: 1.45; }
+#secpanel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
+#secpanel dt { color: var(--muted); }
+#secpanel dd { margin: 0; overflow-wrap: anywhere; }
+#loaderror { position: absolute; inset: 0; z-index: 2; display: flex; overflow: auto; padding: 24px; background: var(--panel); }
+.le-card { width: 520px; max-width: 100%; margin: auto; line-height: 1.5; }
+.le-card h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.02em; }
+#loaderror[cert] h1 { color: #D93036; }
+.le-url, .le-code { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 #main { position: relative; }
 #suggest, #bookmarks { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0,0,0,.28); overflow: hidden; }

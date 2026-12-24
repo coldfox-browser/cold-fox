@@ -1,0 +1,289 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+"use strict";
+
+// The padlock left of the address, the certificate card it opens, and our own page for
+// sites that could not be loaded. There is on purpose no way past a bad certificate.
+
+const NET_PROBLEMS = {
+  dnsNotFound: "No site was found at this address. Check the spelling and your connection.",
+  connectionFailure: "The site did not accept the connection. It may be down.",
+  netTimeout: "The site took too long to answer.",
+  netReset: "The connection was cut before the page arrived.",
+  netInterrupt: "The connection was cut while the page was loading.",
+  netOffline: "You seem to be offline.",
+  redirectLoop: "The site keeps redirecting in a circle.",
+  deniedPortAccess: "This address uses a port that browsers do not open.",
+  unknownProtocolFound: "Cold Fox cannot open this kind of address.",
+  fileNotFound: "There is no file at this path.",
+  proxyConnectFailure: "The proxy server refused the connection.",
+  proxyResolveFailure: "The proxy server could not be found.",
+};
+
+const CERT_PROBLEMS = {
+  MOZILLA_PKIX_ERROR_SELF_SIGNED_CERT: "The site signed its own certificate, so nobody vouches for it.",
+  SEC_ERROR_UNKNOWN_ISSUER: "The certificate comes from an issuer that Cold Fox does not trust.",
+  SEC_ERROR_EXPIRED_CERTIFICATE: "The certificate has expired. Check your computer's clock too.",
+  MOZILLA_PKIX_ERROR_NOT_YET_VALID_CERTIFICATE: "The certificate is not valid yet. Check your computer's clock too.",
+  SSL_ERROR_BAD_CERT_DOMAIN: "The certificate belongs to a different site.",
+  SEC_ERROR_REVOKED_CERTIFICATE: "The issuer has withdrawn this certificate.",
+};
+
+const ColdFoxSecurity = {
+  card: null,
+  cardFor: "",
+  shownError: "",
+
+  init() {
+    // The only place the window learns why a secure connection failed: there is no error
+    // page for it in this build, and the previous page just stays on screen.
+    const observer = subject => this.pageArrived(subject.QueryInterface(Ci.nsIChannel));
+    Services.obs.addObserver(observer, "http-on-stop-request");
+    window.addEventListener("unload", () => Services.obs.removeObserver(observer, "http-on-stop-request"), { once: true });
+
+    this.card = el("div", { id: "secpanel", hidden: "hidden" });
+    document.body.append(this.card);
+    $("sitesec").addEventListener("click", () => (this.card.hidden ? this.openCard() : this.closeCard()));
+    window.addEventListener("mousedown", e => {
+      if (!e.target.closest?.("#secpanel, #sitesec")) {
+        this.closeCard();
+      }
+    }, true);
+    window.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !this.card.hidden) {
+        this.closeCard();
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+    window.addEventListener("blur", () => this.closeCard());
+    // Reload after a refused certificate means "try that address again": the engine
+    // itself would reload the page that is still underneath.
+    const retry = e => {
+      if (selected?.tlsError && selected.tlsError.url === selected.url) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.retry(selected);
+      }
+    };
+    window.addEventListener("keydown", e => {
+      if (e.key === "F5" || (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "r")) {
+        retry(e);
+      }
+    }, true);
+    window.addEventListener("click", e => {
+      if (e.target.closest?.("#reload")) {
+        retry(e);
+      }
+    }, true);
+  },
+
+  retry(tab) {
+    let url = tab.url;
+    tab.tlsError = null;
+    load(tab, url);
+    refresh();
+  },
+
+  // A top-level page finished arriving, or failed to.
+  pageArrived(channel) {
+    if (channel.loadInfo.externalContentPolicyType !== Ci.nsIContentPolicy.TYPE_DOCUMENT) {
+      return;
+    }
+    let id = channel.loadInfo.browsingContextID;
+    let tab = tabs.find(t => t.browser?.browsingContext?.id === id);
+    if (!tab) {
+      return;
+    }
+    if (Components.isSuccessCode(channel.status)) {
+      tab.tlsError = null;
+      return;
+    }
+    // Error module 21 of the engine: certificates and TLS.
+    if (((channel.status & 0x7fff0000) >>> 16) !== 0x5a) {
+      return;
+    }
+    tab.url = channel.URI.spec;
+    tab.tlsError = { url: tab.url, info: channel.securityInfo };
+    refresh();
+  },
+
+  // Why the tab's address could not be shown, or null.
+  problem(tab) {
+    let b = tab?.browser;
+    if (!b) {
+      return null;
+    }
+    let tls = tab.tlsError;
+    if (tls && tls.url === tab.url) {
+      let code = tls.info?.errorCodeString || "";
+      let cert = /^(SEC_ERROR_|MOZILLA_PKIX_ERROR_)|BAD_CERT/.test(code);
+      return {
+        url: tls.url,
+        code,
+        cert,
+        info: tls.info,
+        title: cert ? "Certificate problem" : "Secure connection failed",
+        text: cert
+          ? (CERT_PROBLEMS[code] || "The site's certificate could not be verified.") +
+            " Someone could be pretending to be this site, so Cold Fox did not open it."
+          : "Cold Fox and the site could not set up an encrypted connection.",
+      };
+    }
+    let doc = b.documentURI?.spec || "";
+    if (doc.startsWith("about:neterror?") && b.currentURI?.spec === tab.url) {
+      let code = new URLSearchParams(doc.slice(doc.indexOf("?") + 1)).get("e") || "";
+      return { url: tab.url, code, cert: false, title: "Page not loaded", text: NET_PROBLEMS[code] || "Cold Fox could not load this page." };
+    }
+    return null;
+  },
+
+  // What the padlock says about the address, or null for no padlock.
+  level(tab) {
+    let b = tab?.browser;
+    if (!b || tab.home || tab.prefs) {
+      return null;
+    }
+    let problem = this.problem(tab);
+    if (problem) {
+      return problem.cert ? { level: "danger", label: "Certificate problem" } : null;
+    }
+    // Only speak about the page that is really there: not while another one is on its way.
+    let uri = b.currentURI;
+    if (!uri || uri.spec !== tab.url) {
+      return null;
+    }
+    if (uri.schemeIs("http")) {
+      return { level: "insecure", label: "Not secure" };
+    }
+    if (!uri.schemeIs("https")) {
+      return null;
+    }
+    const W = Ci.nsIWebProgressListener;
+    let state = b.securityUI?.state || 0;
+    if (state & W.STATE_CERT_USER_OVERRIDDEN) {
+      return { level: "danger", label: "Certificate problem" };
+    }
+    if (state & W.STATE_IS_SECURE) {
+      return { level: "secure", label: "" };
+    }
+    return state & W.STATE_IS_BROKEN ? { level: "insecure", label: "Not fully secure" } : null;
+  },
+
+  render() {
+    let button = $("sitesec");
+    let now = this.level(selected);
+    button.hidden = !now;
+    if (now) {
+      let key = now.level + now.label;
+      if (button.dataset.key !== key) {
+        button.dataset.key = key;
+        button.setAttribute("level", now.level);
+        button.title = now.label || "Connection is secure";
+        button.replaceChildren(el("span", { class: "pico", text: now.level === "secure" ? "\uE72E" : "\uE7BA" }),
+          ...(now.label ? [el("span", { text: now.label })] : []));
+      }
+    }
+    if (!this.card.hidden && this.cardFor !== this.cardKey()) {
+      this.closeCard();
+    }
+    this.renderError();
+  },
+
+  cardKey() {
+    return selected ? selected.id + " " + selected.url + " " + $("sitesec").dataset.key : "";
+  },
+
+  openCard() {
+    let now = this.level(selected);
+    if (!now) {
+      return;
+    }
+    let cert = this.problem(selected)?.info?.serverCert || selected.browser.securityUI?.secInfo?.serverCert;
+    let uri = Services.io.newURI(selected.url);
+    let title = now.level === "secure" ? "Connection is secure" : now.label;
+    let text = {
+      secure: "What you send to this site and get from it is encrypted.",
+      danger: "Do not enter passwords or card numbers here.",
+      insecure: uri.schemeIs("http")
+        ? "This page came over plain http. Others on the network can read it and change it."
+        : "Parts of this page came over an unprotected connection.",
+    }[now.level];
+    let rows = [["Site", uri.hostPort]];
+    // A plain http page has no certificate of its own.
+    if (cert && !uri.schemeIs("http")) {
+      const day = micros => new Date(micros / 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+      rows.push(
+        ["Issued to", cert.commonName || cert.subjectName],
+        ["Issued by", [cert.issuerOrganization, cert.issuerCommonName].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")],
+        ["Valid from", day(cert.validity.notBefore)],
+        ["Valid until", day(cert.validity.notAfter)]);
+    }
+    this.card.setAttribute("level", now.level);
+    this.card.replaceChildren(el("b", { text: title }), el("p", { text }),
+      el("dl", {}, ...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
+    this.cardFor = this.cardKey();
+    let r = $("sitesec").getBoundingClientRect();
+    this.card.style.top = r.bottom + 8 + "px";
+    this.card.style.left = r.left + "px";
+    this.card.hidden = false;
+  },
+
+  closeCard() {
+    this.card.hidden = true;
+  },
+
+  renderError() {
+    let box = $("loaderror");
+    let problem = this.problem(selected);
+    let key = problem ? selected.id + " " + problem.url + " " + problem.code : "";
+    box.hidden = !problem;
+    if (key === this.shownError) {
+      return;
+    }
+    this.shownError = key;
+    if (!problem) {
+      box.replaceChildren();
+      return;
+    }
+    let tab = selected;
+    let back = el("button", { type: "button", class: "action primary", id: "loaderror-back", text: "Back" });
+    back.addEventListener("click", () => this.back(tab));
+    let again = el("button", { type: "button", class: "action", id: "loaderror-retry", text: "Try again" });
+    again.addEventListener("click", () => this.retry(tab));
+    box.toggleAttribute("cert", problem.cert);
+    box.replaceChildren(el("div", { class: "le-card" },
+      el("h1", { text: problem.title }),
+      el("p", { class: "le-url", text: problem.url }),
+      el("p", { text: problem.text }),
+      el("p", { class: "le-code", text: problem.code }),
+      el("div", {}, back, again)));
+    if (document.activeElement !== $("urlbar")) {
+      back.focus();
+    }
+  },
+
+  // Back to whatever was there before the address that failed.
+  back(tab) {
+    let b = tab.browser;
+    let failed = tab.url;
+    let shown = b.currentURI?.spec;
+    tab.tlsError = null;
+    if (shown !== failed && shown !== "about:blank") {
+      // A refused certificate leaves the previous page where it was.
+      tab.url = shown;
+    } else if (b.canGoBack) {
+      b.goBack();
+    } else {
+      // Nothing came before: the start page again.
+      b.remove();
+      Object.assign(tab, { browser: null, home: true, url: NEWTAB_URL, title: "New tab" });
+      updateHome();
+    }
+    refresh();
+  },
+};
+
+window.addEventListener("DOMContentLoaded", () => ColdFoxSecurity.init());

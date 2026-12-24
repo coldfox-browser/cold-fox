@@ -29,5 +29,6 @@ coldfox.jar:
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)
   content/coldfox/devtools.js       (devtools.js)
+  content/coldfox/security.js       (security.js)
   content/coldfox/prefs.js          (prefs.js)
   content/newtab/newtab.html        (newtab.html)
