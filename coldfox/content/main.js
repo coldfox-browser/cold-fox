@@ -1075,7 +1075,9 @@ function initChrome(urls) {
   setInterval(saveSession, 5000);
   keepSessionOnClose();
   setInterval(sleepSweep, 10000);
-  if (!PRIVATE) {
+  if (PRIVATE) {
+    keepPrivateSession(); // before any tab of this window can close
+  } else {
     followActiveWindow(ExtBridge.host); // extensions and the agent stay out of private windows
   }
   // Saved tabs come as { url, title, active } and wait to be opened before they load;

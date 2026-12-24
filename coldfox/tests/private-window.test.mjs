@@ -42,3 +42,27 @@ test("a private window is not listed with the normal ones", () => {
     assert.equal(attributes.windowtype, type);
   }
 });
+
+// The engine ends a private session with its last content page, running downloads and
+// cookies with it, so the window keeps a blank one for as long as it is open.
+test("a private window keeps one content page of its own", () => {
+  const source = fs.readFileSync(new URL("../content/private.js", import.meta.url), "utf8");
+  let added = [];
+  let attributes = {};
+  let stopped = [];
+  let keeper = {
+    setAttribute: (name, value) => (attributes[name] = value),
+    addEventListener: type => stopped.push(type),
+  };
+  let scope = {
+    window: { browsingContext: { usePrivateBrowsing: true } },
+    document: {
+      documentElement: { setAttribute() {}, append: node => added.push(node) },
+      createXULElement: () => keeper,
+    },
+  };
+  vm.runInNewContext(source + "\nkeepPrivateSession();", scope);
+  assert.deepEqual(added, [keeper]);
+  assert.equal(attributes.type, "content");
+  assert.ok(stopped.includes("DOMContentLoaded"), "its page is not mistaken for the window's");
+});
