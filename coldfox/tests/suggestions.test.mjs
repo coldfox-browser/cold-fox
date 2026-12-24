@@ -10,8 +10,9 @@ import assert from "node:assert/strict";
 
 let files;
 globalThis.ChromeUtils = {
-  importESModule: () => ({ setTimeout, clearTimeout, AsyncShutdown: { profileBeforeChange: { addBlocker() {} } } }),
+  importESModule: () => ({ SafeFile, setTimeout, clearTimeout, AsyncShutdown: { profileBeforeChange: { addBlocker() {} } } }),
 };
+const { SafeFile } = await import("../components/SafeFile.sys.mjs");
 globalThis.PathUtils = { profileDir: "profile", join: (...parts) => parts.join("/"), filename: path => path.split("/").pop() };
 globalThis.Services = { wm: { getMostRecentWindow: () => null } };
 globalThis.IOUtils = {
