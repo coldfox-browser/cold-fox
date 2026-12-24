@@ -149,6 +149,52 @@ function toggleBookmarksPanel() {
   }
 }
 
+// ---------- sound in tabs ----------
+// A speaker on the tabs that play sound; click it, or use the tab menu, to mute.
+function paintAudio(tab) {
+  let media = tab.browser?.browsingContext?.mediaController;
+  if (media && media !== tab.media) {
+    // a new page process (first load, woken tab): follow it and keep the tab muted
+    tab.media = media;
+    media.addEventListener("audiblechange", () => paintAudio(tab));
+    if (tab.muted) {
+      media.mute();
+    }
+  }
+  // muted pages do not count as audible, so a muted tab keeps its speaker
+  let state = tab.muted ? "muted" : media?.isAudible ? "playing" : "";
+  let button = tab.node.querySelector(".audio");
+  if (!state) {
+    button?.remove();
+    return;
+  }
+  if (!button) {
+    button = el("button", { class: "audio", type: "button" });
+    button.addEventListener("click", e => {
+      e.stopPropagation(); // muting a tab does not switch to it
+      closeMenu();
+      toggleMute(tab);
+    });
+    tab.node.insertBefore(button, tab.node.querySelector(".close"));
+  }
+  if (button.dataset.state !== state) {
+    button.dataset.state = state;
+    button.textContent = state === "muted" ? "\uE74F" : "\uE767";
+    button.title = state === "muted" ? "Unmute tab" : "Mute tab";
+  }
+}
+
+function toggleMute(tab) {
+  tab.muted = !tab.muted;
+  let media = tab.browser?.browsingContext?.mediaController;
+  if (tab.muted) {
+    media?.mute();
+  } else {
+    media?.unmute();
+  }
+  paintAudio(tab);
+}
+
 // ---------- find in page ----------
 let findText = "";
 function openFind() {
@@ -254,6 +300,7 @@ function tabMenu(tab, e) {
       renderStar();
       renderBookmarks();
     } },
+    { label: tab.muted ? "Unmute tab" : "Mute tab", action: () => toggleMute(tab) },
     { sep: true },
     { label: "Close tab", hint: "Ctrl+W", action: () => closeTab(tab) },
     { label: "Close other tabs", disabled: tabs.length < 2, action: () => closeOthers(tab) },

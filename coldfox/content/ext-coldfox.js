@@ -167,7 +167,7 @@ class CFTab extends TabBase {
   }
 
   get audible() {
-    return false;
+    return !!this.browser?.browsingContext?.mediaController?.isAudible;
   }
 
   get autoDiscardable() {
@@ -203,7 +203,7 @@ class CFTab extends TabBase {
   }
 
   get mutedInfo() {
-    return { muted: false };
+    return { muted: !!this.nativeTab.muted };
   }
 
   get sharingState() {

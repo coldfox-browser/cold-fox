@@ -346,6 +346,7 @@ function refresh() {
   renderExtActions();
   renderPopups();
   for (let t of tabs) {
+    paintAudio(t);
     if (t.prefs) {
       t.title = "Settings";
     } else if (t.home) {
@@ -391,7 +392,8 @@ function releaseMemory() {
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
 function isMediaPlaying(tab) {
   try {
-    return !!tab.browser?.browsingContext?.mediaController?.isPlaying;
+    // a muted page reports that it is not playing: a muted tab stays awake too
+    return !!(tab.muted || tab.browser?.browsingContext?.mediaController?.isPlaying);
   } catch (e) {
     return false;
   }
