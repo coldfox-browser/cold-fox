@@ -871,7 +871,8 @@ function scrollWhenLoaded(tab, scroll) {
     QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
     onStateChange(webProgress, request, state) {
       let done = Ci.nsIWebProgressListener.STATE_STOP | Ci.nsIWebProgressListener.STATE_IS_WINDOW;
-      if (webProgress.isTopLevel && (state & done) === done) {
+      // closing the tab or putting it to sleep stops the load too: the listener goes with it
+      if (webProgress.isTopLevel && (state & done) === done && browser.webProgress) {
         browser.removeProgressListener(this);
         try {
           browser.browsingContext.currentWindowGlobal.getActor("ColdFoxContext").sendAsyncMessage("scroll", scroll);
