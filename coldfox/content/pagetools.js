@@ -3,14 +3,59 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Print (to a PDF in Downloads) and Save page (HTML + files folder in Downloads), both silent.
+// Also what a page asks for itself: window.print() and window.close().
 
 const ColdFoxPageTools = {
   // A safe, unique file path in Downloads for the current tab.
-  async targetFile(ext) {
+  async targetFile(ext, title = selected.title) {
     let dir = await Downloads.getPreferredDownloadsDirectory();
-    let name = DownloadPaths.sanitize((selected.title || "page").slice(0, 80)) || "page";
+    let name = DownloadPaths.sanitize((title || "page").slice(0, 80)) || "page";
     let file = DownloadPaths.createNiceUniqueFile(new DlFileUtils.File(PathUtils.join(dir, name + ext)));
     return file;
+  },
+
+  pdfSettings(file, url) {
+    let settings = Cc["@mozilla.org/gfx/printsettings-service;1"].getService(Ci.nsIPrintSettingsService).createNewPrintSettings();
+    settings.outputFormat = Ci.nsIPrintSettings.kOutputFormatPDF;
+    settings.outputDestination = Ci.nsIPrintSettings.kOutputDestinationFile;
+    settings.toFileName = file.path;
+    settings.printSilent = true;
+    settings.headerStrLeft = settings.headerStrCenter = settings.headerStrRight = "";
+    settings.footerStrLeft = settings.footerStrCenter = settings.footerStrRight = "";
+    settings.printerName = "Mozilla Save to PDF";
+    settings.docURL = url;
+    return settings;
+  },
+
+  // A page called window.print(). The engine wants a hidden browser, puts a copy of the
+  // page in it and holds the page's script until that browser is gone.
+  printForPage(openWindowInfo) {
+    let source = openWindowInfo.parent;
+    let pv = createBrowser({ openWindowInfo });
+    if (source.currentRemoteType) {
+      pv.setAttribute("remoteType", source.currentRemoteType);
+    } else {
+      pv.removeAttribute("remote");
+      pv.removeAttribute("remoteType");
+    }
+    pv.style.visibility = "collapse";
+    $("content").append(pv);
+    let title = source.top.embedderElement?.contentTitle;
+    let url = source.currentURI?.spec || "";
+    // Only after the engine has this browser and has copied the page into it.
+    setTimeout(async () => {
+      try {
+        let file = await this.targetFile(".pdf", title);
+        await pv.browsingContext.print(this.pdfSettings(file, url));
+        showToast("Saved PDF: " + PathUtils.filename(file.path));
+      } catch (e) {
+        console.error(e);
+        showToast("Print failed");
+      } finally {
+        pv.remove();
+      }
+    }, 0);
+    return pv;
   },
 
   // Ctrl+P: prints the page into a PDF file. No dialog.
@@ -20,13 +65,7 @@ const ColdFoxPageTools = {
       return null;
     }
     let file = await this.targetFile(".pdf");
-    let settings = Cc["@mozilla.org/gfx/printsettings-service;1"].getService(Ci.nsIPrintSettingsService).createNewPrintSettings();
-    settings.outputFormat = Ci.nsIPrintSettings.kOutputFormatPDF;
-    settings.outputDestination = Ci.nsIPrintSettings.kOutputDestinationFile;
-    settings.toFileName = file.path;
-    settings.printSilent = true;
-    settings.headerStrLeft = settings.headerStrCenter = settings.headerStrRight = "";
-    settings.footerStrLeft = settings.footerStrCenter = settings.footerStrRight = "";
+    let settings = this.pdfSettings(file, b.currentURI.spec);
     // Printing works on a hidden copy of the page, like the Firefox print preview does.
     let src = b.browsingContext.top;
     let pv = document.createXULElement("browser");
@@ -39,8 +78,6 @@ const ColdFoxPageTools = {
     pv.style.visibility = "collapse";
     $("content").append(pv);
     try {
-      settings.printerName = "Mozilla Save to PDF";
-      settings.docURL = b.currentURI.spec;
       await pv.frameLoader.printPreview(settings, src);
       await pv.browsingContext.print(settings);
     } catch (e) {
@@ -96,3 +133,12 @@ const ColdFoxPageTools = {
     return path;
   },
 };
+
+// window.close() in a page closes its tab. The engine only lets a page close a tab it opened.
+window.addEventListener("DOMContentLoaded", () => $("content").addEventListener("DOMWindowClose", e => {
+  let tab = tabs.find(t => t.browser === e.target);
+  if (tab) {
+    e.preventDefault();
+    closeTab(tab);
+  }
+}), { once: true });
