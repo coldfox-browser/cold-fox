@@ -631,7 +631,15 @@ function showSuggestions() {
 // ---------- session (restore tabs) ----------
 let lastSession = "";
 function saveSession() {
+  // One session file, one writer: the oldest open window. A newer one takes over when it closes.
+  if (Services.wm.getEnumerator("coldfox:main").getNext() !== window) {
+    return;
+  }
   let urls = tabs.map(t => t.browser?.currentURI?.spec || t.url).filter(u => u && !u.startsWith("chrome://"));
+  // An empty window taking over keeps what the closed one saved until it opens a page of its own.
+  if (!urls.length && !lastSession && window.coldfoxLaterWindow) {
+    return;
+  }
   let json = JSON.stringify(urls);
   if (json !== lastSession) {
     lastSession = json;
