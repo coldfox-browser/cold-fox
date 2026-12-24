@@ -320,7 +320,7 @@ const Prefs = {
           }
         }), adStatus))),
       this.section("Passwords",
-        this.row("Offer to save passwords", "Cold Fox asks after you sign in. Next time, pick the account from the list under the field. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
+        this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
         this.row("Saved passwords", "", this.pwList(), true)),
       this.section("Site permissions",
         this.row("Remembered permissions", "Camera, microphone, location and notification answers. Remove one and the site has to ask again.", this.permList(), true)),
