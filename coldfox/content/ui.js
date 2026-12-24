@@ -4,13 +4,12 @@
 
 "use strict";
 
-// Keyboard shortcuts, context menus, find in page, zoom, tab strip gestures and
-// the "open in new tab" hook for pages. Everything here is Cold Fox's own.
+// Keyboard shortcuts, context menus, find in page, tab strip gestures and the
+// "open in new tab" hook for pages. Everything here is Cold Fox's own.
 
 const { ColdFoxContextHook } = ChromeUtils.importESModule("resource:///modules/ContextParent.sys.mjs");
 
 const closedTabs = []; // this window's, for "reopen closed tab"
-const ZOOMS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 1.7, 2, 2.4, 3, 4, 5];
 
 function copyText(text) {
   Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
@@ -282,22 +281,6 @@ async function restorePinned() {
   setInterval(savePinned, 5000);
 }
 
-function zoomBy(dir) {
-  let b = selected?.browser;
-  if (!b) {
-    return;
-  }
-  if (dir === 0) {
-    b.fullZoom = 1;
-    return;
-  }
-  let cur = b.fullZoom;
-  let i = ZOOMS.findIndex(z => z >= cur - 0.001);
-  i = dir > 0 ? (ZOOMS[i] > cur + 0.001 ? i : i + 1) : i - 1;
-  b.fullZoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))];
-  showToast(Math.round(b.fullZoom * 100) + "%");
-}
-
 let toastTimer = null;
 function showToast(text) {
   let t = $("toast");
@@ -334,7 +317,7 @@ function openFile() {
 }
 
 function clearBrowsingData() {
-  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, the list of downloads, typed form entries, cookies and cached files? Downloaded files stay.")) {
+  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, the list of downloads, typed form entries, saved zoom levels, cookies and cached files? Downloaded files stay.")) {
     return;
   }
   // Saved site icons tell which sites were visited, so they go with the history.
@@ -352,6 +335,7 @@ function clearBrowsingData() {
   ColdFoxStore.clearHistory();
   ExtBridge.forgetClosed(); // the recently closed tabs are history too
   SpellCheck.forgetSites();
+  SiteZoom.clear();
   showToast("Browsing data cleared");
 }
 
@@ -1121,13 +1105,7 @@ function initUI() {
     e.preventDefault();
     selectOffset((e.deltaY || e.deltaX) > 0 ? 1 : -1);
   }, { passive: false });
-  // Ctrl + wheel on the page zooms.
-  $("content").addEventListener("wheel", e => {
-    if (e.ctrlKey) {
-      e.preventDefault();
-      zoomBy(e.deltaY < 0 ? 1 : -1);
-    }
-  }, { passive: false });
+  initZoom();
   setTimeout(restorePinned); // once initChrome has made this window's tabs
   installBrowserDOMWindow();
   ColdFoxReader.init();

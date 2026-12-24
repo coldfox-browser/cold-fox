@@ -31,6 +31,7 @@ EXTRA_JS_MODULES += [
     "PermissionsChild.sys.mjs",
     "PermissionsParent.sys.mjs",
     "SafeFile.sys.mjs",
+    "SiteZoom.sys.mjs",
     "SpellCheck.sys.mjs",
     "Store.sys.mjs",
 ]

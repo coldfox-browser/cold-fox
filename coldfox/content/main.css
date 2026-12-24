@@ -93,6 +93,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #setup-dots i[on] { background: var(--accent); }
 
 /* ---------- toolbar extras ---------- */
+#toolbar #zoom { width: auto; flex: none; padding: 0 8px; font-size: calc(12.5px * var(--ts)); font-weight: 600; color: var(--accent); }
+#toolbar #zoom[hidden] { display: none; }
 #star[on] { color: var(--accent); }
 #reader-btn[on] { color: var(--accent); }
 #reader-btn[hidden] { display: none; }

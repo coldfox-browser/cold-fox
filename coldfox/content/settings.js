@@ -12,6 +12,7 @@ const SettingsPrefs = {
   layout: ["coldfox.layout", "left"],
   density: ["coldfox.density", "comfortable"],
   textSize: ["coldfox.textsize", 100],
+  zoom: ["coldfox.zoom.default", 100],
   sleep: ["coldfox.sleep.minutes", 0],
   maxAwake: ["coldfox.sleep.maxAwake", 0],
   startup: ["coldfox.startup", "newtab"],

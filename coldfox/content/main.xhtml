@@ -36,6 +36,7 @@
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
   <script src="chrome://coldfox/content/tabsearch.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/zoom.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -57,6 +58,7 @@
         <button id="reload" type="button" title="Reload" aria-label="Reload">&#8635;</button>
         <button id="sitesec" type="button" hidden="hidden" aria-haspopup="dialog"></button>
         <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address" aria-label="Search or enter address" role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false"/>
+        <button id="zoom" type="button" hidden="hidden"></button>
         <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked" aria-label="Pop-up blocked" aria-haspopup="menu"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
         <button id="shield" type="button" title="Ads blocked on this page" aria-label="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
