@@ -61,9 +61,23 @@ async function searchUrl(query) {
 
 // Machines on your own network rarely have certificates, so localhost, bare IP addresses
 // and a single name with a slash ("router/") get http. Domains may use any alphabet.
-const LOCAL_ADDRESS = /^(localhost|((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)|\[[0-9a-f:.]+\])(:\d+)?([/?#].*)?$/i;
+const LOCAL_ADDRESS = /^(localhost|((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)|\[(?=[0-9a-f.]*:[0-9a-f.]*:)[0-9a-f:.]+\])(:\d+)?([/?#].*)?$/i;
 const PLAIN_HOST = /^[\p{L}\p{N}-]+(:\d+)?\/$/u;
 const DOMAIN = /^([\p{L}\p{M}\p{N}_-]+\.)+\p{L}[\p{L}\p{M}]+(:\d+)?([/?#].*)?$/u;
+
+// Outside plain ASCII a name is only a domain when its ending is a real one: "ul.Długa" and
+// "św.Jan" are abbreviations to search for, "żółw.pl" is a site.
+function hasRealEnding(address) {
+  let host = address.split(/[:/?#]/)[0];
+  if (/^[\w.-]+$/.test(host)) {
+    return true;
+  }
+  try {
+    return !!Services.eTLD.getKnownPublicSuffixFromHost(host);
+  } catch (e) {
+    return false;
+  }
+}
 
 async function resolveInput(text) {
   text = text.trim();
@@ -77,7 +91,7 @@ async function resolveInput(text) {
     if (LOCAL_ADDRESS.test(text) || PLAIN_HOST.test(text)) {
       return "http://" + text;
     }
-    if (DOMAIN.test(text)) {
+    if (DOMAIN.test(text) && hasRealEnding(text)) {
       return "https://" + text;
     }
   }

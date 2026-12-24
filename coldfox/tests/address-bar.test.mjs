@@ -13,7 +13,15 @@ const main = fs.readFileSync(new URL("../content/main.js", import.meta.url), "ut
 // The block under "address handling": the patterns and resolveInput.
 const start = main.indexOf("// ---------- address handling ----------");
 const source = main.slice(start, main.indexOf("// ---------- tabs ----------"));
-const ctx = vm.createContext({ SearchService: { init: async () => { throw new Error("off"); } } });
+// Stands in for the engine's public suffix list.
+const ENDINGS = new Set(["com", "uk", "pl", "de", "jp", "рф", "中国"]);
+const eTLD = {
+  getKnownPublicSuffixFromHost: host => {
+    let last = host.split(".").pop().toLowerCase();
+    return ENDINGS.has(last) ? last : "";
+  },
+};
+const ctx = vm.createContext({ Services: { eTLD }, SearchService: { init: async () => { throw new Error("off"); } } });
 vm.runInContext(source, ctx);
 const open = async text => ctx.resolveInput(text);
 const searched = url => url.startsWith("https://duckduckgo.com/?q=");
@@ -41,4 +49,16 @@ test("everything else is a search, and nothing for empty text", async () => {
     assert.ok(searched(await open(text)), text + " -> " + (await open(text)));
   }
   assert.equal(await open("   "), null);
+});
+
+test("brackets that are no IPv6 address, and abbreviations without a space, are searches", async () => {
+  for (let text of ["[1]", "[dead]", "[.]", "[1:2]", "ul.Długa", "św.Jan", "dr.Żak"]) {
+    assert.ok(searched(await open(text)), text + " -> " + (await open(text)));
+  }
+  for (let text of ["[fe80::1]/x", "[::ffff:127.0.0.1]"]) {
+    assert.equal(await open(text), "http://" + text, text);
+  }
+  for (let text of ["Żółw.PL/a", "łódź.pl:8080", "bücher.de"]) {
+    assert.equal(await open(text), "https://" + text, text);
+  }
 });
