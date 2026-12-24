@@ -47,6 +47,7 @@ coldfox.jar:
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)
   content/coldfox/printing.js       (printing.js)
+  content/coldfox/screenshot.js     (screenshot.js)
   content/coldfox/reader.js         (reader.js)
   content/coldfox/reader-process.js (reader-process.js)
   content/coldfox/devtools.js       (devtools.js)

@@ -226,6 +226,18 @@ export class ColdFoxContextChild extends JSWindowActorChild {
         scroll: [win.scrollX, win.scrollY],
       };
     }
+    if (name === "pageSize") {
+      // For a screenshot of the whole page, in the page's own pixels.
+      let win = this.contentWindow;
+      let doc = this.document;
+      let root = (doc.compatMode === "BackCompat" && doc.body) || doc.documentElement;
+      return {
+        x: win.scrollMinX,
+        y: win.scrollMinY,
+        width: (root?.clientWidth || win.innerWidth) + win.scrollMaxX - win.scrollMinX,
+        height: (root?.clientHeight || win.innerHeight) + win.scrollMaxY - win.scrollMinY,
+      };
+    }
     if (name === "scroll") {
       this.contentWindow.scrollTo({ left: data[0], top: data[1], behavior: "instant" });
       return undefined;

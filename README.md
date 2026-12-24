@@ -29,6 +29,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Location, camera, microphone and notifications are asked for first; remembered answers are listed in Settings.
 - Reader view (F9) for articles: clean text, font and size, light and dark (the engine's own reader page).
 - Right-click menu, find in page, zoom, full screen video, save page (Ctrl+S), print with a preview, to a printer or a PDF file (Ctrl+P).
+- Screenshots (Ctrl+Shift+S or the right-click menu): drag over a part, or take the visible area or the full page, then save it as PNG or copy it. Nothing is written until you choose.
 - Picture in picture: right-click a video, or press Ctrl+Shift+] (the engine's own floating player).
 - Spell checking in text boxes, suggestions on right-click. American English ships; a Hunspell dictionary (two files, such as `pl.aff` and `pl.dic`) put in the `dictionaries` folder (Settings, General, Spelling) adds a language. Without a Polish dictionary, text that reads as Polish is not underlined.
 - Downloads panel; files are saved to your Downloads folder without a dialog.
