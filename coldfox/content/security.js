@@ -109,8 +109,12 @@ const ColdFoxSecurity = {
       return;
     }
     // An http address that HTTPS-Only tried over https: the engine's warning page follows,
-    // with the way on to the http one. An address asked for as https gets our page as ever.
-    if (Services.prefs.getBoolPref("dom.security.https_only_mode", false) && channel.originalURI.schemeIs("http")) {
+    // with the way on to the http one. An address asked for as https gets our page as ever,
+    // and so does one the engine did not upgrade itself (your own network, a site allowed over
+    // http) that redirects to a bad https: the engine has no warning for those.
+    const L = Ci.nsILoadInfo;
+    if (Services.prefs.getBoolPref("dom.security.https_only_mode", false) && channel.originalURI.schemeIs("http") &&
+        !(channel.loadInfo.httpsOnlyStatus & (L.HTTPS_ONLY_UNINITIALIZED | L.HTTPS_ONLY_EXEMPT))) {
       tab.tlsError = null;
       return;
     }

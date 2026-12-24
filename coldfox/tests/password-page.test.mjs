@@ -125,6 +125,11 @@ async function load({ signIn = true } = {}) {
   return { world, ui, all, one, rows, text, press, click, type, note: () => all(".pwnote").at(-1).textContent };
 }
 
+test("the engine's test switch that skips the Windows sign-in is locked off", () => {
+  const prefs = readFileSync(new URL("../app/profile/coldfox.js", import.meta.url), "utf8");
+  assert.match(prefs, /^pref\("toolkit\.osKeyStore\.unofficialBuildOnlyLogin", "", locked\);/m);
+});
+
 test("sorted by site, passwords hidden, search looks at site and username only", async () => {
   let p = await load();
   assert.match(p.rows()[0].textContent, /apple\.example/);
@@ -161,6 +166,16 @@ test("a sign-in holds five minutes, and coming back to Settings hides the passwo
   p.world.now += 5 * 60 * 1000 + 1;
   await p.press("Copy");
   assert.equal(p.world.asked.length, 2);
+});
+
+test("an open edit does not keep its password past the sign-in", async () => {
+  let p = await load();
+  await p.press("Edit");
+  await p.ui.refresh();
+  assert.equal(p.one(".pwpass").value, "made-up-amy");
+  p.world.now += 5 * 60 * 1000 + 1;
+  await p.ui.refresh();
+  assert.equal(p.all(".pwpass").length, 0);
 });
 
 test("edit changes the login, and says why it cannot", async () => {

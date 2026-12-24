@@ -17,6 +17,10 @@ const DAY_MS = 86400000;
 // The same page again this soon (a reload, a jump within it) is still the same visit.
 const REVISIT_MS = 30000;
 const HISTORY_MAX = 50000;
+// A page chooses its title and, within the site, its address, both as long as it likes.
+// The same limits as in Firefox.
+const TITLE_MAX = 4096;
+const URL_MAX = 65536;
 // A long history takes a while to write out, so it is not written after every page.
 const BIG_HISTORY = 5000;
 const BIG_SAVE_MS = 10000;
@@ -348,12 +352,12 @@ export const ColdFoxStore = {
   },
 
   recordVisit(url, title) {
-    if (!/^https?:/i.test(url)) {
+    if (!/^https?:/i.test(url) || url.length > URL_MAX) {
       return;
     }
     let i = this.history.findIndex(h => h.url === url);
     let visit = i >= 0 ? this.history.splice(i, 1)[0] : { url };
-    visit.title = title || visit.title || url;
+    visit.title = this.cutTitle(title || visit.title || url);
     let now = Date.now();
     if (i < 0) {
       visit.visits = 1;
@@ -366,6 +370,10 @@ export const ColdFoxStore = {
       this.history.length = HISTORY_MAX;
     }
     this._save("history");
+  },
+
+  cutTitle(title) {
+    return title.slice(0, TITLE_MAX);
   },
 
   // The visits whose title or address holds every word typed, newest first.

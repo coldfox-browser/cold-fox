@@ -378,7 +378,11 @@ function retitleVisit(url, title) {
     return; // a private page must not rename what the normal history holds
   }
   let visit = title && ColdFoxStore.history.find(h => h.url === url);
-  if (!visit || visit.title === title) {
+  if (!visit) {
+    return;
+  }
+  title = ColdFoxStore.cutTitle(title);
+  if (visit.title === title) {
     return;
   }
   visit.title = title;

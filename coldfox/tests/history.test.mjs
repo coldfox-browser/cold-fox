@@ -146,6 +146,15 @@ async function panel(history = SEED, { confirm = true } = {}) {
 
 const onDisk = () => JSON.parse(files.get("profile/history.json")).map(h => h.title);
 
+test("a page cannot fill the history with a huge title or address", async () => {
+  const store = await makeStore(SEED);
+  const before = store.history.length;
+  store.recordVisit("https://huge.example/?" + "a".repeat(70000), "x");
+  assert.equal(store.history.length, before);
+  store.recordVisit("https://huge.example/", "T".repeat(3_000_000));
+  assert.equal(store.history[0].title.length, 4096);
+});
+
 test("visits are listed newest first under their day", async () => {
   let p = await panel();
   assert.deepEqual(p.titles(), ["News", "Inbox", "Not it", "Guide", "Old page"]);
