@@ -25,6 +25,25 @@ function fmtBytes(n) {
   return (n / 1073741824).toFixed(2) + " GB";
 }
 
+// A data: address carries its content instead of a name: its type gives the ending.
+const DATA_ENDINGS = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "image/svg+xml": "svg",
+  "image/bmp": "bmp",
+  "image/x-icon": "ico",
+  "text/plain": "txt",
+  "text/csv": "csv",
+  "text/html": "html",
+  "application/json": "json",
+  "application/pdf": "pdf",
+  "audio/mpeg": "mp3",
+  "video/mp4": "mp4",
+};
+
 const ColdFoxDownloads = {
   list: null,
   items: [],
@@ -54,11 +73,17 @@ const ColdFoxDownloads = {
     if (PRIVATE && [...Services.wm.getEnumerator("coldfox:private")].length === 1) {
       await this.list.removeFinished();
     }
+    // addView first hands over what is in the list already. Of those only one still on
+    // its way opens the panel, not a download that failed or was canceled long ago.
+    let listed = false;
     const view = {
       onDownloadAdded: d => {
         this.items.unshift(d);
         $("dl-btn").hidden = false;
-        if (!this._announced.has(d) && !d.succeeded) {
+        if (!listed && d.succeeded) {
+          d._cfDone = true; // finished before this window: nothing to announce
+        }
+        if (!this._announced.has(d) && !d.succeeded && (listed || !d.stopped)) {
           this._announced.add(d);
           this.open();
         }
@@ -81,12 +106,26 @@ const ColdFoxDownloads = {
       },
     };
     await this.list.addView(view);
+    listed = true;
     // the list outlives the window: stop telling a closed one about downloads
     window.addEventListener("unload", () => this.list.removeView(view));
   },
 
   name(d) {
     return d.target?.path ? PathUtils.filename(d.target.path) : "download";
+  },
+
+  // The file name a saved address is given.
+  nameFor(url) {
+    if (/^data:/i.test(url)) {
+      let type = url.slice(5).split(/[;,]/)[0].toLowerCase() || "text/plain";
+      return DATA_ENDINGS[type] ? "download." + DATA_ENDINGS[type] : "download";
+    }
+    try {
+      return decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || "download");
+    } catch (e) {
+      return "download";
+    }
   },
 
   toggle() {
@@ -182,10 +221,7 @@ const ColdFoxDownloads = {
   // Save a link or an image from the page menu.
   async saveUrl(url) {
     let dir = await Downloads.getPreferredDownloadsDirectory();
-    let name = "download";
-    try {
-      name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || "download");
-    } catch (e) {}
+    let name = this.nameFor(url);
     let file = DownloadPaths.createNiceUniqueFile(new DlFileUtils.File(PathUtils.join(dir, DownloadPaths.sanitize(name) || "download")));
     let d = await Downloads.createDownload({ source: { url, isPrivate: PRIVATE }, target: file.path });
     await this.list.add(d);

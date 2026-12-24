@@ -65,6 +65,8 @@ Bez telemetrii i bez konta. Spis tego, z czym Cold Fox łączy się sam, jest w 
 2. Sklonuj `mozilla-central` do `firefox/`.
 3. Uruchom `scripts\apply-patches.ps1`, potem zbuduj z `mozconfig\coldfox-app.mozconfig`.
 
+Testy własnej logiki aplikacji działają w samym Node, bez budowania: `node coldfox/tests/run.mjs` (opis po angielsku w [`docs/testing.md`](docs/testing.md)).
+
 ## Licencja
 
 MPL 2.0, zobacz [`LICENSE`](LICENSE). Gecko i jego biblioteki mają własne licencje. „Firefox" i logo Firefoksa to znaki towarowe Mozilli i Cold Fox ich nie używa.

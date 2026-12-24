@@ -37,7 +37,7 @@ function reopenClosedTab() {
 }
 
 function duplicateTab(tab) {
-  newTab(tab.browser?.currentURI?.spec || tab.url);
+  newTab(tabAddress(tab));
 }
 
 function closeOthers(tab) {
@@ -103,10 +103,7 @@ function paintPin(tab) {
 
 // This window's pinned tabs. The other windows call this too.
 function pinnedTabs() {
-  return tabs.filter(t => t.pinned).map(t => {
-    let spec = t.browser?.currentURI?.spec;
-    return { url: !spec || spec === "about:blank" ? t.url : spec, title: t.title };
-  });
+  return tabs.filter(t => t.pinned).map(t => ({ url: tabAddress(t), title: t.title }));
 }
 
 // pinned.json holds the pinned tabs of all windows: [{ url, title }].
@@ -145,7 +142,7 @@ async function restorePinned() {
   let elsewhere = (ExtBridge.restoreQueue || []).flat().map(t => t.url);
   let saved = await ExtBridge.pinnedSaved;
   for (let p of Array.isArray(saved) ? saved : []) {
-    if (p.done || typeof p.url !== "string") {
+    if (typeof p?.url !== "string" || p.done) {
       continue;
     }
     let tab = tabs.find(t => !t.pinned && t.url === p.url);
