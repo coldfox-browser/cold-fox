@@ -23,7 +23,16 @@ fn dir_argument(args: &[String]) -> Option<String> {
     Some(args.get(at + 1).filter(|v| !v.starts_with("--")).cloned().unwrap_or_default())
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetDefaultDllDirectories(flags: u32) -> i32;
+}
+const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
+
 fn main() {
+    // Setup is run from Downloads, where anybody's opengl32.dll or uxtheme.dll may lie.
+    // SAFETY: a flag-only Win32 call, made before anything else loads a library.
+    unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a.eq_ignore_ascii_case(flag));
 
