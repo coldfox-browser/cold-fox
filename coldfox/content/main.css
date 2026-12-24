@@ -558,6 +558,25 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 .prow-inline { display: flex; gap: 8px; }
 .pwrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 320px; font-size: calc(13px * var(--ts)); }
 .pstatus { color: var(--muted); font-size: calc(12.5px * var(--ts)); max-width: 320px; text-align: right; }
+.pbtn:disabled { opacity: .45; }
+.pwbox { display: flex; flex-direction: column; gap: 10px; }
+.pwsearch[hidden] { display: none; }
+.pwlist { display: flex; flex-direction: column; }
+.pwlist .pwrow { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pwwho, .pwlist .pwedit { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pwwho b, .pwedit b { font-weight: 600; }
+.pwwho span { color: var(--muted); }
+.pwsecret { font: calc(13px * var(--ts)) Consolas, monospace; user-select: text; white-space: pre-wrap; }
+.pwact, .pwfields, .pwtools { display: flex; flex-wrap: wrap; gap: 6px; }
+.pwact { flex: none; }
+.pwbtn { height: 30px; padding: 0 12px; }
+.pwlist .pwedit { align-items: stretch; gap: 8px; }
+.pwfields .pinput { flex: 1; min-width: 120px; height: 30px; }
+.pwnote { color: var(--muted); font-size: calc(12.5px * var(--ts)); }
+.pwnote:empty { display: none; }
+.pwerror { color: var(--danger); }
+.pwwarn { padding: 4px 14px 12px; border: 1px solid var(--warn); border-radius: 10px; font-size: calc(13px * var(--ts)); line-height: 1.4; }
+.pwwarn[hidden] { display: none; }
 .pswitch { width: 42px; height: 24px; border-radius: 12px; background: var(--line); position: relative; padding: 0; transition: background-color .2s var(--ease); }
 .pswitch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .pswitch:not([on]), .choice.toggle:not([selected]) .switch { box-shadow: inset 0 0 0 1px var(--muted); }

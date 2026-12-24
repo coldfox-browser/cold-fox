@@ -32,8 +32,8 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 
 **Twoje rzeczy**
 - Zakładki w folderach, kolejność zmieniana przeciąganiem. Pasek adresu podpowiada otwarte karty („Switch to tab”), zakładki i historię, najpierw to, czego używasz często i ostatnio.
-- Zapisane hasła oraz listy pod polami formularzy z zapisanymi logowaniami i tym, co było wpisane wcześniej.
-- Import zakładek i historii z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania. Zapisane hasła nie są importowane.
+- Zapisane hasła oraz listy pod polami formularzy z zapisanymi logowaniami i tym, co było wpisane wcześniej. W Ustawieniach można je wyszukać, pokazać, skopiować, zmienić i usunąć (po potwierdzeniu logowania do Windows) oraz zaimportować lub wyeksportować jako CSV.
+- Import zakładek i historii z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania. Zapisane hasła nie są kopiowane z innych przeglądarek; wyeksportuj je tam do CSV i zaimportuj ten plik.
 - Własna strona startowa z widżetami, prawdziwa strona Ustawień z wyszukiwarką, kreator przy pierwszym uruchomieniu.
 
 **Prywatność i dodatki**
