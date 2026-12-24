@@ -204,11 +204,12 @@ const ColdFoxImport = {
         // Chromium stores time as microseconds since 1601-01-01.
         hist = await this._query(
           PathUtils.join(source.path, "History"),
-          "SELECT url, title, last_visit_time AS t FROM urls WHERE substr(url, 1, 4) = 'http' ORDER BY last_visit_time DESC LIMIT 3000",
+          "SELECT url, title, last_visit_time AS t, visit_count AS n FROM urls WHERE substr(url, 1, 4) = 'http' ORDER BY last_visit_time DESC LIMIT 3000",
           r => ({
             url: r.getResultByName("url"),
             title: r.getResultByName("title"),
             time: Math.round(r.getResultByName("t") / 1000 - 11644473600000),
+            visits: r.getResultByName("n"),
           })
         );
       } catch (e) {
@@ -224,8 +225,8 @@ const ColdFoxImport = {
         );
         hist = await this._query(
           db,
-          "SELECT url, title, last_visit_date AS t FROM moz_places WHERE visit_count > 0 AND substr(url, 1, 4) = 'http' ORDER BY last_visit_date DESC LIMIT 3000",
-          r => ({ url: r.getResultByName("url"), title: r.getResultByName("title"), time: Math.round(r.getResultByName("t") / 1000) })
+          "SELECT url, title, last_visit_date AS t, visit_count AS n FROM moz_places WHERE visit_count > 0 AND substr(url, 1, 4) = 'http' ORDER BY last_visit_date DESC LIMIT 3000",
+          r => ({ url: r.getResultByName("url"), title: r.getResultByName("title"), time: Math.round(r.getResultByName("t") / 1000), visits: r.getResultByName("n") })
         );
       } catch (e) {
         errors.push("firefox: " + e);

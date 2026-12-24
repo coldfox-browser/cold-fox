@@ -11,7 +11,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { Document, Element, Target } from "./fake-dom.mjs";
 
-const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "ui", "main"].map(name => {
+const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "tabsearch", "ui", "main"].map(name => {
   let url = new URL("../../content/" + name + ".js", import.meta.url);
   return new vm.Script(fs.readFileSync(url, "utf8"), { filename: url.pathname });
 });
@@ -154,6 +154,8 @@ export class App {
   contexts = 0;
   errors = [];
   bookmarks = new Set();
+  // What the store answers the address bar with; a test about suggestions puts its own.
+  search = () => [];
   extBridgePromise = null;
   opening = [];
   loading = 0; // windows asked for whose page is not there yet
@@ -286,6 +288,10 @@ class Window {
     this.context = vm.createContext(this.globals(ExtBridge, argument));
     this.context.window = vm.runInContext("globalThis", this.context);
     this.layoutTabs();
+    // closed in main.xhtml
+    for (let id of ["suggest", "tabsearch", "bookmarks", "findbar", "ctxmenu"]) {
+      this.$(id).hidden = true;
+    }
   }
 
   get type() {
@@ -408,7 +414,9 @@ class Window {
       ExtBridge: { ExtBridge },
       ContextParent: { ColdFoxContextHook: {} },
       Store: { ColdFoxStore: {
-        load: async () => {}, bookmarks: [], history: [], recordVisit: nothing, search: () => [], folderNames: () => [], folderOf: () => "",
+        load: async () => {}, bookmarks: [], history: [], recordVisit: nothing, clearHistory: nothing, folderNames: () => [], folderOf: () => "",
+        search: (query, limit, open) => app.search(query, limit, open),
+        matching: (query, list) => list.filter(it => (it.title + " " + it.url).toLowerCase().includes(query.toLowerCase())),
         isBookmarked: url => app.bookmarks.has(url),
       } },
       Permissions: { ColdFoxPermissions: { init: nothing, isCapturing: b => !!b.capturing } },
@@ -439,8 +447,11 @@ class Window {
       innerWidth: 1280,
       innerHeight: 800,
       close: () => this.close(),
-      focus: nothing,
+      focus: () => (app.focused = win),
       minimize: nothing,
+      windowState: 3,
+      STATE_MINIMIZED: 2,
+      restore: () => (win.context.window.windowState = 3),
       ChromeUtils: {
         importESModule: url => modules[url.split("/").pop().split(".")[0]] || {},
         generateQI: () => nothing,

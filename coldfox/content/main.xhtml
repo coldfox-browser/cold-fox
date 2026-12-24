@@ -35,6 +35,7 @@
   <script src="chrome://coldfox/content/formpopup.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/tabsearch.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -79,6 +80,10 @@
         <button id="find-close" type="button" title="Close (Esc)" aria-label="Close find bar (Esc)">&#215;</button>
       </div>
       <div id="suggest" role="listbox" aria-label="Suggestions" hidden="hidden"></div>
+      <div id="tabsearch" role="dialog" aria-label="Search tabs" hidden="hidden">
+        <input id="ts-input" type="text" spellcheck="false" placeholder="Search tabs" aria-label="Search tabs" role="combobox" aria-autocomplete="list" aria-controls="ts-list" aria-expanded="true"/>
+        <div id="ts-list" role="listbox" aria-label="Tabs"></div>
+      </div>
       <div id="bookmarks" role="dialog" aria-labelledby="bm-title" hidden="hidden">
         <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
         <div id="bookmarks-list"></div>
