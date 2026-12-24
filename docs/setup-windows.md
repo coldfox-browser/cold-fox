@@ -1,8 +1,7 @@
 # Windows build setup
 
-Machine: Windows 11, about 332 GB free on `C:` at planning time. A full build needs roughly
-60 to 100 GB including the object directory, and the first build takes hours.
-Nothing below is installed automatically. Each step needs a decision from you.
+A full build needs roughly 60 to 100 GB including the object directory, and the first build takes
+hours. Nothing below is installed automatically. Commands assume the repository is in `C:\dev\cold-fox`.
 
 ## 1. Check what is already there
 
@@ -10,11 +9,7 @@ Nothing below is installed automatically. Each step needs a decision from you.
 .\scripts\check-prereqs.ps1
 ```
 
-Present (checked 2026-12-18): Git, Python 3.14, Rust (rustup), Visual Studio 2022 Build Tools
-with the x64 C++ tools. Missing: MozillaBuild. (`cl` is not on the plain PATH, which is normal:
-the MozillaBuild shell and `mach bootstrap` find Visual Studio themselves.)
-
-## 2. Visual Studio 2022 with C++ (already installed, verify only)
+## 2. Visual Studio 2022 with C++
 
 Gecko needs the Windows 11 SDK and the "Desktop development with C++" components. If the
 script reports the C++ tools missing, or `mach bootstrap` complains, open the Visual Studio Installer, add or modify Visual Studio 2022 (Community or Build Tools):
@@ -29,7 +24,15 @@ Download the current MozillaBuild installer from Mozilla's build documentation
 (Firefox Source Docs, "Windows Prerequisites") and install it to `C:\mozilla-build`.
 Do not use a path with spaces.
 
-## 4. Start the build shell
+## 4. Get the source
+
+Clone `mozilla-central` into `firefox\`:
+
+```sh
+git clone --depth 1 https://github.com/mozilla-firefox/firefox.git /c/dev/cold-fox/firefox
+```
+
+## 5. Start the build shell
 
 ```powershell
 C:\mozilla-build\start-shell.bat
@@ -45,21 +48,27 @@ cd /c/dev/cold-fox/firefox
 Pick "Firefox for Desktop" when asked. Bootstrap may install more tools (Clang, NASM, Node,
 Rust components, sccache). Review its prompts.
 
-## 5. First build
+## 6. Apply Cold Fox
+
+In PowerShell, from the repository root:
+
+```powershell
+.\scripts\apply-patches.ps1 -DryRun   # only checks that the patch still applies
+.\scripts\apply-patches.ps1
+```
+
+## 7. Build and run
+
+Back in the MozillaBuild shell, in `/c/dev/cold-fox/firefox`:
 
 ```sh
-cp /c/dev/cold-fox/mozconfig/coldfox.mozconfig mozconfig
+cp /c/dev/cold-fox/mozconfig/coldfox-app.mozconfig mozconfig
 ./mach build
 ./mach run
 ```
 
-The first build of an unmodified tree is a sanity check before any patches.
-
-## 6. Applying patches
-
-```powershell
-.\scripts\apply-patches.ps1 -DryRun
-```
+`mozconfig/coldfox.mozconfig` belongs to an earlier attempt that rebranded Firefox's own front end
+and is not used.
 
 ## Phishing and malware protection (optional)
 

@@ -99,42 +99,54 @@ def sub(title_en, title_pl, en, pl):
 page("index.html", "Cold Fox", f'''<div class="wrap"><div class="hero"><img class="fox" src="img/logo.svg" alt="Cold Fox logo"><div><span class="tag">Cold Fox × Vexocode</span><h1>{i("hero_title")}</h1><p>{i("hero_text")}</p><a class="btn" href="download.html">{i("download")}</a> <a class="btn ghost" href="about.html">{i("how")}</a> <a class="tag" style="margin-left:8px" href="{GH}">Open source ↗ GitHub</a></div></div>
 <section><div class="steps"><div class="step"><i>1</i>{i("step1")}</div><div class="step"><i>2</i>{i("step2")}</div><div class="step"><i>3</i>{i("step3")}</div></div></section>
 <section><div class="cards"><div class="card c1"><b>{i("c_mem")}</b>{i("c_mem_t")}</div><div class="card c2"><b>{i("c_priv")}</b>{i("c_priv_t")}</div><div class="card c3"><b>{i("c_look")}</b>{i("c_look_t")}</div><div class="card c4"><b>{i("c_ext")}</b>{i("c_ext_t")}</div></div></section>
-<section><h2>{i("gallery_t")}</h2><div class="shots"><img src="img/browser-dark.png" alt="Cold Fox dark theme"><img src="img/browser-light.png" alt="Cold Fox light theme"><img src="img/setup-extensions.png" alt="Cold Fox setup"></div><p style="margin-top:16px"><a class="btn ghost" href="gallery.html">{i("see_gallery")}</a></p></section>
+<section><h2>{i("gallery_t")}</h2><div class="shots"><img src="img/browser-dark.png" alt="Cold Fox dark theme"><img src="img/browser-light.png" alt="Cold Fox light theme"><img src="img/setup-extensions.png" alt="Cold Fox extension settings"></div><p style="margin-top:16px"><a class="btn ghost" href="gallery.html">{i("see_gallery")}</a></p></section>
 <section><div class="band"><div><h2>{i("vexo")}</h2><p style="color:#9FB6CC">{i("vexo_t")}</p></div><div style="text-align:right"><a class="btn ghost" href="{DC}">Discord · dsc.gg/vexocode</a></div></div></section></div>''', "index.html")
 
 page("about.html", "About", sub("About Cold Fox", "O przeglądarce", f"""
 <p>Cold Fox is a desktop browser built on <b>Gecko</b>, the engine behind Firefox. Everything you see (window, tabs, address bar, start page, settings, setup wizard and installer) is our own code, written from scratch. Nothing from Firefox's interface is used.</p>
-<p>The goal is simple: be fast, use little memory and leave no tracks. Tabs you do not use fall asleep, ads and trackers are blocked by default, and the default search is DuckDuckGo. There is no telemetry.</p>
+<p>The goal is simple: be fast, use little memory and leave no tracks. Tabs you do not use can fall asleep if you turn that on, ads and trackers are blocked by default, and the default search is DuckDuckGo. There is no telemetry.</p>
 <h3>Cold Fox × Vexocode</h3><p>Cold Fox is a hobby project made together with Vexocode. There is no company behind it and nobody earns money on it.</p>
 <h3>Open source</h3><p>The code is open under MPL 2.0: <a class="tag" href="{GH}">github.com/coldfox-browser/cold-fox</a>. Windows comes first; Linux and macOS are planned.</p>""", f"""
 <p>Cold Fox to przeglądarka na komputer zbudowana na <b>Gecko</b>, silniku Firefoksa. Wszystko, co widzisz (okno, karty, pasek adresu, strona startowa, ustawienia, kreator i instalator), to nasz własny kod napisany od zera. Nic z interfejsu Firefoksa nie jest używane.</p>
-<p>Cel jest prosty: ma być szybka, zużywać mało pamięci i nie zostawiać śladów. Nieużywane karty zasypiają, reklamy i śledzenie są domyślnie blokowane, a domyślną wyszukiwarką jest DuckDuckGo. Nie ma telemetrii.</p>
+<p>Cel jest prosty: ma być szybka, zużywać mało pamięci i nie zostawiać śladów. Nieużywane karty mogą zasypiać, jeśli to włączysz, reklamy i śledzenie są domyślnie blokowane, a domyślną wyszukiwarką jest DuckDuckGo. Nie ma telemetrii.</p>
 <h3>Cold Fox × Vexocode</h3><p>Cold Fox to projekt hobbystyczny, robiony razem z Vexocode. Nie stoi za nim żadna firma i nikt na nim nie zarabia.</p>
 <h3>Open source</h3><p>Kod jest otwarty na licencji MPL 2.0: <a class="tag" href="{GH}">github.com/coldfox-browser/cold-fox</a>. Najpierw Windows, Linux i macOS są w planach.</p>"""), "about.html")
 
 page("features.html", "Features", sub("Features", "Funkcje", """
-<h3>Sleeping tabs</h3><p>Tabs you do not use go to sleep and free their memory. A click wakes them. Memory stays low even with many tabs.</p>
-<h3>Ad and tracker blocking</h3><p>Built in, on by default, no extension needed. Ads on a page are hidden and trackers are blocked.</p>
-<h3>Extensions</h3><p>Install Firefox extensions straight from addons.mozilla.org. Each one gets a memory limit, has a button on the toolbar and opens its popup.</p>
-<h3>Import</h3><p>Bring bookmarks, history and logins from about 40 browsers. Logins can only be copied from Firefox-based browsers.</p>
+<h3>Tabs</h3><p>Vertical on the left, or a strip on top. Drag to reorder, pin the ones you always want, mute the one that makes noise, reopen what you closed. A page with unsaved changes asks before it closes.</p>
+<h3>Sleeping tabs</h3><p>Off unless you turn it on. Tabs you do not use go to sleep and free their memory; a click wakes them where you left off. A tab that plays sound or video, is pinned or holds text you typed does not fall asleep by itself.</p>
+<h3>Private windows</h3><p>Ctrl+Shift+P. No history, and cookies and cache are dropped when the last private window closes. Files you download stay on your disk.</p>
+<h3>Padlock and permissions</h3><p>A padlock by the address shows who the certificate belongs to. A site with a bad certificate is not opened. Location, camera, microphone and notifications are asked for first, and you can take a remembered answer back in Settings.</p>
+<h3>Ad and tracker blocking</h3><p>Built in, on by default, no extension needed. Ads on a page are hidden, trackers are blocked, and pop-ups a page opens by itself are stopped.</p>
+<h3>Reader view</h3><p>Press F9 on an article for clean text, with your font, size and light or dark colours.</p>
+<h3>Bookmarks and forms</h3><p>Bookmarks in folders, reordered by dragging. Cold Fox offers to save passwords and lists saved logins and earlier entries under form fields.</p>
+<h3>Everyday tools</h3><p>Right-click menu, find in page, zoom, full screen video, downloads, save page (Ctrl+S) and print to a PDF file (Ctrl+P).</p>
+<h3>Extensions</h3><p>Install Firefox extensions straight from addons.mozilla.org; only signed ones are accepted. Each one gets a memory limit, has a button on the toolbar and opens its popup.</p>
+<h3>Import</h3><p>Bring bookmarks and history from about 40 browsers. From Firefox-based browsers the sign-in cookies are copied too, so you stay signed in. Saved passwords are not imported.</p>
 <h3>Looks</h3><p>Dark, light and a Liquid glass theme in Apple style. A start page with clock, search, quick links, calendar, weather and notes.</p>
-<h3>AI agent link</h3><p>Connect an agent such as Claude so it can read the pages you have open. It can only look, it cannot click or type, it works only on your computer and it is off until you turn it on.</p>
+<h3>AI agent link</h3><p>Connect an agent such as Claude so it can read the pages you have open. It can only look, it cannot click or type, it works only on your computer and it is off until you turn it on. It never sees private windows.</p>
 <h3>Settings</h3><p>A real settings page with categories and search, plus a short setup on first launch.</p>""", """
-<h3>Usypiające karty</h3><p>Nieużywane karty zasypiają i oddają pamięć. Kliknięcie je budzi. Pamięć zostaje niska nawet przy wielu kartach.</p>
-<h3>Blokada reklam i śledzenia</h3><p>Wbudowana, domyślnie włączona, bez rozszerzenia. Reklamy na stronach są ukrywane, a śledzenie blokowane.</p>
-<h3>Rozszerzenia</h3><p>Instaluj rozszerzenia Firefoksa prosto z addons.mozilla.org. Każde ma limit pamięci, przycisk na pasku i własne okienko.</p>
-<h3>Import</h3><p>Przenieś zakładki, historię i logowania z około 40 przeglądarek. Logowania da się skopiować tylko z przeglądarek opartych na Firefoksie.</p>
+<h3>Karty</h3><p>Pionowo po lewej albo pasek na górze. Przeciągaj, żeby zmienić kolejność, przypinaj te, które mają być zawsze, wyciszaj tę, która hałasuje, przywracaj zamknięte. Strona z niezapisanymi zmianami pyta przed zamknięciem.</p>
+<h3>Usypiające karty</h3><p>Wyłączone, dopóki ich nie włączysz. Nieużywane karty zasypiają i oddają pamięć; kliknięcie budzi je tam, gdzie były. Karta, która gra dźwięk lub wideo, jest przypięta albo ma wpisany przez Ciebie tekst, sama nie zasypia.</p>
+<h3>Okna prywatne</h3><p>Ctrl+Shift+P. Bez historii, a ciasteczka i pamięć podręczna znikają po zamknięciu ostatniego okna prywatnego. Pobrane pliki zostają na dysku.</p>
+<h3>Kłódka i uprawnienia</h3><p>Kłódka przy adresie pokazuje, dla kogo jest certyfikat. Strona ze złym certyfikatem się nie otwiera. O lokalizację, kamerę, mikrofon i powiadomienia przeglądarka najpierw pyta, a zapamiętaną odpowiedź można cofnąć w Ustawieniach.</p>
+<h3>Blokada reklam i śledzenia</h3><p>Wbudowana, domyślnie włączona, bez rozszerzenia. Reklamy na stronach są ukrywane, śledzenie blokowane, a okna wyskakujące same z siebie zatrzymywane.</p>
+<h3>Widok do czytania</h3><p>Naciśnij F9 na artykule, żeby zostawić sam tekst, z wybraną czcionką, rozmiarem i jasnymi lub ciemnymi kolorami.</p>
+<h3>Zakładki i formularze</h3><p>Zakładki w folderach, kolejność zmieniana przeciąganiem. Cold Fox proponuje zapisanie haseł i pokazuje pod polami zapisane logowania oraz wcześniejsze wpisy.</p>
+<h3>Na co dzień</h3><p>Menu pod prawym przyciskiem, szukanie na stronie, powiększenie, wideo na pełnym ekranie, pobieranie, zapis strony (Ctrl+S) i drukowanie do pliku PDF (Ctrl+P).</p>
+<h3>Rozszerzenia</h3><p>Instaluj rozszerzenia Firefoksa prosto z addons.mozilla.org; przyjmowane są tylko podpisane. Każde ma limit pamięci, przycisk na pasku i własne okienko.</p>
+<h3>Import</h3><p>Przenieś zakładki i historię z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania, więc nie trzeba się logować od nowa. Zapisane hasła nie są importowane.</p>
 <h3>Wygląd</h3><p>Ciemny, jasny i motyw Liquid glass w stylu Apple. Strona startowa z zegarem, wyszukiwarką, skrótami, kalendarzem, pogodą i notatkami.</p>
-<h3>Łącze z agentem AI</h3><p>Podłącz agenta, na przykład Claude, żeby mógł czytać otwarte strony. Może tylko patrzeć, nie klika ani nie pisze, działa tylko na Twoim komputerze i jest wyłączony, dopóki go nie włączysz.</p>
+<h3>Łącze z agentem AI</h3><p>Podłącz agenta, na przykład Claude, żeby mógł czytać otwarte strony. Może tylko patrzeć, nie klika ani nie pisze, działa tylko na Twoim komputerze i jest wyłączony, dopóki go nie włączysz. Nie widzi okien prywatnych.</p>
 <h3>Ustawienia</h3><p>Prawdziwa strona ustawień z kategoriami i wyszukiwarką oraz krótki kreator przy pierwszym uruchomieniu.</p>"""), "features.html")
 
 page("gallery.html", "Gallery", '''<div class="wrap page"><h1><span data-b="en">Gallery</span><span data-b="pl">Galeria</span></h1><div class="gal">
 <figure><img src="img/browser-dark.png" alt="Dark theme"><figcaption><span data-b="en">Dark theme with the start page</span><span data-b="pl">Ciemny motyw i strona startowa</span></figcaption></figure>
 <figure><img src="img/browser-light.png" alt="Light theme"><figcaption><span data-b="en">Light theme</span><span data-b="pl">Jasny motyw</span></figcaption></figure>
-<figure><img src="img/setup-extensions.png" alt="Setup: extensions"><figcaption><span data-b="en">Setup on first launch: extensions and their memory limit</span><span data-b="pl">Kreator przy pierwszym uruchomieniu: rozszerzenia i limit pamięci</span></figcaption></figure></div></div>''', "gallery.html")
+<figure><img src="img/setup-extensions.png" alt="Settings: extensions"><figcaption><span data-b="en">Settings: extensions and their memory limit</span><span data-b="pl">Ustawienia: rozszerzenia i limit pamięci</span></figcaption></figure></div></div>''', "gallery.html")
 
 import os
-SUMMARY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "compare", "summary.json"), encoding="utf-8"))
+SUMMARY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "summary.json"), encoding="utf-8"))
 
 
 def bars(key, label_en, label_pl, unit="MB"):
@@ -148,7 +160,7 @@ def bars(key, label_en, label_pl, unit="MB"):
 def table():
     head = "<tr><th>Browser</th><th>Version</th><th>Empty start page</th><th>20 tabs</th><th>Window minimized</th><th>CPU, 20 tabs</th></tr>"
     body = "".join(
-        f'<tr{" class=me" if r["name"] == "Cold Fox" else ""}><td>{r["name"]}</td><td>{r.get("version") or "this build"}</td><td>{r["idle"]} MB</td><td>{r["tabs"]} MB</td><td>{r["after"]} MB</td><td>{r["tabs_cpu"]}%</td></tr>'
+        f'<tr{" class=me" if r["name"] == "Cold Fox" else ""}><td>{r["name"]}</td><td>{r.get("version") or "19 Dec build"}</td><td>{r["idle"]} MB</td><td>{r["tabs"]} MB</td><td>{r["after"]} MB</td><td>{r["tabs_cpu"]}%</td></tr>'
         for r in sorted(SUMMARY, key=lambda r: r["tabs"]))
     return "<table>" + head + body + "</table>"
 
@@ -156,18 +168,18 @@ def table():
 def head_pl(t):
     return (t.replace("Browser", "Przeglądarka").replace("Version", "Wersja").replace("Empty start page", "Pusta strona startowa")
             .replace("20 tabs", "20 kart").replace("Window minimized", "Okno zminimalizowane").replace("CPU, 20 kart", "Procesor, 20 kart")
-            .replace("this build", "ta wersja"))
+            .replace("19 Dec build", "wersja z 19.12"))
 
 
-EN_INTRO = """<p>We opened the same 20 real websites in 12 browsers, one browser at a time, each with a fresh empty profile and its own visible window, on the same Windows 11 computer. We measured the private memory of all processes of the browser. Numbers are megabytes, measured 60 seconds after opening the tabs, and again 25 seconds after minimizing the window. Test computer: Intel Core i7-14700F (20 cores, 28 threads), 32 GB RAM, NVIDIA GeForce RTX 4060, Windows 11. CPU percentages are a share of <b>one core</b> of this processor, so 20% means a fifth of one core, not of the whole processor. On a slower processor the same work takes a bigger share. Your results will vary with sites and machine.</p>"""
-PL_INTRO = """<p>Otworzyliśmy te same 20 prawdziwych stron w 12 przeglądarkach, jedna po drugiej, każda z nowym pustym profilem i widocznym oknem, na tym samym komputerze z Windows 11. Mierzyliśmy pamięć prywatną wszystkich procesów przeglądarki. Liczby są w megabajtach, zmierzone 60 sekund po otwarciu kart i jeszcze raz 25 sekund po zminimalizowaniu okna. Komputer testowy: Intel Core i7-14700F (20 rdzeni, 28 wątków), 32 GB RAM, NVIDIA GeForce RTX 4060, Windows 11. Procenty procesora to ułamek <b>jednego rdzenia</b> tego procesora, więc 20% to jedna piąta jednego rdzenia, a nie całego procesora. Na wolniejszym procesorze ta sama praca zajmie większy ułamek. U Ciebie wyniki będą inne, zależnie od stron i komputera.</p>"""
+EN_INTRO = """<div class="note"><b>Measured on 19 December 2026</b>, on an earlier Cold Fox build with tab sleeping on. Today sleeping is off by default and every site gets its own process, so default settings use more memory than shown here. It has not been measured again.</div><p>We opened the same 20 real websites in 12 browsers, one browser at a time, each with a fresh empty profile and its own visible window, on the same Windows 11 computer. We measured the private memory of all processes of the browser. Numbers are megabytes, measured 60 seconds after opening the tabs, and again 25 seconds after minimizing the window. Test computer: Intel Core i7-14700F (20 cores, 28 threads), 32 GB RAM, NVIDIA GeForce RTX 4060, Windows 11. CPU percentages are a share of <b>one core</b> of this processor, so 20% means a fifth of one core, not of the whole processor. On a slower processor the same work takes a bigger share. Your results will vary with sites and machine.</p>"""
+PL_INTRO = """<div class="note"><b>Pomiar z 19 grudnia 2026</b>, na starszej wersji Cold Fox z włączonym usypianiem kart. Dziś usypianie jest domyślnie wyłączone, a każda witryna ma własny proces, więc przy domyślnych ustawieniach zużycie pamięci jest większe niż tutaj. Od tamtej pory nie mierzyliśmy ponownie.</div><p>Otworzyliśmy te same 20 prawdziwych stron w 12 przeglądarkach, jedna po drugiej, każda z nowym pustym profilem i widocznym oknem, na tym samym komputerze z Windows 11. Mierzyliśmy pamięć prywatną wszystkich procesów przeglądarki. Liczby są w megabajtach, zmierzone 60 sekund po otwarciu kart i jeszcze raz 25 sekund po zminimalizowaniu okna. Komputer testowy: Intel Core i7-14700F (20 rdzeni, 28 wątków), 32 GB RAM, NVIDIA GeForce RTX 4060, Windows 11. Procenty procesora to ułamek <b>jednego rdzenia</b> tego procesora, więc 20% to jedna piąta jednego rdzenia, a nie całego procesora. Na wolniejszym procesorze ta sama praca zajmie większy ułamek. U Ciebie wyniki będą inne, zależnie od stron i komputera.</p>"""
 EN_NOTES = """<h3>Read this before you compare</h3><ul>
-<li><b>Cold Fox puts tabs to sleep on purpose.</b> It keeps only a few tabs awake and frees the rest, which is why 20 tabs fit in under 500 MB. A sleeping tab reloads when you click it. Other browsers keep every tab alive unless you turn on their memory saver.</li>
+<li><b>Cold Fox had tabs asleep in this test.</b> The measured build kept at most 3 tabs awake and freed the rest, which is why 20 tabs fit in under 500 MB. A sleeping tab reloads when you click it. The other browsers ran with their default settings. Sleeping is now something you turn on yourself.</li>
 <li><b>Cold Fox blocks ads and trackers by default.</b> Pages that load fewer ads use less memory. The other browsers ran with their default settings and no extensions.</li>
 <li><b>An empty start page is not our win.</b> Ungoogled Chromium and Brave start lighter than Cold Fox (119 and 171 MB against 185 MB). Cold Fox draws its whole interface with web technology on the Gecko engine, so its main process has a bigger base cost.</li>
 <li>One run per browser, so small differences are noise. Memory counts the whole browser, including helper processes.</li></ul>"""
 PL_NOTES = """<h3>Przeczytaj, zanim porównasz</h3><ul>
-<li><b>Cold Fox usypia karty celowo.</b> Trzyma aktywnych tylko kilka kart, a resztę zwalnia, dlatego 20 kart mieści się poniżej 500 MB. Uśpiona karta wczytuje się ponownie po kliknięciu. Pozostałe przeglądarki trzymają wszystkie karty przy życiu, dopóki nie włączysz ich oszczędzania pamięci.</li>
+<li><b>W tym teście Cold Fox miał uśpione karty.</b> Mierzona wersja trzymała aktywne najwyżej 3 karty, a resztę zwalniała, dlatego 20 kart zmieściło się poniżej 500 MB. Uśpiona karta wczytuje się ponownie po kliknięciu. Pozostałe przeglądarki działały z ustawieniami domyślnymi. Teraz usypianie włącza się samodzielnie.</li>
 <li><b>Cold Fox domyślnie blokuje reklamy i śledzenie.</b> Strony z mniejszą liczbą reklam zużywają mniej pamięci. Pozostałe przeglądarki działały z ustawieniami domyślnymi i bez rozszerzeń.</li>
 <li><b>Pusta strona startowa to nie nasza wygrana.</b> Ungoogled Chromium i Brave startują lżej niż Cold Fox (119 i 171 MB wobec 185 MB). Cold Fox rysuje cały interfejs technologiami webowymi na silniku Gecko, więc jego główny proces ma większy koszt podstawowy.</li>
 <li>Jedno uruchomienie na przeglądarkę, więc małe różnice to szum. Pamięć obejmuje całą przeglądarkę, także procesy pomocnicze.</li></ul>"""
@@ -181,30 +193,34 @@ page("compare.html", "Numbers", CMP, "compare.html")
 page("download.html", "Download", sub("Download Cold Fox", "Pobierz Cold Fox", f"""
 <p><a class="btn" href="{GH}/releases/latest">Download for Windows</a></p>
 <p>Windows 10 or 11, 64-bit. The installer needs no administrator rights and sets up Cold Fox for your user. A short setup runs on first launch: look, search engine, sleeping tabs and import.</p>
-<div class="note">Linux and macOS are planned. Installers are published on the GitHub releases page.</div>""", f"""
+<div class="note">There is no automatic update yet: to update, download the new installer and run it over the old one. Linux and macOS are planned. Installers are published on the GitHub releases page.</div>""", f"""
 <p><a class="btn" href="{GH}/releases/latest">Pobierz dla Windows</a></p>
 <p>Windows 10 lub 11, 64-bit. Instalator nie wymaga praw administratora i instaluje Cold Fox dla Twojego użytkownika. Przy pierwszym uruchomieniu działa krótki kreator: wygląd, wyszukiwarka, usypianie kart i import.</p>
-<div class="note">Linux i macOS są w planach. Instalatory publikujemy na stronie wydań na GitHubie.</div>"""), "download.html")
+<div class="note">Automatycznych aktualizacji jeszcze nie ma: żeby zaktualizować, pobierz nowy instalator i uruchom go na starą wersję. Linux i macOS są w planach. Instalatory publikujemy na stronie wydań na GitHubie.</div>"""), "download.html")
 
 page("help.html", "Help", sub("Help and FAQ", "Pomoc i FAQ", """
 <h3>How do I install it?</h3><p>Run the installer, pick a folder (or keep the default) and press Install. Cold Fox opens a short setup.</p>
 <h3>How do I move my bookmarks?</h3><p>Settings, Import and data. Cold Fox finds your other browsers and imports bookmarks, history and, from Firefox-based browsers, logins.</p>
 <h3>How do I add an extension?</h3><p>Click the puzzle button in the toolbar, then Add extensions. On addons.mozilla.org press Add to Firefox. Its button appears next to the puzzle.</p>
+<h3>How do I open a private window?</h3><p>Ctrl+Shift+P, or right-click a tab.</p>
+<h3>How do I update?</h3><p>Download the new installer and run it over the old one. Cold Fox does not update itself yet.</p>
+<h3>Does it warn about phishing sites?</h3><p>Not yet, unless it was built with a Google Safe Browsing key. Check the address and the padlock before you type a password.</p>
 <h3>YouTube or a site looks wrong.</h3><p>Please open an issue on GitHub with the address and what you see.</p>
 <h3>Can I make it my default browser?</h3><p>Yes, in Settings, General.</p>""", """
 <h3>Jak to zainstalować?</h3><p>Uruchom instalator, wybierz folder (albo zostaw domyślny) i kliknij Zainstaluj. Cold Fox otworzy krótki kreator.</p>
 <h3>Jak przenieść zakładki?</h3><p>Ustawienia, Import i dane. Cold Fox znajdzie Twoje inne przeglądarki i zaimportuje zakładki, historię, a z przeglądarek opartych na Firefoksie także logowania.</p>
 <h3>Jak dodać rozszerzenie?</h3><p>Kliknij przycisk puzzla na pasku, potem Add extensions. Na addons.mozilla.org kliknij Add to Firefox. Przycisk rozszerzenia pojawi się obok puzzla.</p>
+<h3>Jak otworzyć okno prywatne?</h3><p>Ctrl+Shift+P albo prawy przycisk na karcie.</p>
+<h3>Jak zaktualizować?</h3><p>Pobierz nowy instalator i uruchom go na starą wersję. Cold Fox jeszcze nie aktualizuje się sam.</p>
+<h3>Czy ostrzega przed phishingiem?</h3><p>Jeszcze nie, chyba że został zbudowany z kluczem Google Safe Browsing. Zanim wpiszesz hasło, sprawdź adres i kłódkę.</p>
 <h3>YouTube albo strona wygląda źle.</h3><p>Zgłoś to na GitHubie z adresem strony i opisem tego, co widzisz.</p>
 <h3>Czy mogę ustawić ją jako domyślną?</h3><p>Tak, w Ustawieniach, Ogólne.</p>"""), "help.html")
 
 page("roadmap.html", "Roadmap", sub("Roadmap", "Mapa drogowa", """
-<h3>Done</h3><ul><li>Own interface on Gecko, own installer</li><li>Sleeping tabs, ad blocking, import from about 40 browsers</li><li>Themes (dark, light, Liquid glass), start page, Settings</li><li>Extensions with toolbar buttons and popups</li><li>Downloads, pop-up blocking, password manager, AI agent link</li></ul>
-<h3>In progress</h3><ul><li>More languages in the browser</li><li>Website and first public release</li></ul>
-<h3>Planned</h3><ul><li>Print, save page, developer tools</li><li>Linux and macOS</li><li>More shortcuts</li></ul>""", """
-<h3>Gotowe</h3><ul><li>Własny interfejs na Gecko i własny instalator</li><li>Usypianie kart, blokada reklam, import z około 40 przeglądarek</li><li>Motywy (ciemny, jasny, Liquid glass), strona startowa, Ustawienia</li><li>Rozszerzenia z przyciskami na pasku i okienkami</li><li>Pobieranie, blokada pop-upów, menedżer haseł, łącze z agentem AI</li></ul>
-<h3>W budowie</h3><ul><li>Więcej języków w przeglądarce</li><li>Strona i pierwsze publiczne wydanie</li></ul>
-<h3>Planowane</h3><ul><li>Drukowanie, zapis strony, narzędzia deweloperskie</li><li>Linux i macOS</li><li>Więcej skrótów</li></ul>"""), "roadmap.html")
+<h3>Done</h3><ul><li>Own interface on Gecko, own installer</li><li>Tab dragging, pinning and muting, optional sleeping tabs</li><li>Private windows, padlock, site permissions, ad and pop-up blocking</li><li>Reader view, save page, print to PDF, downloads</li><li>Password manager, form suggestions, bookmark folders, import from about 40 browsers</li><li>Themes (dark, light, Liquid glass), start page, Settings</li><li>Extensions with toolbar buttons and popups, AI agent link</li></ul>
+<h3>Planned</h3><ul><li>Update notice and one-click update, extension updates</li><li>Phishing and malware warnings</li><li>Full developer tools</li><li>More languages in the browser</li><li>Linux and macOS</li></ul>""", """
+<h3>Gotowe</h3><ul><li>Własny interfejs na Gecko i własny instalator</li><li>Przeciąganie, przypinanie i wyciszanie kart, opcjonalne usypianie</li><li>Okna prywatne, kłódka, uprawnienia stron, blokada reklam i wyskakujących okien</li><li>Widok do czytania, zapis strony, drukowanie do PDF, pobieranie</li><li>Menedżer haseł, podpowiedzi w formularzach, foldery zakładek, import z około 40 przeglądarek</li><li>Motywy (ciemny, jasny, Liquid glass), strona startowa, Ustawienia</li><li>Rozszerzenia z przyciskami na pasku i okienkami, łącze z agentem AI</li></ul>
+<h3>Planowane</h3><ul><li>Powiadomienie o nowej wersji i aktualizacja jednym kliknięciem, aktualizacje rozszerzeń</li><li>Ostrzeżenia przed phishingiem i złośliwym oprogramowaniem</li><li>Pełne narzędzia deweloperskie</li><li>Więcej języków w przeglądarce</li><li>Linux i macOS</li></ul>"""), "roadmap.html")
 
 page("support.html", "Support", sub("Support and contributing", "Wsparcie i współpraca", f"""
 <p>Cold Fox is free and always will be. We do not take donations. The best ways to help cost nothing:</p>
@@ -212,11 +228,11 @@ page("support.html", "Support", sub("Support and contributing", "Wsparcie i wsp�
 <p>Cold Fox jest darmowy i taki zostanie. Nie przyjmujemy wpłat. Najlepsze sposoby pomocy nic nie kosztują:</p>
 <ul><li><b>Zgłaszaj błędy</b> na <a class="tag" href="{GH}/issues">GitHubie</a>.</li><li><b>Tłumacz</b> przeglądarkę i tę stronę na swój język.</li><li><b>Pisz kod</b>: pull requesty są mile widziane.</li><li><b>Pogadaj z nami</b> na <a class="tag" href="{DC}">Discordzie Vexocode</a>.</li></ul>"""), "support.html")
 
-page("privacy.html", "Privacy and changes", sub("Privacy and changes", "Prywatność i zmiany", """
-<h3>Privacy</h3><ul><li>No telemetry. Cold Fox sends nothing about you to us.</li><li>Ads and trackers are blocked by default.</li><li>Default search is DuckDuckGo; you choose on first launch.</li><li>The start page weather sends only the city name you type to open-meteo.com, and only if you turn it on.</li></ul>
-<h3>Changes</h3><p><b>First public version:</b> own interface, sleeping tabs, ad blocking, import, themes, extensions with toolbar buttons, Settings page, installer.</p>""", """
-<h3>Prywatność</h3><ul><li>Bez telemetrii. Cold Fox nie wysyła do nas nic o Tobie.</li><li>Reklamy i śledzenie są domyślnie blokowane.</li><li>Domyślna wyszukiwarka to DuckDuckGo; wybierasz ją przy pierwszym uruchomieniu.</li><li>Pogoda na stronie startowej wysyła tylko wpisaną nazwę miasta do open-meteo.com i tylko jeśli ją włączysz.</li></ul>
-<h3>Zmiany</h3><p><b>Pierwsza publiczna wersja:</b> własny interfejs, usypianie kart, blokada reklam, import, motywy, rozszerzenia z przyciskami na pasku, strona Ustawień, instalator.</p>"""), "privacy.html")
+page("privacy.html", "Privacy and changes", sub("Privacy and changes", "Prywatność i zmiany", f"""
+<h3>Privacy</h3><ul><li>No telemetry and no account. Cold Fox sends us no data about your browsing.</li><li>Ads and trackers are blocked by default.</li><li>Default search is DuckDuckGo; you choose on first launch.</li><li>Private windows keep no history, and drop their cookies and cache when the last one closes.</li><li>The weather widget sends the city you type to open-meteo.com once, then its coordinates for the forecast, and only if you use it.</li><li>When you finish the first-launch setup, a thank-you page on coldfox.pages.dev opens in a tab.</li><li>The engine fetches its own data from Mozilla and the blocking lists from easylist.to. The <a class="tag" href="{GH}#connections-cold-fox-makes-by-itself">full list of connections</a> is on GitHub.</li></ul>
+<h3>Changes</h3><p><b>Coming in the next version:</b> private windows, padlock and certificate card, site permissions, reader view, tab dragging, pinning and muting, bookmark folders, form suggestions, a fuller right-click menu, site isolation and a stronger sandbox. Tab sleeping is now off until you turn it on.</p><p><b>First public version:</b> own interface, sleeping tabs, ad blocking, import, themes, extensions with toolbar buttons, Settings page, installer.</p>""", f"""
+<h3>Prywatność</h3><ul><li>Bez telemetrii i bez konta. Cold Fox nie wysyła do nas żadnych danych o tym, co przeglądasz.</li><li>Reklamy i śledzenie są domyślnie blokowane.</li><li>Domyślna wyszukiwarka to DuckDuckGo; wybierasz ją przy pierwszym uruchomieniu.</li><li>Okna prywatne nie zapisują historii, a ciasteczka i pamięć podręczną usuwają po zamknięciu ostatniego z nich.</li><li>Widżet pogody wysyła wpisane miasto do open-meteo.com raz, a potem jego współrzędne po prognozę, i tylko jeśli z niego korzystasz.</li><li>Po zakończeniu kreatora przy pierwszym uruchomieniu w karcie otwiera się strona z podziękowaniem na coldfox.pages.dev.</li><li>Silnik pobiera swoje dane od Mozilli, a listy blokujące z easylist.to. <a class="tag" href="{GH}#connections-cold-fox-makes-by-itself">Pełny spis połączeń</a> jest na GitHubie.</li></ul>
+<h3>Zmiany</h3><p><b>W następnej wersji:</b> okna prywatne, kłódka i karta certyfikatu, uprawnienia stron, widok do czytania, przeciąganie, przypinanie i wyciszanie kart, foldery zakładek, podpowiedzi w formularzach, pełniejsze menu pod prawym przyciskiem, izolacja stron i mocniejsza piaskownica. Usypianie kart jest teraz wyłączone, dopóki go nie włączysz.</p><p><b>Pierwsza publiczna wersja:</b> własny interfejs, usypianie kart, blokada reklam, import, motywy, rozszerzenia z przyciskami na pasku, strona Ustawień, instalator.</p>"""), "privacy.html")
 
 page("licenses.html", "Licenses", sub("Licenses", "Licencje", f"""
 <p>Cold Fox is licensed under the <b>Mozilla Public License 2.0</b>. Source: <a class="tag" href="{GH}">GitHub</a>.</p>

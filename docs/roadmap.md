@@ -1,41 +1,25 @@
 # Roadmap
 
-## Stage 0: Decisions (done)
-Gecko fork, C++, Windows first. Feature list, palette, fonts and tagline are in `branding/`.
+## Done
 
+- Gecko fork with Cold Fox's own front end in `coldfox/`, built as its own application (Windows).
+- Own name, logo and colours, no Firefox branding; telemetry off, DuckDuckGo by default.
+- Vertical or top tabs: dragging, pinning, muting, optional sleeping.
+- Private windows, padlock and certificate card, site permissions, pop-up and ad blocking.
+- Reader view, save page, print to PDF, downloads, passwords, form suggestions, bookmarks in folders.
+- WebExtensions with toolbar buttons, popups and a memory limit; AI agent link.
+- Content sandbox level 9, site isolation, Mozilla-signed extensions only.
+- Windows installer and first-run setup.
 
-## Stage 1: Toolchain
-- Visual Studio 2022 Build Tools with the C++ workload and Windows SDK.
-- MozillaBuild, then `mach bootstrap`. Details: [`setup-windows.md`](setup-windows.md).
-- Done when `./mach build` finishes on an unmodified tree.
+## Next
 
-## Stage 2: Rebrand build
-- Branding directory `coldfox`, name and placeholder icons, mozconfig.
-- Remove Firefox name and logo everywhere user-visible ([`trademark.md`](trademark.md)).
-- Telemetry off, DuckDuckGo default (patches 01 to 03).
-- Done when a Cold Fox named build runs and about pages show no Firefox branding.
-
-## Stage 3: Memory and speed core
-- Tab sleeping with timeouts and levels, frozen icon (patch 04).
-- Startup profiling and trimming (patch 08).
-- Baseline measurements recorded before and after.
-- Done when 20 idle tabs use clearly less RAM than the upstream build.
-
-## Stage 4: Look
-- Final logo (low-poly ice fox) and assets in `branding/`.
-- Vertical tabs with ice glass, dark and light themes (patch 05).
-
-## Stage 5: Blocking and extensions
-- Native ad and tracker blocking with filter lists (patch 06).
-- Per-extension memory limit and usage list (patch 07).
-
-## Stage 6: Installer and first run
-- Windows installer and first-run wizard (patch 09).
-- Own update channel (patch 10).
-
-## Stage 7: Measure and release
-- Benchmarks: cold start time, RAM with 10 and 50 tabs, Speedometer, page load set.
-- First public release on GitHub, then Linux and macOS ports.
+- Updates (below).
+- Phishing and malware warnings: needs a Safe Browsing key and a warning page
+  ([`setup-windows.md`](setup-windows.md#phishing-and-malware-protection-optional)).
+- Measure again: memory with today's defaults, cold start time, 10 and 50 tabs, Speedometer, a page load set.
+- Faster startup.
+- Translations of the browser's own interface.
+- Linux and macOS.
 
 ## Updates
 

@@ -1,0 +1,109 @@
+[
+ {
+  "name": "Cold Fox",
+  "idle": 185,
+  "tabs": 498,
+  "tabs_cpu": 1.5,
+  "after": 184,
+  "asleep": 186
+ },
+ {
+  "name": "Ungoogled Chromium",
+  "version": "159.0.8154.58",
+  "idle": 119,
+  "tabs": 857,
+  "tabs_cpu": 1.1,
+  "after": 847,
+  "procs": 28
+ },
+ {
+  "name": "Edge",
+  "version": "159.0.4402.72",
+  "idle": 453,
+  "tabs": 890,
+  "tabs_cpu": 0.3,
+  "after": 890,
+  "procs": 29
+ },
+ {
+  "name": "Chrome",
+  "version": "159.0.8154.113",
+  "idle": 208,
+  "tabs": 926,
+  "tabs_cpu": 1.1,
+  "after": 948,
+  "procs": 29
+ },
+ {
+  "name": "Brave",
+  "version": "159.1.101.67",
+  "idle": 171,
+  "tabs": 987,
+  "tabs_cpu": 17.3,
+  "after": 988,
+  "procs": 28
+ },
+ {
+  "name": "Opera",
+  "version": "142.0.6098.45",
+  "idle": 303,
+  "tabs": 1046,
+  "tabs_cpu": 1.7,
+  "after": 1065,
+  "procs": 33
+ },
+ {
+  "name": "Opera GX",
+  "version": "142.0.6098.52",
+  "idle": 282,
+  "tabs": 1141,
+  "tabs_cpu": 4.6,
+  "after": 1155,
+  "procs": 33
+ },
+ {
+  "name": "Vivaldi",
+  "version": "8.3.4191.64",
+  "idle": 353,
+  "tabs": 1256,
+  "tabs_cpu": 11.8,
+  "after": 1238,
+  "procs": 30
+ },
+ {
+  "name": "Firefox",
+  "version": "162.0.1",
+  "idle": 337,
+  "tabs": 1580,
+  "tabs_cpu": 1.1,
+  "after": 1600,
+  "procs": 33
+ },
+ {
+  "name": "Floorp",
+  "version": "162.0.1",
+  "idle": 476,
+  "tabs": 1740,
+  "tabs_cpu": 2,
+  "after": 1711,
+  "procs": 35
+ },
+ {
+  "name": "Zen",
+  "version": "1.27b",
+  "idle": 381,
+  "tabs": 2117,
+  "tabs_cpu": 0.9,
+  "after": 2088,
+  "procs": 40
+ },
+ {
+  "name": "LibreWolf",
+  "version": "146.0.1-1",
+  "idle": 650,
+  "tabs": 3281,
+  "tabs_cpu": 20.9,
+  "after": 2010,
+  "procs": 32
+ }
+]

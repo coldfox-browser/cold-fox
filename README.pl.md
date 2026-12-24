@@ -14,19 +14,49 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 
 ## Co potrafi dziś
 
-- Pionowe karty po lewej, wygląd lodowego szkła, motywy Ciemny / Jasny / Liquid glass.
+**Karty i okna**
+- Pionowe karty po lewej (albo pasek na górze), wygląd lodowego szkła, motywy Auto / Ciemny / Jasny / Liquid glass.
+- Przeciąganie kart, przypinanie, wyciszanie karty, która gra, przywracanie zamkniętych. Strona z niezapisanymi zmianami pyta przed zamknięciem.
+- Okna prywatne (Ctrl+Shift+P): bez historii, a ciasteczka i pamięć podręczna znikają po zamknięciu ostatniego okna prywatnego. Pobrane pliki zostają na dysku.
+- Opcjonalne usypianie kart, domyślnie wyłączone. Karta, która gra dźwięk lub wideo, jest przypięta albo ma wpisany przez Ciebie tekst, sama nie zasypia, a obudzona odzyskuje historię wstecz i dalej, powiększenie i miejsce przewinięcia.
+
+**Strony**
+- Kłódka przy adresie z kartą certyfikatu. Strona ze złym certyfikatem się nie otwiera i nie ma przycisku, żeby to ominąć.
+- O lokalizację, kamerę, mikrofon i powiadomienia przeglądarka najpierw pyta; zapamiętane odpowiedzi są w Ustawieniach.
 - Widok do czytania (F9) dla artykułów: sam tekst, krój i rozmiar czcionki, jasny i ciemny (strona czytnika z samego silnika).
-- Opcjonalne usypianie kart, żeby oszczędzać pamięć, domyślnie wyłączone (około 500 MB przy 20 prawdziwych stronach aktywnych, około 180 MB gdy śpią).
-- Wbudowana blokada reklam i śledzenia, domyślnie DuckDuckGo, bez telemetrii.
-- Własna strona startowa z widżetami, prawdziwa strona Ustawień, kreator przy pierwszym uruchomieniu.
-- Import zakładek, historii i logowań z około 40 przeglądarek.
-- Rozszerzenia Firefoksa: instalacja z addons.mozilla.org, przyciski na pasku z okienkami, limit pamięci na rozszerzenie.
-- Łącze z agentem AI: podłącz agenta, np. Claude (MCP), żeby czytał otwarte strony. Tylko odczyt, lokalnie, domyślnie wyłączone.
-- Własny instalator (Rust, `installer/`).
+- Menu pod prawym przyciskiem, szukanie na stronie, powiększenie, wideo na pełnym ekranie, zapis strony (Ctrl+S), drukowanie do pliku PDF (Ctrl+P).
+- Panel pobierania; pliki trafiają do folderu Pobrane bez okna dialogowego.
+
+**Twoje rzeczy**
+- Zakładki w folderach, kolejność zmieniana przeciąganiem. Pasek adresu podpowiada z zakładek i historii.
+- Zapisane hasła oraz listy pod polami formularzy z zapisanymi logowaniami i tym, co było wpisane wcześniej.
+- Import zakładek i historii z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania. Zapisane hasła nie są importowane.
+- Własna strona startowa z widżetami, prawdziwa strona Ustawień z wyszukiwarką, kreator przy pierwszym uruchomieniu.
+
+**Prywatność i dodatki**
+- Wbudowana blokada reklam i śledzenia (EasyList i EasyPrivacy), blokada wyskakujących okien, domyślnie DuckDuckGo, bez telemetrii.
+- Izolacja stron (osobny proces na każdą witrynę) i piaskownica treści na poziomie Firefoksa dla Windows.
+- Rozszerzenia Firefoksa z addons.mozilla.org, tylko podpisane, z przyciskami na pasku, okienkami i limitem pamięci na rozszerzenie.
+- Łącze z agentem AI: podłącz agenta, np. Claude (MCP), żeby czytał otwarte strony. Tylko odczyt, lokalnie, domyślnie wyłączone. Nie widzi okien prywatnych, a stron z polem hasła nie czyta, dopóki na to nie pozwolisz.
+- Własny instalator (Rust, `installer/`) w 8 językach.
+
+**Czego jeszcze nie ma**
+- Automatycznych aktualizacji, ani przeglądarki, ani rozszerzeń.
+- Ostrzeżeń przed phishingiem i złośliwym oprogramowaniem w wersji zbudowanej bez klucza Google Safe Browsing (zobacz [`docs/setup-windows.md`](docs/setup-windows.md)).
+- Pełnych narzędzi deweloperskich: F12 otwiera małą konsolę i podgląd elementów.
+- Sama przeglądarka mówi tylko po angielsku. Na razie tylko Windows.
+
+## Pamięć
+
+Pomiar z 19 grudnia 2026, 20 prawdziwych stron na Windows 11, starsza wersja: około 500 MB przy najwyżej 3 aktywnych kartach, około 190 MB, gdy spały wszystkie oprócz jednej. Od tamtej pory nie mierzyliśmy ponownie. Usypianie jest teraz domyślnie wyłączone, a każda witryna ma własny proces, więc przy domyślnych ustawieniach zużycie jest większe.
 
 ## Pobieranie
 
 Instalator na Windows: [najnowsze wydanie](https://github.com/coldfox-browser/cold-fox/releases/latest). Strona: https://coldfox.pages.dev. Discord Vexocode: https://dsc.gg/vexocode
+
+## Połączenia
+
+Bez telemetrii i bez konta. Spis tego, z czym Cold Fox łączy się sam, jest w [angielskim README](README.md#connections-cold-fox-makes-by-itself).
 
 ## Budowanie
 
