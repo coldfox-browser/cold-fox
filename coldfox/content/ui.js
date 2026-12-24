@@ -111,11 +111,15 @@ function pinnedTabs() {
 }
 
 // pinned.json holds the pinned tabs of all windows: [{ url, title }].
-function savePinned() {
-  if (!ExtBridge.pinnedReady) {
-    return; // not all of them are back yet
+// closing is the last normal window on its way out: it still counts.
+function savePinned(closing) {
+  // Not from a private window: with every normal one closed it would save an empty list.
+  if (PRIVATE || !ExtBridge.pinnedReady) {
+    return; // ... and not before all of them are back
   }
-  let list = [...Services.wm.getEnumerator("coldfox:main")].flatMap(w => (!w.closed && w.pinnedTabs?.()) || []);
+  // (a window on its way out is already gone from the list of windows)
+  let open = [...Services.wm.getEnumerator("coldfox:main")].filter(w => w !== closing && !w.closed);
+  let list = [...open, ...(closing ? [closing] : [])].flatMap(w => w.pinnedTabs?.() || []);
   let json = JSON.stringify(list);
   if (json !== ExtBridge.pinnedJson) {
     ExtBridge.pinnedJson = json;
@@ -127,6 +131,15 @@ function savePinned() {
 // They come back whatever the start-up setting says. A restored session already holds
 // them, so those are only marked.
 async function restorePinned() {
+  if (PRIVATE) {
+    return; // pinned tabs belong to the normal windows
+  }
+  // A window opened after every other normal one was closed (a private one kept Cold Fox
+  // running) brings them back too, or its empty list would be saved over them.
+  if (ExtBridge.pinnedReady && [...Services.wm.getEnumerator("coldfox:main")].every(w => w === window || w.closed)) {
+    ExtBridge.pinnedReady = false;
+    ExtBridge.pinnedSaved = null;
+  }
   let first = !ExtBridge.pinnedSaved;
   ExtBridge.pinnedSaved ||= IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "pinned.json")).catch(() => []);
   // tabs that other windows of the session are still going to bring back
