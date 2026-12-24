@@ -17,16 +17,45 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 
 ## What it does today
 
-- Vertical tabs on the left, ice-glass look, Dark / Light / Liquid glass themes.
+**Tabs and windows**
+- Vertical tabs on the left (or a strip on top), ice-glass look, Auto / Dark / Light / Liquid glass themes.
+- Drag tabs to reorder them, pin them, mute a tab that plays sound, reopen closed ones. A page with unsaved changes asks before it closes.
+- Private windows (Ctrl+Shift+P): no history, and cookies and cache are dropped when the last private window closes. Downloaded files stay on disk.
+- Optional tab sleeping, off by default. A tab that plays sound or video, is pinned or holds text you typed does not fall asleep by itself, and a woken tab gets its back and forward list, zoom and scroll position back.
+
+**Pages**
+- Padlock by the address with a certificate card. A site with a bad certificate is not opened, and there is no button to go past it.
+- Location, camera, microphone and notifications are asked for first; remembered answers are listed in Settings.
 - Reader view (F9) for articles: clean text, font and size, light and dark (the engine's own reader page).
-- Optional tab sleeping to save memory, off by default (about 500 MB for 20 real sites awake, about 180 MB asleep).
-- Built-in ad and tracker blocking, DuckDuckGo by default, no telemetry.
-- Own start page with widgets, real Settings page, first-run setup wizard.
-- Bookmarks in folders, reordered by dragging.
-- Import of bookmarks, history and logins from about 40 browsers.
-- Firefox WebExtensions: install from addons.mozilla.org, toolbar buttons with popups, per-extension memory limit.
-- AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default.
-- Own installer (Rust, `installer/`).
+- Right-click menu, find in page, zoom, full screen video, save page (Ctrl+S), print to a PDF file (Ctrl+P).
+- Downloads panel; files are saved to your Downloads folder without a dialog.
+
+**Your things**
+- Bookmarks in folders, reordered by dragging. The address bar suggests from bookmarks and history.
+- Saved passwords, and lists under form fields with saved logins and what you typed before.
+- Import of bookmarks and history from about 40 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not imported.
+- Own start page with widgets, real Settings page with search, first-run setup wizard.
+
+**Privacy and add-ons**
+- Built-in ad and tracker blocking (EasyList and EasyPrivacy), pop-up blocking, DuckDuckGo by default, no telemetry.
+- Site isolation (a separate process per site) and a content sandbox at Firefox's Windows level.
+- Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons and popups and a memory limit per extension.
+- AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default. It never sees private windows, and pages with a password field stay hidden unless you allow them.
+- Own installer (Rust, `installer/`) in 8 languages.
+
+**Not there yet**
+- No automatic updates, of the browser or of extensions.
+- No phishing or malware warnings in a build without a Google Safe Browsing key (see [`docs/setup-windows.md`](docs/setup-windows.md)).
+- No full developer tools: F12 opens a small console and element outline.
+- The browser itself speaks English only. Windows only for now.
+
+## Memory
+
+Measured on 19 December 2026 with 20 real sites on Windows 11, on an earlier build: about 500 MB with at most 3 tabs awake, about 190 MB with all but one asleep. It has not been measured again. Tab sleeping is now off by default and every site gets its own process, so today's default settings use more.
+
+## Download
+
+Windows installer: [latest release](https://github.com/coldfox-browser/cold-fox/releases/latest). Website: https://coldfox.pages.dev. Vexocode Discord: https://dsc.gg/vexocode
 
 ## Connections Cold Fox makes by itself
 
@@ -36,15 +65,14 @@ No telemetry and no account. This is what it still connects to without you openi
 | --- | --- | --- |
 | First start, then about once a day | `firefox.settings.services.mozilla.com`, `firefox-settings-attachments.cdn.mozilla.net`, `content-signature-2.cdn.mozilla.net` (all Mozilla) | Data the engine uses, such as tracking protection lists and search engines with their icons, and the signatures proving it comes from Mozilla |
 | First start, then now and then | `location.services.mozilla.com` (Mozilla) | Which country you are in, for regional defaults. Mozilla sees your IP address |
-| First start, and "Update filter lists" | `easylist.to` | The EasyList and EasyPrivacy ad blocking lists |
+| First start, then weekly, and "Update filter lists" | `easylist.to` | The EasyList and EasyPrivacy ad blocking lists |
 | When you finish the setup wizard | `coldfox.pages.dev` | Opens a thank-you page in a tab |
-| Start page with quick links | Sites you bookmarked or visited (up to 10) | Their icons |
 | Weather widget, after you enter a city | `geocoding-api.open-meteo.com`, `api.open-meteo.com` | The city name is looked up once, then its coordinates are sent for the forecast |
 | After your network changes | `firefox-portal-detection.com`, DNS lookups of `example.org` and `cloudflare-dns.com` | The engine checks whether IPv4, IPv6 and DNS work |
 | Opening some HTTPS sites | The site's certificate authority | The engine asks whether the certificate was revoked (OCSP) |
 
 The last two rows come from reading the engine's code and settings, the others were recorded on a fresh
-profile. Extensions you install make their own connections. Cold Fox does not yet check for new versions
+profile. The start page asks no site for anything: quick link icons are saved while you have the page open. Extensions you install make their own connections. Cold Fox does not yet check for new versions
 of itself or of installed extensions; the plan is in [`docs/roadmap.md`](docs/roadmap.md#updates).
 
 ## Layout
@@ -58,9 +86,9 @@ of itself or of installed extensions; the plan is in [`docs/roadmap.md`](docs/ro
 | `mozconfig/` | Build configurations |
 | `scripts/` | PowerShell helpers |
 | `docs/` | Setup, roadmap, patch list, trademark notes |
-| `website/` | Website drafts |
+| `website/` | Website (`site/build.py` writes the pages) |
 
-Tests of the app's own logic run with Node, no build needed: `node --test coldfox/tests/`.
+Tests of the app's own logic run with Node, no build needed: `node --test "coldfox/tests/*.test.mjs"`.
 
 ## Building
 

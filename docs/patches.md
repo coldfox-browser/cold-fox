@@ -1,26 +1,34 @@
-# Planned Gecko patches
+# Gecko patches
 
-Each feature lives in its own patch series under `patches/<id>-<name>/`. Before writing any
-of them, check the current Gecko source: several of these features already exist partly
-upstream and we should extend them rather than duplicate them.
+Cold Fox is a separate application on top of Gecko, so almost everything is new code in
+[`coldfox/`](../coldfox/), not patches to Firefox. `scripts\apply-patches.ps1` applies the patch
+below and copies `coldfox/` into the Gecko tree.
 
-| ID | Feature | Approach | Upstream starting point (verify in source) |
-| --- | --- | --- | --- |
-| 01 | Branding | Own `browser/branding/coldfox/` (name, icons, about page, installer strings), remove Firefox name and logo | `browser/branding/unofficial`, `--with-branding` |
-| 02 | Telemetry off | Build flags and prefs: no telemetry, no studies, no Pocket, no sponsored tiles, no crash upload by default | `MOZ_TELEMETRY_REPORTING`, `toolkit/components/telemetry`, `browser/app/profile/firefox.js` |
-| 03 | Default search | DuckDuckGo default, other engines offered on first run | `toolkit/components/search`, search config |
-| 04 | Tab sleeping | Time-based discard of inactive tabs (levels: aggressive / balanced / gentle), frozen tab icon with ice effect, thaw on click, never discard playing audio, pinned or in-use tabs | `browser/components/tabbrowser/TabUnloader*`, `browser.tabs.unloadOnLowMemory`, tab discard API |
-| 05 | Vertical tabs, ice glass | Left tab strip, translucent "frosted" background tuned to cost little GPU and RAM, light and dark themes | Firefox's vertical tabs sidebar, `browser/themes`, `-moz-appearance` / backdrop effects |
-| 06 | Ad and tracker blocking | Native filter engine inside the network layer (C++), bundled filter lists, per-site toggle | URL classifier and Enhanced Tracking Protection (`toolkit/components/url-classifier`), `nsIContentPolicy` / channel blocking |
-| 07 | Extension memory limit | Per-extension process memory budget, user-visible usage list, extensions sleep together with their tab where possible | `toolkit/components/extensions`, extension process (`extension` content process type), process memory reporters |
-| 08 | Fast startup | Profile startup, lazy-load UI modules, trim `omni.ja`, defer session restore and first-run work, prelaunch the content process | `browser/components/BrowserGlue`, startup cache, `about:startup` and the Gecko profiler |
-| 09 | First-run installer | Windows installer (NSIS/WiX) plus first-run wizard: import from Firefox/Chrome, theme, sleep level, default browser | `browser/installer/windows`, `browser/components/migration`, `browser/components/shell` |
-| 10 | Updates | Own update server and channel, signed builds | `toolkit/mozapps/update`, release automation |
+`patches/0001-gecko-integration.patch` changes a few build files:
+
+| File | Why |
+| --- | --- |
+| `build/moz.configure/toolchain.configure` | Accept `coldfox` as a build project, like `browser` |
+| `services/settings/dumps/`, `services/settings/static-dumps/` | Package the engine's bundled settings data for `coldfox` too |
+| `toolkit/library/moz.build` | Link `propsys` on Windows, needed for UI Automation text support |
+
+## Where each feature lives
+
+| Feature | Code |
+| --- | --- |
+| Window, tabs, address bar, sleeping | `coldfox/content/main.js`, `ui.js` |
+| Ad and tracker blocking | `coldfox/components/AdBlock*.sys.mjs` |
+| Extensions and their memory limit | `coldfox/components/Ext*.sys.mjs`, `coldfox/content/ext-coldfox*` |
+| Settings and first-run setup | `coldfox/content/prefs.js`, `settings.js` |
+| Private windows, permissions, padlock, reader view | `coldfox/content/private.js`, `permissions.js`, `security.js`, `reader.js` |
+| Passwords and form lists | `coldfox/content/passwords.js`, `formpopup.js` |
+| AI agent link | `coldfox/content/agent.js`, `coldfox/components/Agent*.sys.mjs` |
+| Default preferences | `coldfox/app/profile/coldfox.js` |
+| Branding | `coldfox/branding/` |
+| Installer | `installer/` |
 
 ## Rules
 
-- One feature per series, small commits, each patch builds on its own.
-- Keep patches rebase-friendly: put new code in new files where possible, keep edits to
-  upstream files minimal.
+- Put new code in `coldfox/`; keep edits to upstream files minimal so they survive a new Gecko version.
 - Prefer prefs and build flags over code changes when they are enough.
-- Every performance claim needs a measurement (see `docs/roadmap.md`, stage 7).
+- Every performance claim needs a measurement (see [`roadmap.md`](roadmap.md)).
