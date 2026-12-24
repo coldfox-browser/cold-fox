@@ -94,7 +94,9 @@ async function resolveInput(text) {
       return "http://" + text;
     }
     if (DOMAIN.test(text) && hasRealEnding(text)) {
-      return "https://" + text;
+      // With HTTPS-Only on the engine does the upgrade itself, so a site without https
+      // gets the warning page with a way on, not a dead end.
+      return (Services.prefs?.getBoolPref("dom.security.https_only_mode", false) ? "http://" : "https://") + text;
     }
   }
   return searchUrl(text);
@@ -386,6 +388,7 @@ function makeListener(tab) {
     onLocationChange(webProgress, request, location, flags) {
       if (webProgress.isTopLevel && tab.browser) {
         tab.url = location.spec;
+        ColdFoxSecurity.locationChanged(tab, location.spec);
         ExtBridge.emitTab("updated", tab, {
           url: location.spec,
           sameDocument: !!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT),

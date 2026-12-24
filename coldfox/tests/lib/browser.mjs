@@ -509,7 +509,7 @@ class Window {
       ColdFoxDownloads: { init: async () => {}, toggle: nothing },
       ColdFoxPasswords: quiet,
       ColdFoxDialogs: { sync: nothing, has: b => !!b.dialog },
-      ColdFoxSecurity: { covers: () => false, problem: () => null, render: nothing },
+      ColdFoxSecurity: { covers: () => false, problem: () => null, render: nothing, locationChanged: nothing },
       ColdFoxReader: { init: nothing, render: nothing, pageUrl: url => url },
       ColdFoxFullscreen: { leave: nothing },
       leaveFullScreen: nothing,

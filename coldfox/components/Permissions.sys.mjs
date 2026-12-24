@@ -18,7 +18,10 @@ const refused = new WeakMap();
 const capturing = new WeakSet();
 
 export const ColdFoxPermissions = {
-  LABELS: { geo: "Location", camera: "Camera", microphone: "Microphone", "desktop-notification": "Notifications" },
+  // The last two are not asked through the bar: autoplay is allowed from the padlock's
+  // card, plain http from the engine's HTTPS-Only warning.
+  LABELS: { geo: "Location", camera: "Camera", microphone: "Microphone", "desktop-notification": "Notifications",
+    "autoplay-media": "Autoplay", "https-only-load-insecure": "Plain http" },
 
   initialized: false,
 
