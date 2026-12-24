@@ -531,7 +531,7 @@ function initChrome(urls) {
     }
   };
   $("star").addEventListener("click", () => {
-    if (selected && !selected.url.startsWith("chrome://")) {
+    if (selected && canBookmark(selected.url)) {
       ColdFoxStore.toggleBookmark(selected.title, selected.url);
       renderStar();
       renderBookmarks();
@@ -561,6 +561,11 @@ function renderShield() {
   }
   $("shield").toggleAttribute("off", !AdBlock.enabled);
   $("shield").title = AdBlock.enabled ? n + " ads and trackers blocked on this page" : "Ad blocking is off";
+}
+
+// The browser's own pages cannot be bookmarked. One saved earlier can still be removed.
+function canBookmark(url) {
+  return !/^(chrome|coldfox|about|resource):/.test(url) || ColdFoxStore.isBookmarked(url);
 }
 
 function renderStar() {

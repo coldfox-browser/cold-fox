@@ -249,7 +249,7 @@ function tabMenu(tab, e) {
         sleep(tab);
       }
     } },
-    { label: ColdFoxStore.isBookmarked(tab.url) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", action: () => {
+    { label: ColdFoxStore.isBookmarked(tab.url) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", disabled: !canBookmark(tab.url), action: () => {
       ColdFoxStore.toggleBookmark(tab.title, tab.url);
       renderStar();
       renderBookmarks();
