@@ -4,9 +4,13 @@
 
 const MAX_TEXT = 40000;
 
+// "Show password" turns the field into a text field; the engine remembers what it was, and
+// the autocomplete hint covers a field that is already shown when the page loads.
+const isPasswordField = el => el.hasBeenTypePassword || /password/i.test(el.getAttribute("autocomplete") || "");
+
 // Also looks inside web components, where many login forms live.
 function hasPasswordField(root) {
-  if (root.querySelector('input[type="password"]')) {
+  if ([...root.querySelectorAll("input")].some(isPasswordField)) {
     return true;
   }
   for (let el of root.querySelectorAll("*")) {

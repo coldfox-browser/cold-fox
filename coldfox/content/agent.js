@@ -180,9 +180,14 @@ const ColdFoxAgent = {
         } catch (e) {
           throw new Error("actor: " + e.message + " remoteType=" + tab.browser.remoteType + " uri=" + wg.documentURI?.spec);
         }
-        let data = await actor.sendQuery("read", { allowSensitive: Services.prefs.getBoolPref(PREF_AGENT_SENSITIVE, false) });
+        let allowSensitive = Services.prefs.getBoolPref(PREF_AGENT_SENSITIVE, false);
+        let data = await actor.sendQuery("read", { allowSensitive });
         if (!data) {
           throw new Error("the page did not answer");
+        }
+        // A password field in a frame hides the page too, as it does for screenshots.
+        if (!allowSensitive && !data.sensitive && (await this.hasPasswordField(wg))) {
+          data = { url: data.url, title: data.title, sensitive: true };
         }
         if (data.sensitive && !data.text) {
           data.note = "This page has a password field, so its content is hidden. You can allow this in Cold Fox Settings, AI agent.";
