@@ -16,6 +16,23 @@ if (PRIVATE) {
   document.documentElement.setAttribute("private", "");
 }
 
+// The engine takes a private session to be over when its last private page is gone: it then
+// drops the cookies, cancels the running downloads and takes them off the list. The start
+// page and Settings have no page behind them, so a download typed there (its tab goes back
+// to the start page) never started. Each private window therefore keeps one blank page of
+// its own, and the session ends when the last private window closes.
+function keepPrivateSession() {
+  let keeper = document.createXULElement("browser");
+  keeper.id = "private-keeper";
+  keeper.setAttribute("type", "content"); // only content pages count
+  keeper.hidden = true;
+  // not remote, to cost no process: its load events must not look like the window's own
+  for (let type of ["DOMContentLoaded", "load", "pageshow"]) {
+    keeper.addEventListener(type, e => e.stopPropagation());
+  }
+  document.documentElement.append(keeper);
+}
+
 function openPrivateWindow() {
   // not while the first-run setup is still up
   if (Services.prefs.getBoolPref("coldfox.setup.done", false)) {
