@@ -807,7 +807,11 @@ async function sleepByHand(tab, next) {
     showToast("Kept awake: this page has unsaved typing");
   } else if (tabs.includes(tab)) {
     if (tab === selected) {
-      selectTab(next);
+      // the neighbour may have been closed while the page was answering
+      let to = tabs.includes(next) ? next : tabs.find(t => t !== tab);
+      if (to) {
+        selectTab(to);
+      }
     }
     if (tab !== selected) {
       tab.pageScroll = page?.scroll;

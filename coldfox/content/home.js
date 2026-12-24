@@ -71,11 +71,13 @@ const Home = {
       } catch (e) {
         continue;
       }
-      if (seen.has(u.host)) {
+      // Bookmarked files and data: pages have no site name: no tile, and no letter for one.
+      let host = u.host.replace(/^www\./, "");
+      if (!host || seen.has(u.host)) {
         continue;
       }
       seen.add(u.host);
-      out.push({ url: it.url, host: u.host.replace(/^www\./, "") });
+      out.push({ url: it.url, host });
       if (out.length >= 10) {
         break;
       }
