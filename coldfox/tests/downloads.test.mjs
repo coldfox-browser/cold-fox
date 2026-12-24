@@ -59,6 +59,10 @@ const download = (state = running, name = "file.zip") => ({
   async start() {
     this.starts++;
   },
+  finalized: false,
+  async finalize(removePartialData) {
+    this.finalized = removePartialData;
+  },
   ...state,
 });
 
@@ -223,6 +227,19 @@ test("removing the last download takes the button away", async () => {
   assert.equal(win.rows().length, 1);
   win.press(win.rows()[0], "\u00d7");
   assert.equal(win.$("dl-btn").hidden, true);
+});
+
+test("taking an unfinished download off the list removes what it had saved", async () => {
+  for (let [state, removes] of [[{ ...canceled, hasPartialData: true }, true], [{ stopped: true, succeeded: false, error: {} }, true], [done, false], [running, false]]) {
+    let win = await open(engine());
+    let d = download(state);
+    await win.list.add(d);
+    win.downloads.open();
+    win.press(win.rows()[0], "\u00d7");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(win.list.downloads.length, 0);
+    assert.equal(d.finalized, removes, JSON.stringify(state));
+  }
 });
 
 test("a closed window is no longer told about downloads", async () => {
