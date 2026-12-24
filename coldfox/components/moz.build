@@ -9,6 +9,7 @@ EXTRA_JS_MODULES += [
 ]
 
 XPCOM_MANIFESTS += ["components.conf"]
+EXTRA_COMPONENTS += ["extensions-coldfox.manifest"]
 EXTRA_JS_MODULES += [
     "AdBlock.sys.mjs",
     "AdBlockChild.sys.mjs",
@@ -26,11 +27,13 @@ EXTRA_JS_MODULES += [
     "DownloadDialog.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
+    "ExtMenus.sys.mjs",
     "PasswordPrompter.sys.mjs",
     "Permissions.sys.mjs",
     "PermissionsChild.sys.mjs",
     "PermissionsParent.sys.mjs",
     "SafeFile.sys.mjs",
+    "SiteZoom.sys.mjs",
     "SpellCheck.sys.mjs",
     "Store.sys.mjs",
 ]

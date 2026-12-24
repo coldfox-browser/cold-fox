@@ -16,6 +16,14 @@ const RETRY_MS = 5000;
 const DAY_MS = 86400000;
 // The same page again this soon (a reload, a jump within it) is still the same visit.
 const REVISIT_MS = 30000;
+const HISTORY_MAX = 50000;
+// A page chooses its title and, within the site, its address, both as long as it likes.
+// The same limits as in Firefox.
+const TITLE_MAX = 4096;
+const URL_MAX = 65536;
+// A long history takes a while to write out, so it is not written after every page.
+const BIG_HISTORY = 5000;
+const BIG_SAVE_MS = 10000;
 
 // New objects made here: entries must outlive the window that handed them over.
 const entry = it => ({ ...it });
@@ -45,15 +53,26 @@ function startsWord(text, term) {
 // The words of what was typed.
 const terms = query => query.toLowerCase().split(/\s+/).filter(Boolean);
 
+// What is searched of an entry, made once: a long history is searched on every key.
+const texts = new WeakMap();
+function textOf(it) {
+  let text = texts.get(it);
+  if (!text || text.title !== it.title || text.url !== it.url) {
+    let address = readable(it.url || "").toLowerCase();
+    // a saved file may hold anything as a title
+    text = { title: it.title, url: it.url, name: String(it.title || "").toLowerCase(), address, short: bare(address) };
+    texts.set(it, text);
+  }
+  return text;
+}
+
 // How well a page fits: 0 when a word is in neither its title nor its address. Best is
 // the start of the address, then the start of a word, last the middle of one.
-function fit(words, title, url) {
-  let name = String(title || "").toLowerCase(); // a saved file may hold anything
-  let address = readable(url || "").toLowerCase();
-  let short = bare(address);
+function fit(words, it) {
+  let { name, address, short } = textOf(it);
   let total = 0;
   for (let word of words) {
-    let site = bare(word);
+    let site = word.includes("/") || word.startsWith("www.") ? bare(word) : word;
     if (site && short.startsWith(site)) {
       total += 10;
     } else if (startsWord(name, word)) {
@@ -88,6 +107,7 @@ export const ColdFoxStore = {
   _unread: new Set(), // kinds whose file must be read before it may be written
   _purge: new Set(), // kinds whose leftover copies hold entries that were cleared
   _loading: null,
+  _removals: [], // what was deleted from history before its file could be read
 
   _path(name) {
     return PathUtils.join(PathUtils.profileDir, name);
@@ -138,6 +158,10 @@ export const ColdFoxStore = {
           }
           // Not when history was cleared while we were reading.
           if (this._unread.delete(kind)) {
+            if (kind === "history") {
+              saved = saved.filter(it => !this._removals.some(match => match(it)));
+              this._removals = [];
+            }
             this._add(kind, saved);
           }
         }
@@ -171,7 +195,7 @@ export const ColdFoxStore = {
 
   // A timer already waiting is left alone: restarting it on every change would
   // put the write off for as long as pages keep being visited.
-  _save(kind, delay = SAVE_MS) {
+  _save(kind, delay = kind === "history" && this.history.length > BIG_HISTORY ? BIG_SAVE_MS : SAVE_MS) {
     if (!this._timers.has(kind)) {
       this._timers.set(kind, setTimeout(() => this._write(kind), delay));
     }
@@ -319,18 +343,21 @@ export const ColdFoxStore = {
 
   clearHistory() {
     this.history = [];
+    this._removals = [];
+    clearTimeout(this._timers.get("history"));
+    this._timers.delete("history"); // a long save delay must not put this off
     this._unread.delete("history"); // what is saved has to go, read or not
     this._purge.add("history");
     this._save("history");
   },
 
   recordVisit(url, title) {
-    if (!/^https?:/i.test(url)) {
+    if (!/^https?:/i.test(url) || url.length > URL_MAX) {
       return;
     }
     let i = this.history.findIndex(h => h.url === url);
     let visit = i >= 0 ? this.history.splice(i, 1)[0] : { url };
-    visit.title = title || visit.title || url;
+    visit.title = this.cutTitle(title || visit.title || url);
     let now = Date.now();
     if (i < 0) {
       visit.visits = 1;
@@ -339,10 +366,57 @@ export const ColdFoxStore = {
     }
     visit.time = now;
     this.history.unshift(visit);
-    if (this.history.length > 5000) {
-      this.history.length = 5000;
+    if (this.history.length > HISTORY_MAX) {
+      this.history.length = HISTORY_MAX;
     }
     this._save("history");
+  },
+
+  cutTitle(title) {
+    return title.slice(0, TITLE_MAX);
+  },
+
+  // The visits whose title or address holds every word typed, newest first.
+  findHistory(query) {
+    let words = terms(query);
+    if (!words.length) {
+      return this.history.slice();
+    }
+    return this.history.filter(it => {
+      let { name, address } = textOf(it);
+      return words.every(word => name.includes(word) || address.includes(word));
+    });
+  },
+
+  // The site of an address, as history is deleted by it: "" for none.
+  siteOf(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch (e) {
+      return "";
+    }
+  },
+
+  // True for an address on this site or on a part of it (mail.example.com of example.com).
+  onSite(url, site) {
+    let host = this.siteOf(url);
+    return !!site && (host === site || host.endsWith("." + site));
+  },
+
+  // Removes the visits `match` says yes to, and returns them. Written at once, and the
+  // copies put aside of the file go too: they hold what was just deleted.
+  removeHistory(match) {
+    let removed = [];
+    this.history = this.history.filter(it => !match(it) || (removed.push(it), false));
+    let unread = this._unread.has("history");
+    if (unread) {
+      this._removals.push(match); // and from what is saved, once it can be read
+    }
+    if (removed.length || unread) {
+      this._purge.add("history");
+      this._write("history");
+    }
+    return removed;
   },
 
   // Merge imported entries, skipping addresses we already have.
@@ -369,7 +443,7 @@ export const ColdFoxStore = {
     }
     if (kind === "history") {
       this.history.sort((a, b) => (b.time || 0) - (a.time || 0));
-      this.history.length = Math.min(this.history.length, 5000);
+      this.history.length = Math.min(this.history.length, HISTORY_MAX);
     }
     return added;
   },
@@ -391,26 +465,39 @@ export const ColdFoxStore = {
       }
       return map;
     };
-    let tabs = first(open), marks = first(this.bookmarks), visits = first(this.history);
+    let tabs = first(open), marks = first(this.bookmarks);
     let fits = new Map(); // url -> how well it fits, by its best title
-    for (let list of [tabs, marks, visits]) {
-      for (let [url, it] of list) {
-        let score = fit(words, it.title, url);
-        if (score > (fits.get(url) || 0)) {
-          fits.set(url, score);
-        }
+    const rate = it => {
+      let score = it.url ? fit(words, it) : 0;
+      if (score > (fits.get(it.url) || 0)) {
+        fits.set(it.url, score);
+      }
+    };
+    for (let list of [tabs, marks]) {
+      list.forEach(rate);
+    }
+    this.history.forEach(rate);
+    let visits = new Map(); // of the pages that fit: the newest first
+    for (let it of this.history) {
+      if (fits.has(it.url) && !visits.has(it.url)) {
+        visits.set(it.url, it);
       }
     }
     let now = Date.now();
-    return [...fits].map(([url, match]) => {
+    let best = []; // sorted, never longer than the limit
+    for (let [url, match] of fits) {
       let tab = tabs.get(url), mark = marks.get(url), visit = visits.get(url);
-      let kind = tab ? "tab" : mark ? "bookmark" : "history";
       let score = 2 * match + habit(visit, now) + (mark ? 5 : 0) + (tab ? 8 : 0);
-      return { kind, title: (tab || mark || visit).title || url, url, tab, score };
-    })
-      .sort((a, b) => b.score - a.score) // ties stay as they were: tabs, bookmarks, the newest
-      .slice(0, limit)
-      .map(({ score, ...it }) => it);
+      // ties stay as they were: tabs, bookmarks, the newest
+      if (best.length === limit && score <= best[limit - 1].score) {
+        continue;
+      }
+      let at = best.findIndex(row => row.score < score);
+      let kind = tab ? "tab" : mark ? "bookmark" : "history";
+      best.splice(at < 0 ? best.length : at, 0, { kind, title: (tab || mark || visit).title || url, url, tab, score });
+      best.length = Math.min(best.length, limit);
+    }
+    return best.map(({ score, ...it }) => it);
   },
 
   // The entries of a list ({ title, url }) that fit what was typed, the best first and
@@ -420,7 +507,7 @@ export const ColdFoxStore = {
     if (!words.length) {
       return [...list];
     }
-    return list.map(it => [fit(words, it.title, it.url), it])
+    return list.map(it => [fit(words, it), it])
       .filter(([score]) => score)
       .sort((a, b) => b[0] - a[0])
       .map(([, it]) => it);

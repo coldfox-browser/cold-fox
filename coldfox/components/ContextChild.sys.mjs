@@ -65,6 +65,7 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       linkText: (link?.textContent || "").trim().slice(0, 120),
       imageURL: img?.currentSrc || img?.src || "",
       editable,
+      password: tag === "input" && t.type === "password",
       selection: (win.getSelection()?.toString() || "").trim().slice(0, 500),
       imageReady: !!(img?.complete && img.naturalWidth),
       media: media && {
@@ -223,6 +224,18 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       return {
         edited: [...this.touched].some(f => this.holdsEdit(f)),
         scroll: [win.scrollX, win.scrollY],
+      };
+    }
+    if (name === "pageSize") {
+      // For a screenshot of the whole page, in the page's own pixels.
+      let win = this.contentWindow;
+      let doc = this.document;
+      let root = (doc.compatMode === "BackCompat" && doc.body) || doc.documentElement;
+      return {
+        x: win.scrollMinX,
+        y: win.scrollMinY,
+        width: (root?.clientWidth || win.innerWidth) + win.scrollMaxX - win.scrollMinX,
+        height: (root?.clientHeight || win.innerHeight) + win.scrollMaxY - win.scrollMinY,
       };
     }
     if (name === "scroll") {

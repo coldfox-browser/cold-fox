@@ -1,0 +1,7 @@
+# Cold Fox's own glue for the WebExtension machinery. Declared here, not added from a
+# module: after a restart the engine starts installed extensions before any of Cold Fox's
+# code has run, and reads these only once.
+category webextension-modules coldfox chrome://coldfox/content/ext-coldfox.json
+
+category webextension-scripts c-coldfox chrome://coldfox/content/ext-coldfox.js
+category webextension-scripts-addon coldfox chrome://coldfox/content/ext-coldfox-child.js

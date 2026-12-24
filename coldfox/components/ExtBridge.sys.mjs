@@ -18,6 +18,10 @@ export const ExtBridge = {
   },
   // Extension id -> browserAction API instance (see ext-coldfox-action.js).
   actions: new Map(),
+  // Extension id -> right-click entries of that extension (see ext-coldfox-menus.js).
+  menus: new Map(),
+  // Extension id -> the keyboard shortcuts it asked for (see ext-coldfox-commands.js).
+  commands: new Map(),
   // Restoring a session (see main.js): tabs of the windows that are still opening.
   restoreQueue: [],
   // pinned.json, read once for all windows. Read here: a promise made in a window would keep
@@ -77,6 +81,14 @@ export const ExtBridge = {
   forgetClosed() {
     for (let closed of this.closedTabs.splice(0)) {
       closed.taken = true;
+    }
+  },
+
+  // Pages deleted from history: the closed tabs that showed them go too.
+  forgetClosedWhere(match) {
+    for (let closed of this.closedTabs.filter(match)) {
+      closed.taken = true;
+      this.dropClosed(closed);
     }
   },
 

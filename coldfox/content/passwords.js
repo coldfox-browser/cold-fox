@@ -117,3 +117,285 @@ const ColdFoxPasswords = {
     return Services.logins.getAllLogins();
   },
 };
+
+// ---------- Settings > Passwords ----------
+// The saved passwords: search, show, copy, change, remove, and CSV export and import.
+// Showing, copying, changing and exporting ask for the Windows sign-in first, with the
+// engine's own prompt; as in Firefox it then holds for five minutes, except for export.
+// Nothing here may write a password or a username to the console.
+
+const SIGN_IN_HOLDS_MS = 5 * 60 * 1000;
+
+const EXPORT_WARNING = "The file will hold every saved password as readable text. Anyone, and any program, " +
+  "that can open it can sign in as you. Keep it only as long as you need it, then delete it.";
+
+const IMPORT_ERRORS = {
+  FILE_FORMAT_ERROR: "That file is not a password list. It needs the columns url, username and password.",
+  CONFLICTING_VALUES_ERROR: "That file names the same column twice, so nothing was imported.",
+  FILE_PERMISSIONS_ERROR: "That file could not be read.",
+};
+
+var ColdFoxPasswordPage = {
+  unlockedUntil: 0,
+
+  async verify(reason, again = false) {
+    if (!again && Date.now() < this.unlockedUntil) {
+      return true;
+    }
+    const { OSKeyStore } = ChromeUtils.importESModule("resource://gre/modules/OSKeyStore.sys.mjs");
+    // false: only ask, do not put a key into the Windows credential store.
+    let { authenticated } = await OSKeyStore.ensureLoggedIn(reason, "Cold Fox", window, false);
+    if (authenticated) {
+      this.unlockedUntil = Date.now() + SIGN_IN_HOLDS_MS;
+    }
+    return authenticated;
+  },
+
+  // Resolves to the chosen path, or null when the person cancels.
+  pickFile(save, title) {
+    let picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window.browsingContext, title, save ? Ci.nsIFilePicker.modeSave : Ci.nsIFilePicker.modeOpen);
+    picker.appendFilter("CSV files (*.csv)", "*.csv");
+    if (save) {
+      picker.defaultString = "passwords.csv";
+      picker.defaultExtension = "csv";
+    }
+    return new Promise(done => picker.open(r => done(r === Ci.nsIFilePicker.returnCancel ? null : picker.file.path)));
+  },
+
+  // Excluded from the clipboard history and cloud clipboard of Windows.
+  copy(text) {
+    Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper)
+      .copyString(text, null, Ci.nsIClipboardHelper.Sensitive);
+  },
+
+  // One list for the Settings page: { node, refresh }.
+  build() {
+    let logins = [];
+    let shown = new Set(); // guids of the passwords on screen
+    let edit = null; // the row being changed: { guid, username, password, error }
+    let removing = null; // guid of the row asked "really?"
+
+    const idOf = l => l.QueryInterface(Ci.nsILoginMetaInfo).guid;
+    const hostOf = l => l.origin.replace(/^https?:\/\//, "");
+    const button = (text, onClick, attrs = {}) => {
+      let b = el("button", { type: "button", class: "pbtn", text, ...attrs });
+      b.addEventListener("click", () => run(onClick));
+      return b;
+    };
+    // The error itself is not logged: it could carry what was being saved.
+    const run = async fn => {
+      try {
+        await fn();
+      } catch (e) {
+        console.error("Saved passwords: " + (e?.name || "error"));
+        note.textContent = "That did not work.";
+      }
+    };
+
+    let search = el("input", { type: "search", class: "pinput pwsearch", placeholder: "Search by site or username", "aria-label": "Search saved passwords", spellcheck: "false" });
+    let list = el("div", { class: "pwlist" });
+    let note = el("span", { class: "pwnote", role: "status" });
+
+    const draw = () => {
+      let query = search.value.trim().toLowerCase();
+      let found = logins.filter(l => (hostOf(l) + "\n" + l.username).toLowerCase().includes(query));
+      let restore = ColdFoxA11y.keepFocus(list);
+      list.replaceChildren(...found.map(row));
+      if (!found.length) {
+        list.append(el("span", { class: "pwnote", text: logins.length ? "No saved password matches." : "No saved passwords yet." }));
+      }
+      search.hidden = !logins.length;
+      exporting.disabled = !logins.length;
+      restore();
+    };
+
+    const reload = async () => {
+      let all = await Services.logins.getAllLogins();
+      logins = all.sort((a, b) => hostOf(a).localeCompare(hostOf(b)) || a.username.localeCompare(b.username));
+      draw();
+    };
+
+    const row = l => {
+      let guid = idOf(l);
+      if (edit?.guid === guid) {
+        return editRow(l);
+      }
+      let who = (l.username || "no username") + " on " + hostOf(l);
+      let action = (key, text, label, fn) => button(text, () => {
+        if (key !== "remove") {
+          removing = null;
+        }
+        note.textContent = "";
+        return fn();
+      }, { class: "pbtn pwbtn", "data-key": guid + ":" + key, "aria-label": label });
+      let visible = shown.has(guid);
+      let asked = removing === guid;
+      return el("div", { class: "pwrow" },
+        el("div", { class: "pwwho" },
+          el("b", { text: hostOf(l) }),
+          el("span", { text: l.username || "(no username)" }),
+          ...(visible ? [el("code", { class: "pwsecret", text: l.password })] : [])),
+        el("div", { class: "pwact" },
+          action("show", visible ? "Hide" : "Show", (visible ? "Hide" : "Show") + " the password for " + who, async () => {
+            if (!shown.delete(guid)) {
+              if (!await this.verify("To show a saved password, Cold Fox needs your Windows sign-in.")) {
+                return;
+              }
+              shown.add(guid);
+            }
+            draw();
+          }),
+          action("copy", "Copy", "Copy the password for " + who, async () => {
+            if (await this.verify("To copy a saved password, Cold Fox needs your Windows sign-in.")) {
+              this.copy(l.password);
+              note.textContent = "Password copied.";
+            }
+          }),
+          action("edit", "Edit", "Change the password for " + who, async () => {
+            if (await this.verify("To change a saved password, Cold Fox needs your Windows sign-in.")) {
+              edit = { guid, username: l.username, password: l.password, error: "" };
+              draw();
+              list.querySelector(".pwname")?.focus();
+            }
+          }),
+          action("remove", asked ? "Really remove?" : "Remove", (asked ? "Confirm removing" : "Remove") + " the password for " + who, async () => {
+            if (!asked) {
+              removing = guid;
+              draw();
+              return;
+            }
+            removing = null;
+            shown.delete(guid);
+            await Services.logins.removeLoginAsync(l);
+            note.textContent = "Password removed.";
+            await reload();
+          })));
+    };
+
+    const editRow = l => {
+      let field = (key, label, cls) => {
+        let input = el("input", { type: "text", class: "pinput " + cls, "aria-label": label, spellcheck: "false", autocomplete: "off", "data-key": edit.guid + ":" + key });
+        input.value = edit[key];
+        input.addEventListener("input", () => (edit[key] = input.value));
+        input.addEventListener("keydown", e => {
+          if ((e.key === "Enter" && !e.isComposing) || e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            run(e.key === "Enter" ? save : cancel);
+          }
+        });
+        return input;
+      };
+      const cancel = () => {
+        edit = null;
+        draw();
+      };
+      const save = async () => {
+        if (!edit.password) {
+          edit.error = "The password cannot be empty.";
+          draw();
+          return;
+        }
+        let changed = l.clone();
+        changed.username = edit.username;
+        changed.password = edit.password;
+        try {
+          await Services.logins.modifyLoginAsync(l, changed);
+        } catch (e) {
+          edit.error = /already exists/.test(e.message) ? "Another password for this site has that username." : "Could not save the change.";
+          draw();
+          return;
+        }
+        edit = null;
+        note.textContent = "Password updated.";
+        await reload();
+      };
+      return el("div", { class: "pwrow pwedit" },
+        el("b", { text: hostOf(l) }),
+        el("div", { class: "pwfields" },
+          field("username", "Username for " + hostOf(l), "pwname"),
+          field("password", "Password for " + hostOf(l), "pwpass"),
+          button("Save", save, { class: "pbtn primary pwbtn pwsave", "data-key": edit.guid + ":save" }),
+          button("Cancel", cancel, { class: "pbtn pwbtn pwcancel", "data-key": edit.guid + ":cancel" })),
+        ...(edit.error ? [el("span", { class: "pwerror", role: "alert", text: edit.error })] : []));
+    };
+
+    // Export: the warning first, then the Windows sign-in, then where to save.
+    let warning;
+    let exporting = button("Export to CSV...", () => {
+      note.textContent = "";
+      warning.hidden = false;
+      warning.querySelector(".pwexportgo").focus();
+    }, { class: "pbtn pwexport" });
+    warning = el("div", { class: "pwwarn", role: "group", "aria-label": "Export passwords" },
+      el("p", { text: EXPORT_WARNING }),
+      el("div", { class: "prow-inline" },
+        button("Save the file...", async () => {
+          if (!await this.verify("To export your passwords, Cold Fox needs your Windows sign-in.", true)) {
+            return;
+          }
+          let path = await this.pickFile(true, "Export passwords");
+          if (!path) {
+            return;
+          }
+          warning.hidden = true;
+          const { LoginExport } = ChromeUtils.importESModule("resource://gre/modules/LoginExport.sys.mjs");
+          try {
+            await LoginExport.exportAsCSV(path);
+          } catch (e) {
+            note.textContent = "Could not write that file.";
+            return;
+          }
+          note.textContent = "Passwords exported. Delete the file when you no longer need it.";
+        }, { class: "pbtn primary pwexportgo" }),
+        button("Cancel", () => (warning.hidden = true), { class: "pbtn pwexportno" })));
+    warning.hidden = true;
+
+    // Import: the engine reads the CSV files of Chrome, Edge and Firefox.
+    let importing = button("Import from CSV...", async () => {
+      warning.hidden = true;
+      let path = await this.pickFile(false, "Import passwords");
+      if (!path) {
+        return;
+      }
+      note.textContent = "Importing...";
+      importing.disabled = true;
+      const { LoginCSVImport } = ChromeUtils.importESModule("resource://gre/modules/LoginCSVImport.sys.mjs");
+      try {
+        let report = await LoginCSVImport.importFromCSV(path);
+        let count = result => report.filter(r => r.result === result).length;
+        let added = count("added"), updated = count("modified"), same = count("no_change");
+        note.textContent = "Imported: " + added + " added, " + updated + " updated, " + same + " kept as they were, " +
+          (report.length - added - updated - same) + " skipped. The file still holds the passwords as readable text.";
+      } catch (e) {
+        note.textContent = IMPORT_ERRORS[e.errorType] || "Could not import that file.";
+      } finally {
+        LoginCSVImport.lastImportReport = null; // the engine keeps the passwords it read there
+        importing.disabled = false;
+      }
+      await reload();
+    }, { class: "pbtn pwimport" });
+
+    search.addEventListener("input", () => {
+      removing = null;
+      draw();
+    });
+
+    let node = el("div", { class: "pwbox" }, search, list,
+      el("div", { class: "pwtools" }, importing, exporting), warning, note);
+    return {
+      node,
+      // Also when the person comes back to Settings: what was on screen is hidden again.
+      refresh() {
+        shown.clear();
+        removing = null;
+        // An open edit holds its password in a field: it stays only while the sign-in holds.
+        if (Date.now() >= ColdFoxPasswordPage.unlockedUntil) {
+          edit = null;
+        }
+        return reload();
+      },
+    };
+  },
+};

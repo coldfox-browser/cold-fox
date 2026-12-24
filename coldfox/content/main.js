@@ -94,7 +94,9 @@ async function resolveInput(text) {
       return "http://" + text;
     }
     if (DOMAIN.test(text) && hasRealEnding(text)) {
-      return "https://" + text;
+      // With HTTPS-Only on the engine does the upgrade itself, so a site without https
+      // gets the warning page with a way on, not a dead end.
+      return (Services.prefs?.getBoolPref("dom.security.https_only_mode", false) ? "http://" : "https://") + text;
     }
   }
   return searchUrl(text);
@@ -211,6 +213,9 @@ function updateHome() {
   $("home").hidden = !home;
   $("prefs").hidden = !prefs;
   $("content").hidden = home || prefs;
+  if (home || prefs) {
+    globalThis.ColdFoxScreenshot?.close();
+  }
   if (!home) {
     homeTab = null;
     Home.hide();
@@ -235,7 +240,7 @@ function watchSettings() {
     let names = [...changed];
     changed.clear();
     let has = pattern => names.some(n => pattern.test(n));
-    if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc)$/)) {
+    if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc|sidebar\.width|sidebar\.collapsed)$/)) {
       applySettings();
     }
     if (has(/^coldfox\.home\.(clock|search|links|calendar|stats|weather|notes)$/) && homeTab) {
@@ -246,6 +251,9 @@ function watchSettings() {
     }
     if (has(/^coldfox\.home\.place$/)) {
       Home.placeChanged();
+    }
+    if (has(/^coldfox\.zoom\.default$/)) {
+      applyZoomEverywhere(true);
     }
     if (has(/^coldfox\.adblock$/)) {
       renderShield();
@@ -325,6 +333,7 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
   });
   $("tabs").insertBefore(tab.node, $("new-tab"));
   tabs.push(tab);
+  paintPin(tab); // its letter, for a tab opened into the folded list
   ExtBridge.emitTab("created", tab);
   if (select && uiReady) {
     sfx("newtab");
@@ -357,6 +366,11 @@ function attachListeners(tab) {
       }
     });
   }
+  browser.addEventListener("FullZoomChange", () => {
+    if (tab === selected && tab.browser === browser) {
+      renderZoom();
+    }
+  });
   browser.addEventListener("pagetitlechanged", () => {
     if (tab.browser === browser) {
       retitleVisit(shownUrl(browser.currentURI.spec), browser.contentTitle);
@@ -373,7 +387,11 @@ function retitleVisit(url, title) {
     return; // a private page must not rename what the normal history holds
   }
   let visit = title && ColdFoxStore.history.find(h => h.url === url);
-  if (!visit || visit.title === title) {
+  if (!visit) {
+    return;
+  }
+  title = ColdFoxStore.cutTitle(title);
+  if (visit.title === title) {
     return;
   }
   visit.title = title;
@@ -391,15 +409,22 @@ function makeListener(tab) {
     onLocationChange(webProgress, request, location, flags) {
       if (webProgress.isTopLevel && tab.browser) {
         tab.url = location.spec;
+        ColdFoxSecurity.locationChanged(tab, location.spec);
         ExtBridge.emitTab("updated", tab, {
           url: location.spec,
           sameDocument: !!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT),
         });
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
+          if (tab === selected) {
+            clearFindStatus(); // the count was about the page that left
+          }
         }
         if (!PRIVATE && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_ERROR_PAGE)) {
           ColdFoxStore.recordVisit(shownUrl(location.spec), tab.browser.contentTitle);
+        }
+        if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
+          applyZoom(tab);
         }
         refresh();
         renderStar();
@@ -497,6 +522,7 @@ function selectTab(tab) {
   }
   if (previous !== tab) {
     closeTabSearch(false); // Ctrl+Tab or a page opening a tab: the list is out of date
+    globalThis.ColdFoxScreenshot?.close(); // it is a picture of the other tab
     $("urlbar").blur(); // text being typed there belonged to the other tab
     $("formpopup").hidePopup(); // and so did the list under a field
     resetFind(previous, tab);
@@ -514,6 +540,7 @@ function selectTab(tab) {
   }
   updateHome();
   ColdFoxDialogs.sync();
+  window.ColdFoxPrint?.sync();
   refresh();
 }
 
@@ -667,9 +694,7 @@ function refresh() {
       t.shownTitle = label;
       t.node.querySelector(".title").textContent = label;
     }
-    if (t.pinned) {
-      paintPin(t);
-    }
+    paintPin(t);
     paintTabLabel(t);
   }
   if (!selected) {
@@ -685,6 +710,7 @@ function refresh() {
   $("forward").disabled = !page?.canGoForward;
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
+  renderZoom();
   ColdFoxReader.render();
   ColdFoxCrash.render();
   ColdFoxHang.render();
@@ -708,9 +734,10 @@ function releaseMemory() {
   }
 }
 
-// The page waits for the person: a dialog of its own, or a permission it asked for.
+// The page waits for the person: a dialog of its own, a permission it asked for,
+// or the print panel over it.
 function hasQuestion(browser) {
-  return ColdFoxDialogs.has(browser) || ColdFoxPermissionBar.asks(browser);
+  return ColdFoxDialogs.has(browser) || ColdFoxPermissionBar.asks(browser) || !!window.ColdFoxPrint?.has(browser);
 }
 
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
@@ -921,7 +948,7 @@ function initTitlebar() {
       window.maximize();
     }
   });
-  $("win-close").addEventListener("click", () => window.close());
+  $("win-close").addEventListener("click", () => ColdFoxDownloads.closeWindow().catch(console.error));
   window.addEventListener("sizemodechange", paint);
   paint();
 }
@@ -948,11 +975,19 @@ function initChrome(urls) {
     selectTab,
     load,
     openActionPopup: id => openActionPopupById(id),
+    refreshMenu: () => ColdFoxExt.refresh(),
+    openExtensionSettings: () => {
+      Prefs.category = "extensions";
+      Prefs.query = "";
+      openSettings();
+      Prefs.render?.();
+    },
   };
   initTitlebar();
   initUI();
   watchSettings();
   initTabSearch();
+  initHistory();
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
   ColdFoxPasswords.init();
@@ -1042,6 +1077,12 @@ function initChrome(urls) {
   let saved = urls.filter(u => typeof u !== "string");
   let links = [...urls.filter(u => typeof u === "string"), ...takeLinks()];
   chromeReady = true;
+  // The engine's extension code starts background pages (after a restart) and wakes
+  // suspended ones only once the application has said its windows are up.
+  setTimeout(() => {
+    Services.obs.notifyObservers(window, "browser-delayed-startup-finished");
+    Services.obs.notifyObservers(null, "extensions-late-startup");
+  });
   let restored = saved.map(t => newTab(t.url, false, { lazy: true, title: t.title, prefs: t.url === SETTINGS_URL }));
   links.forEach((u, i) => newTab(u, i === links.length - 1));
   if (!saved.length && !links.length) {
@@ -1345,7 +1386,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     failed: text => showToast(text),
   };
   ExtManager.watchWebInstalls();
-  await ColdFoxStore.load();
+  await Promise.all([ColdFoxStore.load(), SiteZoom.load()]);
   clearDataIfAsked();
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);
   let urls = await firstUrls(window.arguments?.[0], first);

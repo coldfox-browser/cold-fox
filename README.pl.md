@@ -15,8 +15,9 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 ## Co potrafi dziś
 
 **Karty i okna**
-- Pionowe karty po lewej (albo pasek na górze), wygląd lodowego szkła, motywy Auto / Ciemny / Jasny / Liquid glass.
+- Pionowe karty po lewej (albo pasek na górze), które można poszerzać, zwężać albo zwinąć do wąskiej listy z jedną literą na kartę, wygląd lodowego szkła, motywy Auto / Ciemny / Jasny / Liquid glass.
 - Przeciąganie kart, przypinanie, wyciszanie karty, która gra, przywracanie zamkniętych. Strona z niezapisanymi zmianami pyta przed zamknięciem.
+- Karta, której proces strony padł, zachowuje adres i historię i proponuje ponowne wczytanie, a pozostałe karty działają dalej. Strona zawieszona w skrypcie dostaje pasek z przyciskami zatrzymania i czekania (pojawia się po około dziesięciu sekundach od kliknięcia lub pisania na niej). Nic nie jest nigdzie zgłaszane.
 - Szukanie kart (Ctrl+Shift+A): otwarte karty ze wszystkich okien i ostatnio zamknięte na jednej liście. Okna prywatne i zwykłe mają je osobno.
 - Okna prywatne (Ctrl+Shift+P): bez historii, a ciasteczka i pamięć podręczna znikają po zamknięciu ostatniego okna prywatnego. Pobrane pliki zostają na dysku.
 - Opcjonalne usypianie kart, domyślnie wyłączone. Karta, która gra dźwięk lub wideo, jest przypięta albo ma wpisany przez Ciebie tekst, sama nie zasypia, a obudzona odzyskuje historię wstecz i dalej, powiększenie i miejsce przewinięcia.
@@ -25,15 +26,16 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 - Kłódka przy adresie z kartą certyfikatu. Strona ze złym certyfikatem się nie otwiera i nie ma przycisku, żeby to ominąć.
 - O lokalizację, kamerę, mikrofon i powiadomienia przeglądarka najpierw pyta; zapamiętane odpowiedzi są w Ustawieniach.
 - Widok do czytania (F9) dla artykułów: sam tekst, krój i rozmiar czcionki, jasny i ciemny (strona czytnika z samego silnika).
-- Menu pod prawym przyciskiem, szukanie na stronie, powiększenie, wideo na pełnym ekranie, zapis strony (Ctrl+S), drukowanie do pliku PDF (Ctrl+P).
+- Menu pod prawym przyciskiem, szukanie na stronie, powiększenie, wideo na pełnym ekranie, zapis strony (Ctrl+S), drukowanie z podglądem, na drukarkę lub do pliku PDF (Ctrl+P).
+- Zrzuty ekranu (Ctrl+Shift+S lub menu pod prawym przyciskiem): zaznaczony fragment, widoczny obszar albo cała strona, potem zapis do PNG lub kopiowanie. Nic nie jest zapisywane, dopóki nie wybierzesz.
 - Obraz w obrazie: prawy przycisk na filmie albo Ctrl+Shift+] (pływający odtwarzacz z silnika).
 - Sprawdzanie pisowni w polach tekstowych, podpowiedzi pod prawym przyciskiem. W zestawie jest angielski (USA); słownik Hunspell (dwa pliki, np. `pl.aff` i `pl.dic`) włożony do folderu `dictionaries` (Settings, General, Spelling) dodaje język. Bez polskiego słownika polski tekst nie jest podkreślany.
 - Panel pobierania; pliki trafiają do folderu Pobrane bez okna dialogowego.
 
 **Twoje rzeczy**
 - Zakładki w folderach, kolejność zmieniana przeciąganiem. Pasek adresu podpowiada otwarte karty („Switch to tab”), zakładki i historię, najpierw to, czego używasz często i ostatnio.
-- Zapisane hasła oraz listy pod polami formularzy z zapisanymi logowaniami i tym, co było wpisane wcześniej.
-- Import zakładek i historii z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania. Zapisane hasła nie są importowane.
+- Zapisane hasła oraz listy pod polami formularzy z zapisanymi logowaniami i tym, co było wpisane wcześniej. W Ustawieniach można je wyszukać, pokazać, skopiować, zmienić i usunąć (po potwierdzeniu logowania do Windows) oraz zaimportować lub wyeksportować jako CSV.
+- Import zakładek i historii z około 40 przeglądarek. Z tych opartych na Firefoksie kopiują się też ciasteczka logowania. Zapisane hasła nie są kopiowane z innych przeglądarek; wyeksportuj je tam do CSV i zaimportuj ten plik.
 - Własna strona startowa z widżetami, prawdziwa strona Ustawień z wyszukiwarką, kreator przy pierwszym uruchomieniu.
 
 **Prywatność i dodatki**

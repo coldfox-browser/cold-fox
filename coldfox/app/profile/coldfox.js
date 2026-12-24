@@ -40,6 +40,9 @@ pref("signon.autofillForms", true);
 pref("signon.includeOtherSubdomainsInLookup", false);
 pref("signon.schemeUpgrades", false);
 pref("signon.generation.enabled", false);
+// The engine's test switch for the Windows sign-in prompt works in builds like this one: set to
+// "pass" in about:config, saved passwords would be shown and exported without asking. Locked off.
+pref("toolkit.osKeyStore.unofficialBuildOnlyLogin", "", locked);
 
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);

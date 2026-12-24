@@ -18,7 +18,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 ## What it does today
 
 **Tabs and windows**
-- Vertical tabs on the left (or a strip on top), ice-glass look, Auto / Dark / Light / Liquid glass themes.
+- Vertical tabs on the left (or a strip on top) that you can drag wider or narrower, or fold to a rail with one letter per tab, ice-glass look, Auto / Dark / Light / Liquid glass themes.
 - Drag tabs to reorder them, pin them, mute a tab that plays sound, reopen closed ones. A page with unsaved changes asks before it closes.
 - A tab whose page process crashes keeps its address and history and offers to reload, while the other tabs go on. A page stuck in a script gets a bar with Stop and Wait (it appears about ten seconds after you click or type on it). Nothing is reported anywhere.
 - Tab search (Ctrl+Shift+A): open tabs of all windows and recently closed ones in one list. Private and normal windows keep theirs apart.
@@ -29,15 +29,17 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Padlock by the address with a certificate card. A site with a bad certificate is not opened, and there is no button to go past it.
 - Location, camera, microphone and notifications are asked for first; remembered answers are listed in Settings.
 - Reader view (F9) for articles: clean text, font and size, light and dark (the engine's own reader page).
-- Right-click menu, find in page, zoom, full screen video, save page (Ctrl+S), print to a PDF file (Ctrl+P).
+- Right-click menu, find in page, zoom, full screen video, save page (Ctrl+S), print with a preview, to a printer or a PDF file (Ctrl+P).
+- Screenshots (Ctrl+Shift+S or the right-click menu): drag over a part, or take the visible area or the full page, then save it as PNG or copy it. Nothing is written until you choose.
 - Picture in picture: right-click a video, or press Ctrl+Shift+] (the engine's own floating player).
 - Spell checking in text boxes, suggestions on right-click. American English ships; a Hunspell dictionary (two files, such as `pl.aff` and `pl.dic`) put in the `dictionaries` folder (Settings, General, Spelling) adds a language. Without a Polish dictionary, text that reads as Polish is not underlined.
 - Downloads panel; files are saved to your Downloads folder without a dialog.
 
 **Your things**
 - Bookmarks in folders, reordered by dragging. The address bar suggests open tabs ("Switch to tab"), bookmarks and history, the pages you use most and last first.
-- Saved passwords, and lists under form fields with saved logins and what you typed before.
-- Import of bookmarks and history from about 40 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not imported.
+- History (Ctrl+H, or from the bookmarks panel): the last 50,000 pages by day, with search. Open in a new tab, or delete one page, a whole site or a stretch of time, by mouse or keyboard.
+- Saved passwords, and lists under form fields with saved logins and what you typed before. Settings lets you search, show, copy, change and remove them (after your Windows sign-in), and import or export them as CSV.
+- Import of bookmarks and history from about 40 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not copied from other browsers; export them there as CSV and import that file.
 - Own start page with widgets, real Settings page with search, first-run setup wizard.
 
 **Privacy and add-ons**

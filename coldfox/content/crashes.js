@@ -32,6 +32,9 @@ var ColdFoxCrash = {
     if (ColdFoxFullscreen.browser === browser) {
       ColdFoxFullscreen.leave();
     }
+    if (globalThis.ColdFoxScreenshot?.browser === browser) {
+      ColdFoxScreenshot.close(); // its panel would lie over what there is to say
+    }
     tab.saved = saveForWake(tab);
     tab.title = browser.contentTitle || tab.title;
     browser.remove();

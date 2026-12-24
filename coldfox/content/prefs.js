@@ -156,25 +156,10 @@ const Prefs = {
   },
 
   pwList() {
-    let box = el("div", { class: "pstack" });
-    const draw = async () => {
-      let logins = await ColdFoxPasswords.list();
-      let restore = ColdFoxA11y.keepFocus(box);
-      box.replaceChildren(...(logins.length ? logins : []).map(l => {
-        let remove = this.button("Remove", async () => { await Services.logins.removeLoginAsync(l); draw(); });
-        remove.setAttribute("aria-label", "Remove the password for " + (l.username || "no username") + " on " + l.origin);
-        return el("div", { class: "pwrow" },
-          el("span", { text: l.origin.replace(/^https?:\/\//, "") + (l.username ? "  \u2022  " + l.username : "") }),
-          remove);
-      }));
-      if (!logins.length) {
-        box.append(el("span", { class: "pstatus", text: "No saved passwords yet." }));
-      }
-      restore();
-    };
-    this.syncers.push(() => draw().catch(console.error));
-    draw();
-    return box;
+    let page = ColdFoxPasswordPage.build();
+    this.syncers.push(() => page.refresh().catch(console.error));
+    page.refresh().catch(console.error);
+    return page.node;
   },
 
   permList() {
@@ -187,7 +172,7 @@ const Prefs = {
         remove.setAttribute("aria-label", "Remove " + ColdFoxPermissions.LABELS[p.type] + " answer for " + p.principal.originNoSuffix);
         return el("div", { class: "pwrow" },
           el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
-            (p.capability === Services.perms.ALLOW_ACTION ? "allowed" : "blocked") +
+            (p.capability === Services.perms.DENY_ACTION ? "blocked" : "allowed") +
             (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
           remove);
       }));
@@ -366,6 +351,13 @@ const Prefs = {
     ];
 
     // Appearance
+    let zoomStatus = el("span", { class: "pstatus" });
+    const paintZoomed = () => {
+      let n = SiteZoom.count;
+      zoomStatus.textContent = n ? (n === 1 ? "1 site has its own zoom." : n + " sites have their own zoom.") : "No site has its own zoom.";
+    };
+    paintZoomed();
+    this.syncers.push(paintZoomed);
     cats.appearance = [
       this.section("Theme",
         this.row("Theme", "Auto follows Windows. Liquid glass is a frosted, Apple-style look.", this.select([
@@ -379,6 +371,8 @@ const Prefs = {
           { value: "left", label: "Side" },
           { value: "top", label: "Top" },
         ], () => G("layout"), v => S("layout", v))),
+        this.row("Narrow tab list", "With the tab bar at the side: only a letter for each tab. Drag the edge of the list to change its width.",
+          this.toggle(() => G("sidebarCollapsed"), v => S("sidebarCollapsed", v))),
         this.row("Spacing", "How roomy the window feels.", this.select([
           { value: "comfortable", label: "Comfortable" },
           { value: "compact", label: "Compact" },
@@ -389,6 +383,14 @@ const Prefs = {
           { value: 115, label: "Large (115%)" },
           { value: 130, label: "Extra large (130%)" },
         ], () => G("textSize"), v => S("textSize", v)))),
+      this.section("Page zoom",
+        this.row("Default zoom", "For sites you have not zoomed yourself. Ctrl+0 goes back to it.", this.select(
+          ZOOMS.map(z => ({ value: z, label: z + "%" })), () => G("zoom"), v => S("zoom", v))),
+        this.row("Zoomed sites", "Each site keeps the zoom you chose for it. Private windows save nothing.", el("div", { class: "pstack" },
+          this.button("Reset all sites", () => {
+            SiteZoom.clear();
+            paintZoomed();
+          }), zoomStatus))),
       this.section("Sounds",
         this.row("Interface sounds", "Small sounds for buttons, menus, tabs and bookmarks.", this.select([
           { value: "off", label: "Off" },
@@ -483,6 +485,14 @@ const Prefs = {
           { value: "off", label: "Off", hint: "No tracking protection." },
         ], () => G("tracking"), v => S("tracking", v)), true),
         this.row("Tell websites not to track me", "Sends the Global Privacy Control and Do Not Track signals.", this.toggle(() => G("gpc"), v => S("gpc", v)))),
+      this.section("Secure connections",
+        this.row("HTTPS-only mode", "Always connect encrypted. When a site cannot, Cold Fox warns you and lets you decide whether to open it over plain http. Addresses of your own network are left alone.", this.toggle(() => Services.prefs.getBoolPref("dom.security.https_only_mode", false), v => Services.prefs.setBoolPref("dom.security.https_only_mode", v)))),
+      this.section("Autoplay",
+        this.row("Video and audio that start by themselves", "Pressing play always works. To let one site autoplay, click the icon left of its address.", this.select([
+          { value: 1, label: "Block sound" },
+          { value: 5, label: "Block video and sound" },
+          { value: 0, label: "Allow" },
+        ], () => Services.prefs.getIntPref("media.autoplay.default", 1), v => Services.prefs.setIntPref("media.autoplay.default", v)))),
       this.section("Ads",
         this.row("Block pop-ups", "Stops pages from opening new windows you did not ask for. You can allow one, or a whole site, from the icon in the toolbar.", this.toggle(() => Services.prefs.getBoolPref("dom.disable_open_during_load", false), v => Services.prefs.setBoolPref("dom.disable_open_during_load", v))),
         this.row("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory.", this.toggle(() => G("adblock"), v => S("adblock", v))),
@@ -497,9 +507,9 @@ const Prefs = {
         }), adStatus))),
       this.section("Passwords",
         this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
-        this.row("Saved passwords", "", this.pwList(), true)),
+        this.row("Saved passwords", "Showing, copying, changing and exporting ask for your Windows sign-in. Import and export use CSV files, as Chrome, Edge and Firefox do.", this.pwList(), true)),
       this.section("Site permissions",
-        this.row("Remembered permissions", "Camera, microphone, location and notification answers. Remove one and the site has to ask again.", this.permList(), true)),
+        this.row("Remembered permissions", "Camera, microphone, location, notification and autoplay answers, and sites opened over plain http. Remove one to take it back.", this.permList(), true)),
       this.section("History and data",
         this.row("Clear cookies and site data when Cold Fox closes", "Done the next time Cold Fox starts. Bookmarks and history stay.", this.toggle(() => G("clearOnExit"), v => S("clearOnExit", v)))),
     ];
@@ -591,7 +601,7 @@ const Prefs = {
           Services.prefs.setIntPref("coldfox.ext.limitMB", v);
           ExtManager.enforce().catch(console.error); // not only at the next minute's check
         })),
-        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as right-click menu entries, sidebars or keyboard shortcuts, and will only partly work.", "")),
+        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as sidebars, and will only partly work.", "")),
     ];
 
     // Import & data

@@ -4,15 +4,15 @@
 
 const MAIN_WINDOW_URL = "chrome://coldfox/content/main.xhtml";
 
-// Registers the toolkit's page actors (find, extension conduits, ...) and tells
-// the WebExtension machinery about our own glue script.
+// Registers the toolkit's page actors (find, extension conduits, ...). Our own glue for
+// the WebExtension machinery is declared in extensions-coldfox.manifest.
 ChromeUtils.importESModule("resource://gre/modules/ActorManagerParent.sys.mjs");
-for (let [category, name, url] of [
-  ["webextension-modules", "coldfox", "chrome://coldfox/content/ext-coldfox.json"],
-  ["webextension-scripts", "c-coldfox", "chrome://coldfox/content/ext-coldfox.js"],
-  ["webextension-scripts-addon", "coldfox", "chrome://coldfox/content/ext-coldfox-child.js"],
-]) {
-  Services.catMan.addCategoryEntry(category, name, url, false, true);
+
+// The engine does not look for localization in the application's own folder unless told to.
+// Without the brand's name from there, its built-in pages (the HTTPS-Only warning among
+// them) come up with no text at all.
+if (!L10nRegistry.getInstance().hasSource("coldfox-app")) {
+  L10nRegistry.getInstance().registerSources([new L10nFileSource("coldfox-app", "app", ["en-US"], "resource:///localization/{locale}/")]);
 }
 
 // Addresses handed to us by other programs: web pages and files only, never browser pages

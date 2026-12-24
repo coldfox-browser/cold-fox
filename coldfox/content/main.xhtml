@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="chrome://coldfox/content/main.css"/>
   <!-- the picture-in-picture player needs this window to have document.l10n, see pip.js -->
   <link rel="localization" href="toolkit/pictureinpicture/pictureinpicture.ftl"/>
+  <!-- the loading text of the print preview, see printing.js -->
+  <link rel="localization" href="toolkit/printing/printUI.ftl"/>
   <script src="chrome://global/content/customElements.js"></script>
   <script src="chrome://coldfox/content/private.js" defer="defer"></script>
   <script src="chrome://coldfox/content/a11y.js" defer="defer"></script>
@@ -27,6 +29,8 @@
   <script src="chrome://coldfox/content/permissions.js" defer="defer"></script>
   <script src="chrome://coldfox/content/downloads.js" defer="defer"></script>
   <script src="chrome://coldfox/content/pagetools.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/printing.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/screenshot.js" defer="defer"></script>
   <script src="chrome://coldfox/content/reader.js" defer="defer"></script>
   <script src="chrome://coldfox/content/devtools.js" defer="defer"></script>
   <script src="chrome://coldfox/content/security.js" defer="defer"></script>
@@ -36,7 +40,11 @@
   <script src="chrome://coldfox/content/formpopup.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/history.js" defer="defer"></script>
   <script src="chrome://coldfox/content/tabsearch.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/zoom.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/extmenus.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/sidebar.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -46,10 +54,12 @@
       <div id="brand">
         <img id="logo" src="chrome://branding/content/about-logo.svg" alt=""/>
         <span id="brand-name">Cold Fox</span>
+        <button id="collapse" type="button" title="Collapse tab list" aria-label="Collapse tab list" aria-controls="tabs" aria-expanded="true">&#xE76B;</button>
       </div>
       <div id="tabs" role="tablist" aria-label="Tabs">
         <button id="new-tab" type="button" title="New tab (Ctrl+T)" aria-label="New tab (Ctrl+T)"><span class="plus" aria-hidden="true">+</span><span class="lbl"> New tab</span></button>
       </div>
+      <div id="side-resize" role="separator" aria-orientation="vertical" aria-label="Width of the tab list" tabindex="0" title="Drag to resize, double-click to reset"></div>
     </aside>
     <main id="main">
       <div id="toolbar">
@@ -58,6 +68,7 @@
         <button id="reload" type="button" title="Reload" aria-label="Reload">&#8635;</button>
         <button id="sitesec" type="button" hidden="hidden" aria-haspopup="dialog"></button>
         <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address" aria-label="Search or enter address" role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false"/>
+        <button id="zoom" type="button" hidden="hidden"></button>
         <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked" aria-label="Pop-up blocked" aria-haspopup="menu"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
         <button id="shield" type="button" title="Ads blocked on this page" aria-label="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
@@ -78,6 +89,8 @@
         <span id="find-count" role="status"></span>
         <button id="find-prev" type="button" title="Previous (Shift+Enter)" aria-label="Previous match (Shift+Enter)">&#8593;</button>
         <button id="find-next" type="button" title="Next (Enter)" aria-label="Next match (Enter)">&#8595;</button>
+        <button id="find-case" type="button" title="Match case" aria-label="Match case" aria-pressed="false">Aa</button>
+        <button id="find-all" type="button" title="Highlight all matches" aria-label="Highlight all matches" aria-pressed="false">All</button>
         <button id="find-close" type="button" title="Close (Esc)" aria-label="Close find bar (Esc)">&#215;</button>
       </div>
       <div id="suggest" role="listbox" aria-label="Suggestions" hidden="hidden"></div>
@@ -86,8 +99,15 @@
         <div id="ts-list" role="listbox" aria-label="Tabs"></div>
       </div>
       <div id="bookmarks" role="dialog" aria-labelledby="bm-title" hidden="hidden">
-        <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
+        <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-history" type="button" class="action" title="History (Ctrl+H)">History</button><button id="bm-new-folder" type="button" class="action">New folder</button></div>
         <div id="bookmarks-list"></div>
+      </div>
+      <div id="hist" role="dialog" aria-labelledby="hist-title" hidden="hidden">
+        <div class="bm-head"><h2 id="hist-title">History</h2><button id="hist-delete" type="button" class="action" aria-haspopup="menu">Delete...</button><button id="hist-close" type="button" class="action" title="Close (Esc)" aria-label="Close history (Esc)">&#215;</button></div>
+        <input id="hist-search" class="field" type="text" spellcheck="false" placeholder="Search history" aria-label="Search history" aria-describedby="hist-keys"/>
+        <p id="hist-keys" class="sr-only">Arrow keys move between pages. Enter opens, Ctrl+Enter opens in a new tab, Delete removes, and the menu key offers more.</p>
+        <div id="hist-status" class="status" role="status"></div>
+        <div id="hist-list" tabindex="-1"></div>
       </div>
       <div id="home" role="region" aria-label="New tab page" hidden="hidden"></div>
       <div id="prefs" hidden="hidden"></div>

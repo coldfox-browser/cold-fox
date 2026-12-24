@@ -11,7 +11,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { Document, Element, Target } from "./fake-dom.mjs";
 
-const SCRIPTS = ["private", "store", "settings", "permissions", "crashes", "bookmarks", "tabsearch", "ui", "main"].map(name => {
+const SCRIPTS = ["private", "store", "settings", "permissions", "crashes", "bookmarks", "history", "tabsearch", "zoom", "sidebar", "ui", "main"].map(name => {
   let url = new URL("../../content/" + name + ".js", import.meta.url);
   return new vm.Script(fs.readFileSync(url, "utf8"), { filename: url.pathname });
 });
@@ -30,6 +30,9 @@ let copies = 0;
 // The module that guards the profile's files, run against one app's stand-ins.
 const SAFE_FILE = new vm.Script(fs.readFileSync(new URL("../../components/SafeFile.sys.mjs", import.meta.url), "utf8")
   .replace("export const SafeFile", "globalThis.SafeFile"), { filename: "SafeFile.sys.mjs" });
+// The zoom chosen per site, the same way.
+const SITE_ZOOM = new vm.Script(fs.readFileSync(new URL("../../components/SiteZoom.sys.mjs", import.meta.url), "utf8")
+  .replaceAll("export const ", "var "), { filename: "SiteZoom.sys.mjs" });
 
 // The preferences Cold Fox ships with (the plain ones: text, numbers and switches).
 const DEFAULT_PREFS = [...fs.readFileSync(new URL("../../app/profile/coldfox.js", import.meta.url), "utf8")
@@ -231,6 +234,25 @@ export class App {
     return this._safeFile;
   }
 
+  notify(topic) {
+    this.observers.filter(o => o.topic === topic).forEach(o => o.fn(null, topic));
+  }
+
+  get siteZoom() {
+    if (!this._siteZoom) {
+      let SafeFile = this.safeFile;
+      let context = vm.createContext({
+        PathUtils: this.pathUtils(),
+        ChromeUtils: { importESModule: () => ({ SafeFile }) },
+        Services: { obs: { notifyObservers: (subject, topic) => this.notify(topic) } },
+        console: { error: e => this.errors.push(e) },
+      });
+      SITE_ZOOM.runInContext(context);
+      this._siteZoom = context.SiteZoom;
+    }
+    return this._siteZoom;
+  }
+
   // Names in the profile.
   names() {
     return [...this.files.keys()].map(k => k.slice("profile/".length)).sort();
@@ -289,7 +311,7 @@ class Window {
     this.context.window = vm.runInContext("globalThis", this.context);
     this.layoutTabs();
     // closed in main.xhtml
-    for (let id of ["suggest", "tabsearch", "bookmarks", "findbar", "ctxmenu"]) {
+    for (let id of ["suggest", "tabsearch", "bookmarks", "hist", "findbar", "ctxmenu"]) {
       this.$(id).hidden = true;
     }
   }
@@ -360,6 +382,10 @@ class Window {
     if (top) {
       return box(i * 100, 0, 100, 30);
     }
+    // folded to the rail: one column of squares, the pinned ones too
+    if (this.document.documentElement.hasAttribute("data-collapsed")) {
+      return box(0, i * 40, 40, 40);
+    }
     if (node.hasAttribute("pinned")) {
       // three squares in a row
       return box((i % 3) * 40, Math.floor(i / 3) * 40, 40, 40);
@@ -409,6 +435,7 @@ class Window {
       AdBlock: { AdBlock: { init: async () => {}, enabled: true, resetFor: nothing, countFor: () => 0 } },
       SpellCheck: { SpellCheck: { start: nothing, forgetSites: nothing } },
       SafeFile: { SafeFile: app.safeFile },
+      SiteZoom: { SiteZoom: app.siteZoom },
       ExtManager: { ExtManager: { start: nothing, watchWebInstalls: nothing } },
       ExtensionParent: { ExtensionParent: {} },
       ExtBridge: { ExtBridge },
@@ -509,7 +536,7 @@ class Window {
       ColdFoxDownloads: { init: async () => {}, toggle: nothing },
       ColdFoxPasswords: quiet,
       ColdFoxDialogs: { sync: nothing, has: b => !!b.dialog },
-      ColdFoxSecurity: { covers: () => false, problem: () => null, render: nothing },
+      ColdFoxSecurity: { covers: () => false, problem: () => null, render: nothing, locationChanged: nothing },
       ColdFoxReader: { init: nothing, render: nothing, pageUrl: url => url },
       ColdFoxFullscreen: { leave: nothing },
       leaveFullScreen: nothing,

@@ -6,6 +6,8 @@
 
 // The padlock left of the address, the certificate card it opens, and our own page for
 // sites that could not be loaded. There is on purpose no way past a bad certificate.
+// With HTTPS-Only on, the engine's own warning page covers the addresses it upgraded from
+// http and offers to open them unencrypted.
 
 const NET_PROBLEMS = {
   dnsNotFound: "No site was found at this address. Check the spelling and your connection.",
@@ -106,9 +108,85 @@ const ColdFoxSecurity = {
     if (((channel.status & 0x7fff0000) >>> 16) !== 0x5a) {
       return;
     }
+    // An http address that HTTPS-Only tried over https: the engine's warning page follows,
+    // with the way on to the http one. An address asked for as https gets our page as ever,
+    // and so does one the engine did not upgrade itself (your own network, a site allowed over
+    // http) that redirects to a bad https: the engine has no warning for those.
+    const L = Ci.nsILoadInfo;
+    if (Services.prefs.getBoolPref("dom.security.https_only_mode", false) && channel.originalURI.schemeIs("http") &&
+        !(channel.loadInfo.httpsOnlyStatus & (L.HTTPS_ONLY_UNINITIALIZED | L.HTTPS_ONLY_EXEMPT))) {
+      tab.tlsError = null;
+      return;
+    }
     tab.url = channel.URI.spec;
     tab.tlsError = { url: tab.url, info: channel.securityInfo };
     refresh();
+  },
+
+  // The engine's "Go Back" loads a blank page when the HTTPS-Only warning is the first
+  // thing the tab ever had: the start page belongs there instead.
+  locationChanged(tab, spec) {
+    let browser = tab.browser;
+    let warned = tab.httpsWarning;
+    tab.httpsWarning = !!browser.documentURI?.spec.startsWith("about:httpsonlyerror");
+    if (warned && spec === "about:blank" && !browser.canGoForward) {
+      // not from inside the notification: the page is removed
+      setTimeout(() => {
+        // unless another address has been asked for in the meantime
+        if (tabs.includes(tab) && tab.browser === browser && tab.url === "about:blank") {
+          showStartPage(tab);
+        }
+      });
+    }
+  },
+
+  // Whether the page in the tab may start video and sound by itself, as far as this site
+  // goes. Null when there is nothing to choose: no web page, or autoplay is allowed anyway.
+  autoplay(tab) {
+    let b = tab?.browser;
+    if (!b || this.problem(tab) || Services.prefs.getIntPref("media.autoplay.default", 1) === 0) {
+      return null;
+    }
+    let principal = b.contentPrincipal;
+    if (!b.currentURI?.spec.match(/^https?:/i) || !principal?.isContentPrincipal) {
+      return null;
+    }
+    return {
+      principal,
+      allowed: Services.perms.testExactPermissionFromPrincipal(principal, "autoplay-media") === Services.perms.ALLOW_ACTION,
+    };
+  },
+
+  setAutoplay(principal, allow) {
+    if (allow) {
+      Services.perms.addFromPrincipal(principal, "autoplay-media", Services.perms.ALLOW_ACTION);
+    } else {
+      Services.perms.removeFromPrincipal(principal, "autoplay-media");
+    }
+  },
+
+  autoplayRow(tab) {
+    let now = this.autoplay(tab);
+    if (!now) {
+      return null;
+    }
+    let allowed = now.allowed;
+    let note = el("p", { class: "sec-note", role: "status" });
+    let button = el("button", { type: "button", class: "pswitch", role: "switch", id: "sec-autoplay", "aria-labelledby": "sec-autoplay-label" }, el("i"));
+    const paint = () => {
+      button.toggleAttribute("on", allowed);
+      button.setAttribute("aria-checked", String(allowed));
+    };
+    button.addEventListener("click", () => {
+      allowed = !allowed;
+      this.setAutoplay(now.principal, allowed);
+      paint();
+      // no reload by itself: a half-filled form on the page would be lost
+      note.textContent = "Reload the page to apply.";
+    });
+    paint();
+    return el("div", { class: "sec-autoplay" },
+      el("div", {}, el("span", { id: "sec-autoplay-label", text: "Allow autoplay on this site" }), button), note);
   },
 
   // Why the tab's address could not be shown, or null.
@@ -241,6 +319,10 @@ const ColdFoxSecurity = {
     this.card.setAttribute("level", now.level);
     this.card.replaceChildren(el("b", { text: title }), el("p", { text }),
       el("dl", {}, ...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])));
+    let autoplay = this.autoplayRow(selected);
+    if (autoplay) {
+      this.card.append(autoplay);
+    }
     this.cardFor = this.cardKey();
     let r = $("sitesec").getBoundingClientRect();
     this.card.style.top = r.bottom + 8 + "px";

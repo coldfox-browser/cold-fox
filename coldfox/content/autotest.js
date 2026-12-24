@@ -427,7 +427,7 @@ async function autotest(dir) {
         }
       }
       {
-        // Print to PDF and Save page, both into the test download folder.
+        // Save page and printing, both into the test download folder.
         let site = Services.env.get("COLDFOX_TESTSITE");
         if (site) {
           let dlDir = PathUtils.join(Services.env.get("COLDFOX_AUTOTEST"), "dl");
@@ -440,12 +440,22 @@ async function autotest(dir) {
           let html = await ColdFoxPageTools.save();
           let text = html ? await IOUtils.readUTF8(html) : "";
           await log("save: file=" + (html ? PathUtils.filename(html) : "none") + " len=" + text.length + " hasBody=" + /<body/i.test(text) + " toast=" + $("toast").textContent + " ptlog=" + JSON.stringify(window.__ptlog || []));
-          let pdf = await ColdFoxPageTools.print();
-          let pdfSize = pdf ? (await IOUtils.stat(pdf)).size : 0;
-          let head = pdf ? new TextDecoder().decode((await IOUtils.read(pdf, { maxBytes: 5 }))) : "";
-          await log("print: file=" + (pdf ? PathUtils.filename(pdf) : "none") + " size=" + pdfSize + " head=" + head + " urlAfter=" + selected?.browser?.currentURI?.spec);
-          await wait(1500);
-          await log("print later: size=" + (pdf ? (await IOUtils.stat(pdf)).size : 0));
+          // Ctrl+P: the print panel, saving to PDF. Nothing is ever sent to a printer: "Save"
+          // is pressed only once the panel shows PDF as the destination.
+          Services.prefs.setStringPref("print_printer", "Mozilla Save to PDF");
+          ColdFoxPrint.print();
+          await wait(5000);
+          let panel = ColdFoxPrint.boxes.get(t.browser)?.manager._topDialog?.frameContentWindow;
+          let pdf = PathUtils.join(dlDir, "printed.pdf");
+          let destination = panel?.PrintEventHandler.settings?.printerName;
+          if (destination === "Mozilla Save to PDF") {
+            panel.pickFileName = async () => pdf; // in place of the Save As window
+            panel.document.dispatchEvent(new panel.CustomEvent("print"));
+            await wait(5000);
+          }
+          let saved = await IOUtils.exists(pdf);
+          let head = saved ? new TextDecoder().decode(await IOUtils.read(pdf, { maxBytes: 5 })) : "";
+          await log("print: panel=" + !!panel + " destination=" + destination + " size=" + (saved ? (await IOUtils.stat(pdf)).size : 0) + " head=" + head + " closed=" + !ColdFoxPrint.has(t.browser) + " urlAfter=" + selected?.browser?.currentURI?.spec);
           closeTab(t);
         }
       }

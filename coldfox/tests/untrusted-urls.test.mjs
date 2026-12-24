@@ -157,6 +157,8 @@ async function openFromOutside(args) {
     getMostRecentWindow: () => ({ focus() {}, postMessage: m => sent.push(...m.coldfoxOpenUrls) }),
   };
   globalThis.Services.uriFixup = { getFixupURIInfo: a => ({ preferredURI: uriFor("https://" + a) }) };
+  // The module registers the app's localization as it loads.
+  globalThis.L10nRegistry = { getInstance: () => ({ hasSource: () => true }) };
   let { ColdFoxCommandLineHandler } = await import("../components/ColdFoxGlue.sys.mjs");
   new ColdFoxCommandLineHandler().handle({
     length: args.length,

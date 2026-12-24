@@ -11,7 +11,10 @@ const SettingsPrefs = {
   theme: ["coldfox.theme", "auto"],
   layout: ["coldfox.layout", "left"],
   density: ["coldfox.density", "comfortable"],
+  sidebarWidth: ["coldfox.sidebar.width", 232],
+  sidebarCollapsed: ["coldfox.sidebar.collapsed", false],
   textSize: ["coldfox.textsize", 100],
+  zoom: ["coldfox.zoom.default", 100],
   sleep: ["coldfox.sleep.minutes", 0],
   maxAwake: ["coldfox.sleep.maxAwake", 0],
   startup: ["coldfox.startup", "newtab"],
@@ -81,6 +84,10 @@ function applySettings() {
   root.setAttribute("data-density", getSetting("density"));
   root.style.fontSize = (14 * getSetting("textSize")) / 100 + "px";
   root.style.setProperty("--ts", String(getSetting("textSize") / 100));
+  // some tests run the settings without the window around them
+  if (typeof paintSidebar === "function") {
+    paintSidebar();
+  }
 
   // Pages follow our theme too (set per tab, so it also holds after a tab wakes up).
   if (typeof tabs !== "undefined") {
@@ -400,7 +407,7 @@ async function buildPages() {
         Services.prefs.setIntPref("coldfox.ext.limitMB", v);
         ExtManager.enforce().catch(console.error); // not only at the next minute's check
       }),
-      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as right-click menu entries, sidebars or keyboard shortcuts) and will only partly work." })];
+      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as sidebars) and will only partly work." })];
   };
 
   const importPage = () => {

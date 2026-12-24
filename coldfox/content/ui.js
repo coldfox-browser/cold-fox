@@ -4,13 +4,12 @@
 
 "use strict";
 
-// Keyboard shortcuts, context menus, find in page, zoom, tab strip gestures and
-// the "open in new tab" hook for pages. Everything here is Cold Fox's own.
+// Keyboard shortcuts, context menus, find in page, tab strip gestures and the
+// "open in new tab" hook for pages. Everything here is Cold Fox's own.
 
 const { ColdFoxContextHook } = ChromeUtils.importESModule("resource:///modules/ContextParent.sys.mjs");
 
 const closedTabs = []; // this window's, for "reopen closed tab"
-const ZOOMS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 1.7, 2, 2.4, 3, 4, 5];
 
 function copyText(text) {
   Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
@@ -190,7 +189,9 @@ function cyclePanes() {
   } else if (active === $("urlbar") && selected) {
     selected.node.focus();
   } else if (selected && active?.closest?.("#sidebar")) {
-    if (selected.browser && !$("content").hidden) {
+    if (window.ColdFoxPrint?.has(selected.browser)) {
+      ColdFoxPrint.focus(selected.browser); // not the page behind the print panel
+    } else if (selected.browser && !$("content").hidden) {
       selected.browser.focus();
     } else if (selected.crashed) {
       $("crash-reload").focus();
@@ -202,10 +203,11 @@ function cyclePanes() {
   }
 }
 
-// A pinned tab shows only the first letter of its site.
+// A pinned tab shows only the first letter of its site, as every tab does in the folded
+// list (see sidebar.js).
 function paintPin(tab) {
   let letter = "", tip = "";
-  if (tab.pinned) {
+  if (tab.pinned || document.documentElement.hasAttribute("data-collapsed")) {
     let host = "";
     try {
       host = tab.home || tab.prefs ? "" : Services.io.newURI(ColdFoxReader.pageUrl(tab.url)).host.replace(/^www\./, "");
@@ -293,22 +295,6 @@ async function restorePinned() {
   setInterval(savePinned, 5000);
 }
 
-function zoomBy(dir) {
-  let b = selected?.browser;
-  if (!b) {
-    return;
-  }
-  if (dir === 0) {
-    b.fullZoom = 1;
-    return;
-  }
-  let cur = b.fullZoom;
-  let i = ZOOMS.findIndex(z => z >= cur - 0.001);
-  i = dir > 0 ? (ZOOMS[i] > cur + 0.001 ? i : i + 1) : i - 1;
-  b.fullZoom = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i))];
-  showToast(Math.round(b.fullZoom * 100) + "%");
-}
-
 let toastTimer = null;
 function showToast(text) {
   let t = $("toast");
@@ -345,7 +331,7 @@ function openFile() {
 }
 
 function clearBrowsingData() {
-  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, the list of downloads, typed form entries, cookies and cached files? Downloaded files stay.")) {
+  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, the list of downloads, typed form entries, saved zoom levels, cookies and cached files? Downloaded files stay.")) {
     return;
   }
   // Saved site icons tell which sites were visited, so they go with the history.
@@ -363,54 +349,20 @@ function clearBrowsingData() {
   ColdFoxStore.clearHistory();
   ExtBridge.forgetClosed(); // the recently closed tabs are history too
   SpellCheck.forgetSites();
+  SiteZoom.clear();
   showToast("Browsing data cleared");
-}
-
-// ---------- history panel ----------
-function toggleHistory() {
-  leaveFullScreen();
-  let box = $("bookmarks");
-  let showing = !box.hidden && box.dataset.kind === "history";
-  if (showing) {
-    globalThis.ColdFoxA11y?.closing(box);
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  box.dataset.kind = "history";
-  box.querySelector("h2").textContent = "History";
-  let list = $("bookmarks-list");
-  let rows = ColdFoxStore.history.slice(0, 200).map(h => {
-    let title = el("span", { class: "t", role: "link", tabindex: "0", "data-press": "", "aria-description": h.url, text: h.title || h.url });
-    let row = el("div", { class: "row" }, title, el("span", { class: "u", text: h.url }));
-    row.addEventListener("click", () => {
-      if (selected) {
-        wake(selected);
-        load(selected, h.url);
-      }
-      let focused = box.contains(document.activeElement);
-      box.hidden = true;
-      if (focused) {
-        selected?.browser?.focus();
-      }
-    });
-    return row;
-  });
-  list.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty", text: "Nothing here yet." })]));
-  globalThis.ColdFoxA11y?.opened(box, list.querySelector("[data-press]"));
 }
 
 function toggleBookmarksPanel() {
   leaveFullScreen();
+  closeHistory();
   let box = $("bookmarks");
-  let showing = !box.hidden && box.dataset.kind !== "history";
+  let showing = !box.hidden;
   if (showing) {
     globalThis.ColdFoxA11y?.closing(box);
   }
   box.hidden = showing;
   if (!showing) {
-    box.dataset.kind = "bookmarks";
-    box.querySelector("h2").textContent = "Bookmarks";
     renderBookmarks();
     globalThis.ColdFoxA11y?.opened(box, box.querySelector("[data-press]"));
   }
@@ -468,9 +420,57 @@ function toggleMute(tab) {
 }
 
 // ---------- find in page ----------
+const PREF_FIND_CASE = "coldfox.find.case";
+const PREF_FIND_ALL = "findbar.highlightAll"; // the engine's highlighter reads this one itself
+
+// The two switches of the find bar, as chosen last (in any window).
+function paintFindOptions() {
+  $("find-case").setAttribute("aria-pressed", String(Services.prefs.getBoolPref(PREF_FIND_CASE, false)));
+  $("find-all").setAttribute("aria-pressed", String(Services.prefs.getBoolPref(PREF_FIND_ALL, false)));
+}
+
+function toggleFindCase() {
+  Services.prefs.setBoolPref(PREF_FIND_CASE, !Services.prefs.getBoolPref(PREF_FIND_CASE, false));
+  paintFindOptions();
+  runFind(false, false);
+}
+
+function toggleFindAll() {
+  let on = !Services.prefs.getBoolPref(PREF_FIND_ALL, false);
+  Services.prefs.setBoolPref(PREF_FIND_ALL, on);
+  paintFindOptions();
+  let text = $("find-input").value;
+  try {
+    let finder = selected?.browser?.finder;
+    finder?.onHighlightAllChange(on);
+    if (text) {
+      finder?.highlight(on, text, false);
+    }
+  } catch (e) {
+    // no finder yet
+  }
+}
+
+// What the last search said: the count and the red field.
+function clearFindStatus() {
+  $("find-count").textContent = "";
+  $("find-input").removeAttribute("bad");
+  $("find-input").removeAttribute("aria-invalid");
+}
+
+function clearFindMarks(browser) {
+  try {
+    browser?.finder.removeSelection();
+    browser?.finder.highlight(false, "", false);
+  } catch (e) {
+    // no finder yet
+  }
+}
+
 function openFind() {
   leaveFullScreen();
   let bar = $("findbar");
+  paintFindOptions();
   bar.hidden = false;
   $("find-input").focus();
   $("find-input").select();
@@ -478,27 +478,15 @@ function openFind() {
 
 function closeFind() {
   $("findbar").hidden = true;
-  try {
-    selected?.browser?.finder.removeSelection();
-    selected?.browser?.finder.highlight(false, "", false);
-  } catch (e) {
-    // no finder yet
-  }
+  clearFindMarks(selected?.browser);
   selected?.browser?.focus();
 }
 
 // The find bar stays open across tabs, but not the other tab's count and highlights. A
 // tab drawn by Cold Fox itself has nothing to search.
 function resetFind(previous, tab) {
-  try {
-    previous?.browser?.finder.removeSelection();
-    previous?.browser?.finder.highlight(false, "", false);
-  } catch (e) {
-    // no finder yet
-  }
-  $("find-count").textContent = "";
-  $("find-input").removeAttribute("bad");
-  $("find-input").removeAttribute("aria-invalid");
+  clearFindMarks(previous?.browser);
+  clearFindStatus();
   if (!tab.browser) {
     $("findbar").hidden = true;
   }
@@ -507,20 +495,35 @@ function resetFind(previous, tab) {
 function runFind(backwards, again) {
   let b = selected?.browser;
   let text = $("find-input").value;
-  if (!b || !text) {
-    $("find-count").textContent = "";
+  if (!text) {
+    clearFindStatus();
+    clearFindMarks(b); // the box was emptied: nothing is left to mark
+    return;
+  }
+  if (!b) {
     return;
   }
   let finder = b.finder;
   if (!finder._cfListener) {
+    // Answers arrive late: not for a tab that is off screen or for older text.
+    let stale = r => b !== selected?.browser || (r.searchString !== undefined && r.searchString !== $("find-input").value);
     finder._cfListener = {
       onFindResult(r) {
+        if (stale(r)) {
+          return;
+        }
         $("find-count").textContent = r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND ? "Not found" : "";
         $("find-input").toggleAttribute("bad", r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND);
         $("find-input").setAttribute("aria-invalid", String(r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND));
       },
       onMatchesCountResult(r) {
-        if (r.total > 0) {
+        if (stale(r)) {
+          return;
+        }
+        // past its limit the engine stops counting and says -1
+        if (r.total === -1) {
+          $("find-count").textContent = "More than " + r.limit;
+        } else if (r.total > 0) {
           $("find-count").textContent = r.current + " of " + r.total;
         }
       },
@@ -531,12 +534,13 @@ function runFind(backwards, again) {
     };
     finder.addResultListener(finder._cfListener);
   }
+  finder.caseSensitive = Services.prefs.getBoolPref(PREF_FIND_CASE, false);
+  // The engine counts and highlights the matches itself after each search.
   if (again) {
-    finder.findAgain(text, backwards, false, false, false);
+    finder.findAgain(text, backwards, false, false);
   } else {
     finder.fastFind(text, false, false);
   }
-  finder.requestMatchesCount(text, { linksOnly: false, matchLimit: 1000 });
 }
 
 // ---------- context menus ----------
@@ -546,37 +550,80 @@ function closeMenu() {
     globalThis.ColdFoxA11y?.closing(menu);
     menu.hidden = true;
   }
+  globalThis.ColdFoxExt?.closed();
 }
 
-function showMenu(items, x, y) {
+// again: the same menu drawn anew (a submenu, or an extension changed its entries).
+// Extensions' entries (see extmenus.js) may have an icon or letter, a check mark and
+// a submenu (sub); their texts only ever go in as text.
+function showMenu(items, x, y, again) {
   let menu = $("ctxmenu");
+  let from = again && globalThis.ColdFoxA11y?.from.get(menu);
+  if (!again) {
+    globalThis.ColdFoxExt?.closed();
+  }
   menu.replaceChildren(...items.map(it => {
     if (it.sep) {
       return el("div", { class: "sep", role: "separator" });
     }
-    let b = el("button", { type: "button", class: "item", role: "menuitem", tabindex: "-1", text: it.label });
-    if (it.hint) {
-      b.append(el("span", { class: "hint", text: it.hint }));
-      b.setAttribute("aria-label", it.label + ", " + it.hint); // or the two run together
+    let b = el("button", { type: "button", class: "item", role: it.role || "menuitem", tabindex: "-1", text: it.label });
+    let hint = it.sub ? "\u203a" : it.checked ? "\u2713" : it.hint;
+    if (hint) {
+      b.append(el("span", { class: "hint", text: hint }));
+      // or the two run together
+      b.setAttribute("aria-label", it.label + (it.sub ? ", submenu" : it.checked ? "" : ", " + hint));
+    }
+    if (it.role) {
+      b.setAttribute("aria-checked", String(!!it.checked));
+    }
+    if (it.icon) {
+      b.append(el("img", { class: "mico", src: it.icon, alt: "" }));
+    } else if (it.letter) {
+      b.append(el("span", { class: "mico", "aria-hidden": "true", text: it.letter }));
+    }
+    if (it.title) {
+      b.title = it.title;
+    }
+    if (it.sub) {
+      b.classList.add("sub");
+      b.setAttribute("aria-haspopup", "menu");
+    }
+    if (it.back) {
+      b.classList.add("back");
     }
     b.disabled = !!it.disabled;
-    b.addEventListener("click", () => {
+    b.addEventListener("click", e => {
+      let next = it.back || (it.sub && [{ label: "\u2039 Back", back: items }, { sep: true }, ...it.sub]);
+      if (next) {
+        e.stopPropagation(); // this button is gone before the click reaches the document
+        showMenu(next, x, y, true);
+        return;
+      }
       closeMenu();
-      it.action();
+      if (it.extension) {
+        it.action(e);
+      } else {
+        it.action();
+      }
     });
     return b;
   }));
   menu.hidden = false;
-  sfx("menu");
+  if (!again) {
+    sfx("menu");
+  }
   let w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
   menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
   globalThis.ColdFoxA11y?.opened(menu, menu.querySelector(".item:not(:disabled)"));
+  if (from) {
+    globalThis.ColdFoxA11y.from.set(menu, from); // closing still goes back to where it was
+  }
 }
 
 function tabMenu(tab, e) {
   let i = tabs.indexOf(tab);
-  showMenu([
+  let own = [
     { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
     { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
@@ -601,7 +648,13 @@ function tabMenu(tab, e) {
     { label: "Close other tabs", disabled: !tabs.some(t => t !== tab && !t.pinned), action: () => closeOthers(tab) },
     { label: "Close tabs to the right", disabled: !tabs.slice(i + 1).some(t => !t.pinned), action: () => closeToTheRight(tab) },
     { label: "Reopen closed tab", hint: "Ctrl+Shift+T", disabled: !closedTabs.length, action: reopenClosedTab },
-  ].filter(it => !(tab.pinned && it.label === "Put tab to sleep")), e.clientX, e.clientY);
+  ].filter(it => !(tab.pinned && it.label === "Put tab to sleep"));
+  if (globalThis.ColdFoxExt) {
+    let ctx = { tab, onTab: true, viewType: "tab", pageUrl: tabAddress(tab) || tab.url };
+    ColdFoxExt.show(ctx, entries => (entries.length ? [...own, { sep: true }, ...entries] : own), e.clientX, e.clientY);
+  } else {
+    showMenu(own, e.clientX, e.clientY);
+  }
 }
 
 // A link or picture address comes from the page, so it may only lead where the page itself
@@ -668,13 +721,20 @@ function pageMenu(browser, d) {
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
       { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
-      { label: "Print to PDF", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
+      { label: "Print\u2026", hint: "Ctrl+P", action: () => ColdFoxPrint.print() },
+      { label: "Take screenshot", hint: "Ctrl+Shift+S", action: () => ColdFoxScreenshot.start() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }
   items.push({ label: "Inspect element", action: () => ColdFoxDevTools.inspect(clickedFrame(browser, d)?.getActor("ColdFoxContext")) });
   addLinkAndImageItems(items, browser, d, cmd);
-  showMenu(items, x, y);
+  let ctx = globalThis.ColdFoxExt?.pageContext(browser, d);
+  if (ctx) {
+    // extensions' entries go before "Inspect element", which stays last
+    ColdFoxExt.show(ctx, entries => (entries.length ? [...items.slice(0, -1), ...entries, { sep: true }, items.at(-1)] : items), x, y);
+  } else {
+    showMenu(items, x, y);
+  }
 }
 
 // The frame that was clicked (an iframe has its own), as long as it is still part of this tab.
@@ -836,6 +896,14 @@ function onKey(e) {
   let handled = true;
   // An open menu takes the arrows, also when the pointer opened it and the focus stayed.
   if (!$("ctxmenu").hidden && !e.ctrlKey && !e.altKey) {
+    // Right and Left go into a submenu and back out of it.
+    let step = k === "ArrowRight" ? document.activeElement?.closest?.("#ctxmenu .item.sub") : k === "ArrowLeft" ? $("ctxmenu").querySelector(".item.back") : null;
+    if (step) {
+      step.click();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (k === "Tab" || globalThis.ColdFoxA11y?.arrows($("ctxmenu"), k)) {
       if (k === "Tab") {
         closeMenu();
@@ -848,6 +916,8 @@ function onKey(e) {
   if (e.key === "Escape") {
     if (!$("ctxmenu").hidden) {
       closeMenu();
+    } else if (globalThis.ColdFoxScreenshot?.panel) {
+      ColdFoxScreenshot.close();
     } else if (!$("tabsearch").hidden) {
       closeTabSearch();
     } else if (!$("formpopup").hidden) {
@@ -856,9 +926,13 @@ function onKey(e) {
       handled = false; // the folder name field cancels itself
     } else if (!$("findbar").hidden) {
       closeFind();
+    } else if (!$("hist").hidden) {
+      closeHistory();
     } else if (!$("bookmarks").hidden) {
       globalThis.ColdFoxA11y?.closing($("bookmarks"));
       $("bookmarks").hidden = true;
+    } else if (e.target.ownerDocument === document && window.ColdFoxPrint?.has(selected?.browser)) {
+      ColdFoxPrint.close(selected.browser); // inside the print panel Esc is the panel's own
     } else {
       handled = false;
       selected?.browser?.stop();
@@ -890,6 +964,9 @@ function onKey(e) {
     window.fullScreen = !window.fullScreen;
   } else if (k === "F3" || (ctrl && k.toLowerCase() === "g")) {
     if ($("find-input").value) {
+      leaveFullScreen();
+      paintFindOptions();
+      $("findbar").hidden = false; // the search shows where it is, also after Esc
       runFind(e.shiftKey, true);
     } else {
       openFind();
@@ -914,7 +991,7 @@ function onKey(e) {
       closeTab(selected);
     }
   } else if (e.shiftKey && k.toLowerCase() === "w") {
-    window.close();
+    ColdFoxDownloads.closeWindow().catch(console.error);
   } else if (e.shiftKey && (k === "PageDown" || k === "PageUp")) {
     shiftTab(k === "PageUp" ? -1 : 1);
   } else if (k === "Tab" || k === "PageDown" || k === "PageUp") {
@@ -934,11 +1011,13 @@ function onKey(e) {
   } else if (e.shiftKey && k.toLowerCase() === "i") {
     ColdFoxDevTools.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "p") {
-    ColdFoxPageTools.print();
+    ColdFoxPrint.print();
   } else if (e.shiftKey && k.toLowerCase() === "p") {
     openPrivateWindow();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {
     ColdFoxPageTools.save();
+  } else if (e.shiftKey && k.toLowerCase() === "s") {
+    ColdFoxScreenshot.start();
   } else if (!e.shiftKey && k.toLowerCase() === "u") {
     viewSource();
   } else if (!e.shiftKey && k.toLowerCase() === "n") {
@@ -955,6 +1034,10 @@ function onKey(e) {
     zoomBy(0);
   } else {
     handled = false;
+  }
+  // Only what Cold Fox leaves free can be an extension's shortcut.
+  if (!handled && globalThis.ColdFoxExt?.key(e)) {
+    handled = true;
   }
   if (handled) {
     e.preventDefault();
@@ -984,7 +1067,7 @@ function installBrowserDOMWindow() {
     },
     createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
       if (w === NB.OPEN_PRINT_BROWSER) {
-        return ColdFoxPageTools.printForPage(params.openWindowInfo);
+        return ColdFoxPrint.printForPage(params.openWindowInfo);
       }
       where = w;
       return open(uri, params, false, nextRemoteTabId);
@@ -1022,14 +1105,15 @@ function moveTab(tab, to) {
 // Where the dragged tab belongs for this pointer position. Pinned tabs stay in front.
 function dropIndex(tab, x, y) {
   let top = document.documentElement.dataset.layout === "top";
+  let rail = document.documentElement.hasAttribute("data-collapsed");
   let others = tabs.filter(t => t !== tab);
   let to = others.findIndex(t => {
     let r = t.node.getBoundingClientRect();
     if (top) {
       return x < r.left + r.width / 2;
     }
-    // compact pinned tabs of the sidebar sit side by side
-    if (t.pinned) {
+    // compact pinned tabs of the sidebar sit side by side, in the folded list they do not
+    if (t.pinned && !rail) {
       return y < r.top || (y <= r.bottom && x < r.left + r.width / 2);
     }
     return y < r.top + r.height / 2;
@@ -1090,6 +1174,7 @@ function initUI() {
     console.error(e);
   }
   initTabDrag();
+  initSidebar();
   initBookmarks();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", e => {
@@ -1108,6 +1193,8 @@ function initUI() {
   $("find-prev").addEventListener("click", () => runFind(true, true));
   $("find-next").addEventListener("click", () => runFind(false, true));
   $("find-close").addEventListener("click", closeFind);
+  $("find-case").addEventListener("click", toggleFindCase);
+  $("find-all").addEventListener("click", toggleFindAll);
   document.addEventListener("click", e => {
     if (e.target.closest("button")) {
       sfx("tick");
@@ -1136,13 +1223,7 @@ function initUI() {
     e.preventDefault();
     selectOffset((e.deltaY || e.deltaX) > 0 ? 1 : -1);
   }, { passive: false });
-  // Ctrl + wheel on the page zooms.
-  $("content").addEventListener("wheel", e => {
-    if (e.ctrlKey) {
-      e.preventDefault();
-      zoomBy(e.deltaY < 0 ? 1 : -1);
-    }
-  }, { passive: false });
+  initZoom();
   setTimeout(restorePinned); // once initChrome has made this window's tabs
   installBrowserDOMWindow();
   ColdFoxReader.init();
