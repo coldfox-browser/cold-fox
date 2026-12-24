@@ -113,6 +113,7 @@ async function open(lists, { isPrivate = false } = {}) {
       return e;
     },
     showToast: text => log.toasts.push(text),
+    leaveFullScreen() {},
     sfx: name => log.sounds.push(name),
   });
   vm.runInContext(source, context);
