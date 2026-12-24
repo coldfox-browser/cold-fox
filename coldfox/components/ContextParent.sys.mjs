@@ -30,6 +30,10 @@ export class ColdFoxContextParent extends JSWindowActorParent {
     if (name === "spelling") {
       return ChromeUtils.importESModule("resource:///modules/SpellCheck.sys.mjs").SpellCheck.active();
     }
+    if (name === "spelling-set") {
+      ChromeUtils.importESModule("resource:///modules/SpellCheck.sys.mjs").SpellCheck.forgetSites();
+      return undefined;
+    }
     // The principal of the frame that was clicked, taken from our side of the process
     // boundary: addresses from the page are opened with it, never with ours.
     let principal = this.manager.documentPrincipal;
