@@ -119,6 +119,7 @@ var ColdFoxA11y = {
       ColdFoxA11y.closing(p);
       p.hidden = true;
     },
+    hist: () => escapeHistory(),
   },
 };
 
@@ -129,7 +130,7 @@ window.addEventListener("keydown", e => {
   if (e.key !== "Escape" || !document.getElementById("ctxmenu").hidden || e.target.classList?.contains("bm-name")) {
     return;
   }
-  let panel = e.target.closest?.("#permbar, #pwbar, #secpanel, #dlpanel, #devpanel, #bookmarks");
+  let panel = e.target.closest?.("#permbar, #pwbar, #secpanel, #dlpanel, #devpanel, #bookmarks, #hist");
   if (panel) {
     e.preventDefault();
     e.stopImmediatePropagation();

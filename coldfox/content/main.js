@@ -953,6 +953,7 @@ function initChrome(urls) {
   initUI();
   watchSettings();
   initTabSearch();
+  initHistory();
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
   ColdFoxPasswords.init();

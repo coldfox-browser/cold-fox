@@ -238,8 +238,8 @@ test("history keeps web pages, the last visit first, and not without end", async
     s.recordVisit(other, "no");
   }
   assert.deepEqual(s.history.map(h => h.title), ["A", "B"]);
-  s.merge("history", Array.from({ length: 6000 }, (_, i) => ({ url: url("n" + i), title: "n", time: 1 })));
-  assert.equal(s.history.length, 5000);
+  s.merge("history", Array.from({ length: 50500 }, (_, i) => ({ url: url("n" + i), title: "n", time: 1 })));
+  assert.equal(s.history.length, 50000);
   assert.equal(s.history[0].title, "A", "the newest stay");
 });
 

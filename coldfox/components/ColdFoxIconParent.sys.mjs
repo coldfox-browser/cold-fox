@@ -56,6 +56,21 @@ export const IconStore = {
     await SafeFile.write(this._path(), JSON.stringify(Object.fromEntries(map)), checkIcons);
   },
 
+  // The icons of sites that were deleted from history.
+  async remove(origins) {
+    let map = await this._load();
+    if (!map) {
+      return;
+    }
+    let had = false;
+    for (let origin of origins) {
+      had = map.delete(origin) || had;
+    }
+    if (had) {
+      await SafeFile.discard(this._path(), JSON.stringify(Object.fromEntries(map)));
+    }
+  },
+
   async clear() {
     let map = (await this._load()) || new Map();
     map.clear();

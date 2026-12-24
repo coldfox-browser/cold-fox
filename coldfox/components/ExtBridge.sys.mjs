@@ -80,6 +80,14 @@ export const ExtBridge = {
     }
   },
 
+  // Pages deleted from history: the closed tabs that showed them go too.
+  forgetClosedWhere(match) {
+    for (let closed of this.closedTabs.filter(match)) {
+      closed.taken = true;
+      this.dropClosed(closed);
+    }
+  },
+
   // type: created | removed | activated | updated
   emitTab(type, tab, info = {}) {
     // Extensions work on the host window's tabs; events of other windows' tabs mean nothing to them.

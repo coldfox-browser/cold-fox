@@ -26,6 +26,7 @@ coldfox.jar:
   content/coldfox/schemas/tabs.json (/browser/components/extensions/schemas/tabs.json)
   content/coldfox/schemas/windows.json (/browser/components/extensions/schemas/windows.json)
   content/coldfox/bookmarks.js      (bookmarks.js)
+  content/coldfox/history.js        (history.js)
   content/coldfox/tabsearch.js      (tabsearch.js)
   content/coldfox/zoom.js           (zoom.js)
   content/coldfox/ui.js             (ui.js)

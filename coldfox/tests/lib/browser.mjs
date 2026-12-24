@@ -11,7 +11,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { Document, Element, Target } from "./fake-dom.mjs";
 
-const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "tabsearch", "zoom", "ui", "main"].map(name => {
+const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "history", "tabsearch", "zoom", "ui", "main"].map(name => {
   let url = new URL("../../content/" + name + ".js", import.meta.url);
   return new vm.Script(fs.readFileSync(url, "utf8"), { filename: url.pathname });
 });
@@ -311,7 +311,7 @@ class Window {
     this.context.window = vm.runInContext("globalThis", this.context);
     this.layoutTabs();
     // closed in main.xhtml
-    for (let id of ["suggest", "tabsearch", "bookmarks", "findbar", "ctxmenu"]) {
+    for (let id of ["suggest", "tabsearch", "bookmarks", "hist", "findbar", "ctxmenu"]) {
       this.$(id).hidden = true;
     }
   }
