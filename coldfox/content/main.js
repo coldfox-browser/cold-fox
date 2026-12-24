@@ -189,6 +189,7 @@ let homeTab = null; // the tab whose start page is on screen
 function updateHome() {
   let home = !!selected?.home;
   let prefs = !!selected?.prefs;
+  let opened = prefs && $("prefs").hidden && $("prefs").firstChild;
   $("home").hidden = !home;
   $("prefs").hidden = !prefs;
   $("content").hidden = home || prefs;
@@ -203,7 +204,60 @@ function updateHome() {
   }
   if (prefs && !$("prefs").firstChild) {
     Prefs.open();
+  } else if (opened) {
+    Prefs.refresh(); // passwords, extensions and the like may have changed meanwhile
   }
+}
+
+// A change made in one window (or with the toolbar, on the start page, in the setup)
+// shows in all of them at once.
+function watchSettings() {
+  let changed = new Set();
+  const paint = () => {
+    let names = [...changed];
+    changed.clear();
+    let has = pattern => names.some(n => pattern.test(n));
+    if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc)$/)) {
+      applySettings();
+    }
+    if (has(/^coldfox\.home\.(clock|search|links|calendar|stats|weather|notes)$/) && homeTab) {
+      Home.show(false);
+    }
+    if (has(/^coldfox\.home\.notestext$/)) {
+      Home.syncNotes();
+    }
+    if (has(/^coldfox\.home\.place$/)) {
+      Home.placeChanged();
+    }
+    if (has(/^coldfox\.adblock$/)) {
+      renderShield();
+    }
+    if (has(/^coldfox\.agent\.enabled$/) && !PRIVATE) {
+      ColdFoxAgent.paintButton();
+    }
+    // these two change by themselves while you browse or type
+    if (names.some(n => n !== "coldfox.stats.blocked" && n !== "coldfox.home.notestext")) {
+      Prefs.sync();
+    }
+  };
+  const observer = (subject, topic, name) => {
+    if (!changed.size) {
+      setTimeout(paint);
+    }
+    changed.add(name);
+  };
+  const engines = () => {
+    Prefs.refresh();
+    Home.paintEngine();
+  };
+  const branches = ["coldfox.", "dom.disable_open_during_load", "signon.rememberSignons"];
+  branches.forEach(b => Services.prefs.addObserver(b, observer));
+  Services.obs.addObserver(engines, "browser-search-engine-modified");
+  window.addEventListener("activate", () => $("prefs").hidden || Prefs.refresh());
+  window.addEventListener("unload", () => {
+    branches.forEach(b => Services.prefs.removeObserver(b, observer));
+    Services.obs.removeObserver(engines, "browser-search-engine-modified");
+  });
 }
 
 // Settings open as a tab of their own, like in other browsers.
@@ -851,6 +905,7 @@ function initChrome(urls) {
   };
   initTitlebar();
   initUI();
+  watchSettings();
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
   ColdFoxPasswords.init();
@@ -1140,7 +1195,7 @@ async function startupUrls() {
       return mine;
     }
     case "home":
-      return [getSetting("homepage")];
+      return [await homeAddress()]; // "example.com" works as in the address bar
     default:
       return [];
   }

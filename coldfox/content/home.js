@@ -28,8 +28,13 @@ const Home = {
     return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   },
 
-  show() {
-    this.build();
+  // focus: false when it is only repainted, so the keyboard stays where it is
+  show(focus = true) {
+    let typed = $("home-search")?.value;
+    this.build(focus);
+    if (!focus && typed && $("home-search")) {
+      $("home-search").value = typed;
+    }
     clearInterval(this.timer);
     this.ticks = 0;
     this.timer = setInterval(() => this.tick(), 1000);
@@ -102,7 +107,34 @@ const Home = {
     return el("section", { class: "card " + cls }, el("h3", { text: title }), ...kids);
   },
 
-  build() {
+  // Notes written in another window: without this the next key here would overwrite them.
+  syncNotes() {
+    let ta = $("home-notes");
+    if (ta && !(document.hasFocus() && document.activeElement === ta)) {
+      let text = Services.prefs.getStringPref("coldfox.home.notestext", "");
+      if (ta.value !== text) {
+        ta.value = text;
+      }
+    }
+  },
+
+  paintEngine() {
+    let input = $("home-search");
+    if (input) {
+      SearchService.init().then(() => {
+        input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
+      }).catch(() => {});
+    }
+  },
+
+  placeChanged() {
+    this.paintWeather();
+    if (homeTab) {
+      this.refreshWeather().catch(console.error);
+    }
+  },
+
+  build(focus = true) {
     let root = $("home");
     let parts = [];
     if (this.on("clock")) {
@@ -122,11 +154,8 @@ const Home = {
         }
       });
       parts.push(el("div", { class: "searchrow" }, el("img", { src: "chrome://branding/content/about-logo.svg", alt: "" }), input));
-      SearchService.init().then(() => {
-        input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
-      }).catch(() => {});
       // Unless you are already typing in the address bar, as after Ctrl+T.
-      setTimeout(() => document.activeElement === $("urlbar") || input.focus(), 50);
+      setTimeout(() => !focus || document.activeElement === $("urlbar") || input.focus(), 50);
     }
     let grid = el("div", { class: "grid" });
     if (this.on("links")) {
@@ -174,6 +203,7 @@ const Home = {
       parts.push(el("p", { class: "empty", text: "Everything on this page is turned off. You can bring it back in Settings." }));
     }
     root.replaceChildren(el("div", { class: "home-inner" }, ...parts));
+    this.paintEngine();
     this.paintWeather();
   },
 
@@ -273,7 +303,8 @@ const Home = {
       return;
     }
     let place = this.place();
-    let data = this.weatherData;
+    // the city may have been changed in another window
+    let data = this.weatherData?.where === place?.lat + "," + place?.lon ? this.weatherData : null;
     if (!place) {
       let input = el("input", { type: "text", class: "field", placeholder: "Your city" });
       let btn = el("button", { type: "button", class: "action primary", text: "Show weather" });
@@ -307,13 +338,16 @@ const Home = {
     if (!place || !this.on("weather")) {
       return;
     }
-    if (!force && this.weatherData && Date.now() - this.weatherAt < 1800000) {
+    let where = place.lat + "," + place.lon;
+    if (!force && (this.asking === where || (this.weatherData?.where === where && Date.now() - this.weatherAt < 1800000))) {
       return;
     }
+    this.asking = where;
     try {
       let r = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.lat + "&longitude=" + place.lon +
         "&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1")).json();
       this.weatherData = {
+        where,
         temp: r.current.temperature_2m, code: r.current.weather_code, wind: r.current.wind_speed_10m,
         max: r.daily.temperature_2m_max[0], min: r.daily.temperature_2m_min[0],
       };
@@ -321,6 +355,8 @@ const Home = {
       this.paintWeather();
     } catch (e) {
       console.error("weather", e);
+    } finally {
+      this.asking = null;
     }
   },
 };

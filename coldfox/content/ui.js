@@ -692,7 +692,8 @@ function onKey(e) {
   } else if (e.altKey && !e.ctrlKey && k === "ArrowRight") {
     selected?.browser?.goForward();
   } else if (e.altKey && !e.ctrlKey && k === "Home") {
-    load(selected, getSetting("homepage"));
+    let tab = selected;
+    homeAddress().then(url => load(tab, url)).catch(console.error);
   } else if (k === "F9" && !ctrl && !e.altKey && !e.shiftKey) {
     ColdFoxReader.toggle();
   } else if (k === "F11") {

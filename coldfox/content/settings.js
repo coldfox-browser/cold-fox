@@ -35,8 +35,22 @@ function getSetting(name) {
   }
 }
 
+// An emptied home page field means the default one, not a blank tab.
+function homePage() {
+  return getSetting("homepage").trim() || SettingsPrefs.homepage[1];
+}
+
+// The home page as an address, read like the address bar does; a file path stays one.
+async function homeAddress() {
+  let page = homePage();
+  return /^([a-z]:|\\)/i.test(page) ? page : resolveInput(page);
+}
+
 function setSetting(name, value) {
   let [pref, def] = SettingsPrefs[name];
+  if (name === "homepage") {
+    value = value.trim() || def;
+  }
   switch (typeof def) {
     case "number":
       Services.prefs.setIntPref(pref, value);
@@ -66,6 +80,7 @@ function applySettings() {
   root.setAttribute("data-layout", getSetting("layout"));
   root.setAttribute("data-density", getSetting("density"));
   root.style.fontSize = (14 * getSetting("textSize")) / 100 + "px";
+  root.style.setProperty("--ts", String(getSetting("textSize") / 100));
 
   // Pages follow our theme too (set per tab, so it also holds after a tab wakes up).
   if (typeof tabs !== "undefined") {
@@ -82,7 +97,11 @@ function applySettings() {
   p.setBoolPref("privacy.trackingprotection.fingerprinting.enabled", level !== "off");
   p.setBoolPref("privacy.trackingprotection.cryptomining.enabled", level !== "off");
   // 0 = accept all, 4 = block cross-site trackers, 5 = total cookie protection.
-  p.setIntPref("network.cookie.cookieBehavior", level === "strict" ? 5 : level === "off" ? 0 : 4);
+  // Private windows read their own two prefs: the chosen level holds there as well.
+  let cookies = level === "strict" ? 5 : level === "off" ? 0 : 4;
+  p.setBoolPref("privacy.trackingprotection.pbmode.enabled", level !== "off");
+  p.setIntPref("network.cookie.cookieBehavior", cookies);
+  p.setIntPref("network.cookie.cookieBehavior.pbmode", cookies);
   p.setBoolPref("privacy.globalprivacycontrol.enabled", getSetting("gpc"));
   p.setBoolPref("privacy.donottrackheader.enabled", getSetting("gpc"));
 }
@@ -215,11 +234,12 @@ async function buildPages() {
     let status = el("p", { class: "status" });
     let name = sInput("Name, for example Ecosia");
     let url = sInput("Address with %s where your search goes");
-    let list = engines.length
+    const engineList = () => engines.length
       ? sChoices(engines.map(e => ({ value: e.name, label: e.name })), () => SearchService.defaultEngine?.name, v => {
         SearchService.setDefault(SearchService.getEngineByName(v), 0);
       })
       : el("p", { text: "No search engines are available right now." });
+    let list = engineList();
     let add = sButton("Add engine", async () => {
       try {
         if (!name.value.trim() || !/^https?:\/\/.+%s/.test(url.value.trim())) {
@@ -228,6 +248,10 @@ async function buildPages() {
         }
         let engine = await SearchService.addUserEngine({ name: name.value.trim(), url: url.value.trim().replace("%s", "{searchTerms}") });
         await SearchService.setDefault(engine, 0);
+        engines = await SearchService.getVisibleEngines();
+        let fresh = engineList();
+        list.replaceWith(fresh);
+        list = fresh;
         status.textContent = name.value.trim() + " added and set as default.";
         name.value = "";
         url.value = "";
@@ -241,7 +265,10 @@ async function buildPages() {
 
   const startup = () => {
     let home = sInput("https://example.com", getSetting("homepage"));
-    home.addEventListener("change", () => setSetting("homepage", home.value.trim()));
+    home.addEventListener("change", () => {
+      setSetting("homepage", home.value);
+      home.value = getSetting("homepage");
+    });
     const cityRow = () => {
       let input = sInput("Your city, for example Warsaw", Home.place()?.name || "");
       let status = el("p", { class: "status", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
@@ -366,7 +393,10 @@ async function buildPages() {
         { value: 150, label: "150 MB", hint: "Balanced" },
         { value: 300, label: "300 MB", hint: "Relaxed" },
         { value: 0, label: "No limit", hint: "Never switch extensions off" },
-      ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v)),
+      ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => {
+        Services.prefs.setIntPref("coldfox.ext.limitMB", v);
+        ExtManager.enforce().catch(console.error); // not only at the next minute's check
+      }),
       el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as right-click menu entries, sidebars or keyboard shortcuts) and will only partly work." })];
   };
 

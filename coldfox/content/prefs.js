@@ -12,6 +12,26 @@ const Prefs = {
   query: "",
   engines: [],
   importSources: [],
+  syncers: [], // one per control: shows the value as it is now
+
+  // A setting can be changed elsewhere (another window, the shield button, the start page):
+  // the controls of an already built page are repainted from the real values.
+  sync() {
+    this.syncers.forEach(f => f());
+  },
+
+  // Also the engine list, which is read asynchronously.
+  async refresh() {
+    if (!$("prefs").firstChild) {
+      return;
+    }
+    try {
+      this.engines = await SearchService.getVisibleEngines();
+    } catch (e) {
+      console.error(e);
+    }
+    this.sync();
+  },
 
   CATEGORIES: [
     { id: "general", label: "General", icon: "\uE713" },
@@ -37,15 +57,18 @@ const Prefs = {
       set(!get());
       paint();
     });
+    this.syncers.push(paint);
     paint();
     return b;
   },
 
+  // items: a list, or a function for a list that can grow
   select(items, get, set) {
+    let list = typeof items === "function" ? items : () => items;
     let box = el("div", { class: "pdd" });
     let current = get();
     let btn = el("button", { type: "button" });
-    const label = () => (items.find(x => String(x.value) === String(current)) || items[0]).label;
+    const label = () => (list().find(x => String(x.value) === String(current)) || list()[0])?.label || "";
     btn.textContent = label();
     let menu = null;
     const close = () => {
@@ -64,7 +87,7 @@ const Prefs = {
         close();
         return;
       }
-      menu = el("div", { class: "pdmenu" }, ...items.map(it => {
+      menu = el("div", { class: "pdmenu" }, ...list().map(it => {
         let o = el("button", { type: "button", text: it.label });
         o.toggleAttribute("on", String(it.value) === String(current));
         o.addEventListener("click", () => {
@@ -80,17 +103,20 @@ const Prefs = {
       document.addEventListener("mousedown", outside, true);
     });
     box.append(btn);
+    this.syncers.push(() => {
+      current = get();
+      btn.textContent = label();
+    });
     return box;
   },
 
   radios(name, items, get, set) {
     let box = el("div", { class: "pradios" });
-    let chosen = get();
     for (let it of items) {
       let input = el("input", { type: "radio", name });
-      input.checked = it.value === chosen;
+      input.checked = it.value === get();
+      this.syncers.push(() => (input.checked = it.value === get()));
       input.addEventListener("change", () => {
-        chosen = it.value;
         Promise.resolve(set(it.value)).catch(console.error);
       });
       box.append(el("label", {}, input, el("span", {}, el("b", { text: it.label }), it.hint ? el("em", { text: it.hint }) : "")));
@@ -109,6 +135,7 @@ const Prefs = {
         box.append(el("span", { class: "pstatus", text: "No saved passwords yet." }));
       }
     };
+    this.syncers.push(() => draw().catch(console.error));
     draw();
     return box;
   },
@@ -191,6 +218,13 @@ const Prefs = {
   // ----- content of each category -----
   build() {
     const G = getSetting, S = setSetting;
+    this.syncers = [];
+    // a field that is being typed in is left alone
+    const follow = (input, get) => this.syncers.push(() => {
+      if (document.activeElement !== input) {
+        input.value = get();
+      }
+    });
     const pref = (name, def) => ({
       get: () => Services.prefs.getBoolPref(name, def),
       set: v => Services.prefs.setBoolPref(name, v),
@@ -200,7 +234,11 @@ const Prefs = {
 
     // General
     let homepage = this.input("https://example.com", G("homepage"), 280);
-    homepage.addEventListener("change", () => S("homepage", homepage.value.trim()));
+    homepage.addEventListener("change", () => {
+      S("homepage", homepage.value);
+      homepage.value = G("homepage");
+    });
+    follow(homepage, () => G("homepage"));
     let defStatus = el("span", { class: "pstatus" });
     const paintDefault = () => {
       defStatus.textContent = ColdFoxDefault.available
@@ -208,6 +246,7 @@ const Prefs = {
         : "Setting a default browser is only supported on Windows.";
     };
     paintDefault();
+    this.syncers.push(paintDefault);
     cats.general = [
       this.section("Startup",
         this.row("When Cold Fox opens", "", this.select([
@@ -278,6 +317,17 @@ const Prefs = {
     // New tab page
     let cityInput = this.input("Your city, for example Warsaw", Home.place()?.name || "", 240);
     let cityStatus = el("span", { class: "pstatus", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
+    let shownCity = Home.place()?.name || "";
+    this.syncers.push(() => {
+      let name = Home.place()?.name || "";
+      if (name !== shownCity && document.activeElement !== cityInput) {
+        shownCity = name;
+        if (cityInput.value !== name) { // or this page made the change and has said so
+          cityInput.value = name;
+          cityStatus.textContent = name ? "Showing weather for " + name + "." : "No city set yet.";
+        }
+      }
+    });
     const saveCity = async () => {
       cityStatus.textContent = "Looking up " + cityInput.value + "...";
       cityStatus.textContent = await Home.setCity(cityInput.value);
@@ -307,7 +357,7 @@ const Prefs = {
     let engineUrl = this.input("Address with %s where your search goes", "", 280);
     let engineStatus = el("span", { class: "pstatus" });
     let engineSelect = this.engines.length
-      ? this.select(this.engines.map(e => ({ value: e.name, label: e.name })), () => SearchService.defaultEngine?.name, v => SearchService.setDefault(SearchService.getEngineByName(v), 0))
+      ? this.select(() => this.engines.map(e => ({ value: e.name, label: e.name })), () => SearchService.defaultEngine?.name, v => SearchService.setDefault(SearchService.getEngineByName(v), 0))
       : el("span", { class: "pstatus", text: "No search engines available right now." });
     cats.search = [
       this.section("Search engine",
@@ -323,6 +373,7 @@ const Prefs = {
             }
             let engine = await SearchService.addUserEngine({ name: engineName.value.trim(), url: engineUrl.value.trim().replace("%s", "{searchTerms}") });
             await SearchService.setDefault(engine, 0);
+            await this.refresh(); // the new engine joins the list above
             engineStatus.textContent = engineName.value.trim() + " added and set as default.";
             engineName.value = "";
             engineUrl.value = "";
@@ -336,6 +387,11 @@ const Prefs = {
     const adSummary = () => AdBlock.ruleCount + " filter rules active." +
       (AdBlock.updated ? " Lists updated " + new Date(AdBlock.updated).toLocaleDateString("en-US", { dateStyle: "medium" }) + "." : "");
     let adStatus = el("span", { class: "pstatus", text: adSummary() });
+    this.syncers.push(() => {
+      if (/^\d/.test(adStatus.textContent)) {
+        adStatus.textContent = adSummary();
+      }
+    });
     cats.privacy = [
       this.section("Tracking protection",
         this.row("Protection level", "", this.radios("tracking", [
@@ -408,6 +464,7 @@ const Prefs = {
           }));
       }) : [el("p", { class: "pstatus", text: "No extensions yet." })]));
     };
+    this.syncers.push(() => refreshExt().catch(console.error));
     refreshExt();
     const extConfirm = (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
       lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions."));
@@ -440,7 +497,10 @@ const Prefs = {
           { value: 150, label: "150 MB (balanced)" },
           { value: 300, label: "300 MB (relaxed)" },
           { value: 0, label: "No limit" },
-        ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v))),
+        ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => {
+          Services.prefs.setIntPref("coldfox.ext.limitMB", v);
+          ExtManager.enforce().catch(console.error); // not only at the next minute's check
+        })),
         this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as right-click menu entries, sidebars or keyboard shortcuts, and will only partly work.", "")),
     ];
 
@@ -466,9 +526,14 @@ const Prefs = {
     // AI agent
     let agentStatus = el("span", { class: "pstatus", text: ColdFoxAgent.status });
     const agentPaint = () => { agentStatus.textContent = ColdFoxAgent.status; };
-    ColdFoxAgentListeners.push(agentPaint);
+    if (!this.agentPaint) {
+      ColdFoxAgentListeners.push(() => this.agentPaint());
+    }
+    this.agentPaint = agentPaint;
+    this.syncers.push(agentPaint);
     let agentCmd = this.input("", ColdFoxAgent.command, 340);
     agentCmd.readOnly = true;
+    follow(agentCmd, () => ColdFoxAgent.command);
     const copy = text => Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
     cats.agent = [
       this.section("AI agent link",
@@ -550,6 +615,8 @@ const Prefs = {
     let q = this.query;
     if (!q) {
       let c = this.CATEGORIES.find(x => x.id === this.category);
+      // the search may have hidden rows of this page
+      cats[this.category].forEach(sec => sec.querySelectorAll(".prow").forEach(r => (r.hidden = false)));
       body.append(el("h1", { text: c.label }), ...cats[this.category]);
       return;
     }
