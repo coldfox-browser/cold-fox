@@ -156,25 +156,10 @@ const Prefs = {
   },
 
   pwList() {
-    let box = el("div", { class: "pstack" });
-    const draw = async () => {
-      let logins = await ColdFoxPasswords.list();
-      let restore = ColdFoxA11y.keepFocus(box);
-      box.replaceChildren(...(logins.length ? logins : []).map(l => {
-        let remove = this.button("Remove", async () => { await Services.logins.removeLoginAsync(l); draw(); });
-        remove.setAttribute("aria-label", "Remove the password for " + (l.username || "no username") + " on " + l.origin);
-        return el("div", { class: "pwrow" },
-          el("span", { text: l.origin.replace(/^https?:\/\//, "") + (l.username ? "  \u2022  " + l.username : "") }),
-          remove);
-      }));
-      if (!logins.length) {
-        box.append(el("span", { class: "pstatus", text: "No saved passwords yet." }));
-      }
-      restore();
-    };
-    this.syncers.push(() => draw().catch(console.error));
-    draw();
-    return box;
+    let page = ColdFoxPasswordPage.build();
+    this.syncers.push(() => page.refresh().catch(console.error));
+    page.refresh().catch(console.error);
+    return page.node;
   },
 
   permList() {
@@ -497,7 +482,7 @@ const Prefs = {
         }), adStatus))),
       this.section("Passwords",
         this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
-        this.row("Saved passwords", "", this.pwList(), true)),
+        this.row("Saved passwords", "Showing, copying, changing and exporting ask for your Windows sign-in. Import and export use CSV files, as Chrome, Edge and Firefox do.", this.pwList(), true)),
       this.section("Site permissions",
         this.row("Remembered permissions", "Camera, microphone, location and notification answers. Remove one and the site has to ask again.", this.permList(), true)),
       this.section("History and data",
