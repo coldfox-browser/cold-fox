@@ -43,7 +43,19 @@ export const ExtManager = {
   start() {
     if (!this._timer) {
       this._timer = setInterval(() => this.enforce().catch(console.error), 60000);
+      this.enforceSignatures().catch(console.error);
     }
+  },
+
+  // Extensions installed before signatures were required keep running until the engine
+  // looks at them again, up to a day later. So look at every start.
+  async enforceSignatures() {
+    if (!Services.prefs.getBoolPref("xpinstall.signatures.required", false)) {
+      return;
+    }
+    await AddonManager.getAddonsByTypes(["extension"]); // loads the add-on database
+    const { XPIExports } = ChromeUtils.importESModule("resource://gre/modules/addons/XPIExports.sys.mjs");
+    XPIExports.XPIDatabase.updateAddonAppDisabledStates();
   },
 
   _isUserExtension(a) {
@@ -60,6 +72,7 @@ export const ExtManager = {
       enabled: a.isActive,
       mb: Math.round((usage.get(a.id) || 0) / 1048576),
       pausedMB: this.paused.get(a.id) || 0,
+      unsigned: a.appDisabled && a.signedState <= AddonManager.SIGNEDSTATE_MISSING,
     }));
   },
 
@@ -204,7 +217,8 @@ export const ExtManager = {
           reject(new Error("Install failed (code " + i.error + ")"));
         },
         onDownloadFailed(i) {
-          reject(new Error("Download failed"));
+          let unsigned = i.error === AddonManager.ERROR_SIGNEDSTATE_REQUIRED;
+          reject(new Error(unsigned ? "This extension is not signed by Mozilla, so it cannot be installed" : "Download failed"));
         },
       });
       install.install();

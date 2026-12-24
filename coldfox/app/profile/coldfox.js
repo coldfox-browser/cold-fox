@@ -12,8 +12,7 @@ pref("coldfox.theme", "auto");
 pref("coldfox.sleep.minutes", 0);
 pref("coldfox.adblock", true);
 
-// ---- Memory: fewer, shared content processes and smaller caches ----
-pref("fission.webContentIsolationStrategy", 0);
+// ---- Memory: fewer content processes and smaller caches ----
 pref("dom.ipc.processCount", 2);
 pref("dom.ipc.processPrelaunch.enabled", false);
 pref("browser.sessionhistory.max_total_viewers", 0);
@@ -33,3 +32,13 @@ pref("coldfox.sleep.maxAwake", 0);
 
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);
+
+// ---- Security: what Firefox turns on in its own front end, so a toolkit app has to set it ----
+// Content process sandbox at Firefox's Windows level (the engine's own floor is 6).
+pref("security.sandbox.content.level", 9);
+// Site isolation: every site gets its own content process (one per site, to save memory).
+pref("fission.webContentIsolationStrategy", 1);
+pref("dom.ipc.processCount.webIsolated", 1);
+// Only extensions and language packs signed by Mozilla (addons.mozilla.org) can be used.
+pref("xpinstall.signatures.required", true);
+pref("extensions.langpacks.signatures.required", true);

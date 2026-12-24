@@ -1068,6 +1068,9 @@ async function firstUrls(arg, first) {
 
 window.addEventListener("DOMContentLoaded", async () => {
   applySettings();
+  // Loads the engine's block lists (tracking protection, and phishing and malware when the
+  // build has a Google key). Firefox does this in its own front end.
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
   await AdBlock.init();
   ExtManager.onPaused = (name, mb) => {
     Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
@@ -1239,6 +1242,7 @@ async function autotest(dir) {
         ExtManager.onPaused = null;
         const yes = async () => true;
         const dir = Services.env.get("COLDFOX_AUTOTEST").replace(/autotest$/, "autotest-site");
+        Services.prefs.setBoolPref("xpinstall.signatures.required", false); // the two test extensions are unsigned
         try {
           let a = await ExtManager.installFromFile(PathUtils.join(dir, "test-marker.xpi"), yes);
           await log("ext installed: " + a.name + " active=" + a.isActive);

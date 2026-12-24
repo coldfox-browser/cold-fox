@@ -330,7 +330,7 @@ const Prefs = {
         extStatus.textContent = "Could not read extensions: " + e.message;
       }
       extList.replaceChildren(...(items.length ? items.map(x => {
-        let note = x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
         return el("div", { class: "pext" },
           el("div", { class: "ptext" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })),
           this.button(x.enabled ? "Turn off" : "Turn on", async () => {
