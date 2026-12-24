@@ -208,3 +208,26 @@ test("a page that asks to stay is only closed when the person says so", async ()
   await app.settle();
   assert.equal(win.tabs.length, 1);
 });
+
+test("a page without a title does not keep the title of the page before it", async () => {
+  let app = new App();
+  app.titles = { [A]: "Page A" };
+  let win = await app.open();
+  win.run(`newTab("${A}")`);
+  await app.tick(1000);
+  assert.equal(win.selected.title, "Page A");
+  win.run(`load(selected, "${B}plain")`);
+  await app.tick(1000);
+  assert.equal(win.selected.title, B + "plain");
+});
+
+test("a page on its way to another process has no history, and that is not an error", async () => {
+  let app = new App();
+  let win = await app.open();
+  win.run(`newTab("${A}")`);
+  let browser = win.selected.browser;
+  browser.webNavigation = null;
+  Object.defineProperty(browser, "canGoBack", { get: () => { throw new TypeError("no webNavigation"); } });
+  win.run("refresh()");
+  assert.equal(win.run('$("back").disabled'), true);
+});

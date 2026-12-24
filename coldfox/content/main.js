@@ -405,6 +405,11 @@ function makeListener(tab) {
           if (Components.isSuccessCode(status) && !webProgress.isLoadingDocument) {
             let browser = tab.browser;
             let asked = request instanceof Ci.nsIChannel ? request.originalURI.spec : "";
+            // a page without a title must not go on showing the last page's one
+            let address = browser.currentURI.spec;
+            if (!browser.contentTitle && address !== "about:blank") {
+              tab.title = shownUrl(ColdFoxReader.pageUrl(address));
+            }
             // not from inside the notification: the tab may be closed
             setTimeout(() => dropUnshownLoad(tab, browser, asked));
           }
@@ -656,8 +661,10 @@ function refresh() {
   if (document.activeElement !== $("urlbar")) {
     $("urlbar").value = pageAddress();
   }
-  $("back").disabled = !(b?.canGoBack || ColdFoxSecurity.covers(selected));
-  $("forward").disabled = !b?.canGoForward;
+  // A page on its way to another process (leaving about:config, say) has no history to ask.
+  let page = b?.webNavigation === null ? null : b;
+  $("back").disabled = !(page?.canGoBack || ColdFoxSecurity.covers(selected));
+  $("forward").disabled = !page?.canGoForward;
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
   ColdFoxReader.render();
