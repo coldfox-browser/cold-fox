@@ -108,8 +108,7 @@ function clearBrowsingData() {
   }
   const C = Ci.nsIClearDataService;
   Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
-  ColdFoxStore.history = [];
-  ColdFoxStore._save("history");
+  ColdFoxStore.clearHistory();
   showToast("Browsing data cleared");
 }
 
