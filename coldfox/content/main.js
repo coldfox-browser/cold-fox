@@ -98,6 +98,19 @@ async function resolveInput(text) {
   return searchUrl(text);
 }
 
+// An address as it is shown and remembered: without the name and password part, which
+// lets "https://bank.com@evil.example/" read as the bank.
+function shownUrl(url) {
+  if (!url?.includes("@")) {
+    return url || "";
+  }
+  try {
+    return Services.io.createExposableURI(Services.io.newURI(url)).spec;
+  } catch (e) {
+    return url;
+  }
+}
+
 // ---------- tabs ----------
 function createBrowser(opts = {}) {
   let b = document.createXULElement("browser");
@@ -270,7 +283,7 @@ function attachListeners(tab) {
   }
   browser.addEventListener("pagetitlechanged", () => {
     if (tab.browser === browser) {
-      retitleVisit(browser.currentURI.spec, browser.contentTitle);
+      retitleVisit(shownUrl(browser.currentURI.spec), browser.contentTitle);
       ExtBridge.emitTab("updated", tab, { title: browser.contentTitle });
     }
   });
@@ -310,7 +323,7 @@ function makeListener(tab) {
           AdBlock.resetFor(tab.browser);
         }
         if (!PRIVATE) {
-          ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+          ColdFoxStore.recordVisit(shownUrl(location.spec), tab.browser.contentTitle);
         }
         refresh();
         renderStar();
@@ -477,7 +490,7 @@ function wake(tab, principal) {
 
 // What the address bar shows for the selected tab when you are not typing in it.
 function pageAddress() {
-  return selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : selected.url || "";
+  return selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : shownUrl(selected.url);
 }
 
 function refresh() {

@@ -509,7 +509,7 @@ function addLinkAndImageItems(items, browser, d, cmd) {
     }
   };
   if (d.linkURL) {
-    let principal = clickedFrame(browser, d)?.documentPrincipal;
+    let principal = d.principal;
     let open = !!principal && pageCanReach(principal, d.linkURL, Services.scriptSecurityManager.DISALLOW_INHERIT_PRINCIPAL);
     insert("Open link in new tab", 1, { label: "Open link in new window", disabled: !open, action: () => openLinkWindow(d.linkURL, principal) });
   }
@@ -529,7 +529,7 @@ function mediaItems(browser, d, cmd) {
   ];
   // Streams (blob:) come without an address: it would mean nothing outside the page.
   if (url) {
-    let principal = clickedFrame(browser, d)?.documentPrincipal;
+    let principal = d.principal;
     items.push(
       { label: "Copy " + kind + " address", action: () => copyText(url) },
       { label: "Save " + kind, disabled: !(principal && pageCanReach(principal, url)), action: () => ColdFoxDownloads.saveUrl(url) });

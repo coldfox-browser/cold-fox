@@ -147,13 +147,19 @@ fn running_from(dir: &Path) -> String {
     format!("$_.Path -and $_.Path.StartsWith('{folder}', [StringComparison]::OrdinalIgnoreCase)")
 }
 
+/// A Windows tool by its full path. By name alone, a file of that name lying next to the
+/// installer (in Downloads, say) would be run instead.
+fn system32(tool: &str) -> PathBuf {
+    PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32").join(tool)
+}
+
 /// Stops Cold Fox, but only the copy that lives in `dir` (never someone's dev build).
 fn kill_coldfox(dir: &Path) {
     let script = format!(
         "Get-Process coldfox -ErrorAction SilentlyContinue | Where-Object {{ {} }} | Stop-Process -Force",
         running_from(dir)
     );
-    let _ = Command::new("powershell")
+    let _ = Command::new(system32(r"WindowsPowerShell\v1.0\powershell.exe"))
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
         .creation_flags(NO_WINDOW)
         .output();
@@ -464,13 +470,12 @@ fn remove_files(dir: &Path, own_folder: bool) {
 /// the window has closed. Does nothing if nothing was uninstalled.
 pub fn clean_up() {
     let Some(command) = CLEANUP.get() else { return };
-    let system = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32");
-    let _ = Command::new("cmd")
+    let _ = Command::new(system32("cmd.exe"))
         .arg("/C")
         .raw_arg(command)
         // Started from the install folder, it would keep that folder from being removed. System32,
         // because cmd looks for ping in the current folder first.
-        .current_dir(system)
+        .current_dir(system32(""))
         // Not DETACHED: Windows then ignores NO_WINDOW and ping opens a console window of its own.
         .creation_flags(NO_WINDOW)
         .spawn();
