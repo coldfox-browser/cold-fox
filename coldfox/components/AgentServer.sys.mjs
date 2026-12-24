@@ -43,6 +43,8 @@ export const AgentServer = {
   host: null,
   lastUse: 0,
   onUse: null,
+  // Connections that are still open, so stop() can drop them.
+  clients: new Set(),
 
   get running() {
     return !!this.socket;
@@ -78,6 +80,11 @@ export const AgentServer = {
     } catch (e) {}
     this.socket = null;
     this.port = 0;
+    // A request still on its way must not be answered once the link is off.
+    for (let transport of this.clients) {
+      try { transport.close(Cr.NS_BINDING_ABORTED); } catch (e) {}
+    }
+    this.clients.clear();
   },
 
   _accept(transport) {
@@ -88,6 +95,7 @@ export const AgentServer = {
     } catch (e) {
       return;
     }
+    this.clients.add(transport);
     let bin = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream);
     bin.setInputStream(input);
     let buf = new Uint8Array(0);
@@ -97,7 +105,10 @@ export const AgentServer = {
       try { input.close(); } catch (e) {}
       try { output.close(); } catch (e) {}
       // Close the socket a little later so the last bytes are not cut off.
-      setTimeout(() => { try { transport.close(0); } catch (e) {} }, 1500);
+      setTimeout(() => {
+        this.clients.delete(transport);
+        try { transport.close(0); } catch (e) {}
+      }, 1500);
     };
     const reply = (status, body, type = "application/json") => {
       let payload = typeof body === "string" ? enc.encode(body) : body;
