@@ -242,6 +242,9 @@ function watchSettings() {
     if (has(/^coldfox\.home\.place$/)) {
       Home.placeChanged();
     }
+    if (has(/^coldfox\.zoom\.default$/)) {
+      applyZoomEverywhere(true);
+    }
     if (has(/^coldfox\.adblock$/)) {
       renderShield();
     }
@@ -352,6 +355,11 @@ function attachListeners(tab) {
       }
     });
   }
+  browser.addEventListener("FullZoomChange", () => {
+    if (tab === selected && tab.browser === browser) {
+      renderZoom();
+    }
+  });
   browser.addEventListener("pagetitlechanged", () => {
     if (tab.browser === browser) {
       retitleVisit(shownUrl(browser.currentURI.spec), browser.contentTitle);
@@ -392,9 +400,15 @@ function makeListener(tab) {
         });
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
+          if (tab === selected) {
+            clearFindStatus(); // the count was about the page that left
+          }
         }
         if (!PRIVATE && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_ERROR_PAGE)) {
           ColdFoxStore.recordVisit(shownUrl(location.spec), tab.browser.contentTitle);
+        }
+        if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
+          applyZoom(tab);
         }
         refresh();
         renderStar();
@@ -672,6 +686,7 @@ function refresh() {
   $("forward").disabled = !page?.canGoForward;
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
+  renderZoom();
   ColdFoxReader.render();
   renderShield();
   ColdFoxSecurity.render();
@@ -1330,7 +1345,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     failed: text => showToast(text),
   };
   ExtManager.watchWebInstalls();
-  await ColdFoxStore.load();
+  await Promise.all([ColdFoxStore.load(), SiteZoom.load()]);
   clearDataIfAsked();
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);
   let urls = await firstUrls(window.arguments?.[0], first);

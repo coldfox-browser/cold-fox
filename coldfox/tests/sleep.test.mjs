@@ -121,7 +121,7 @@ test("a woken tab gets its address, back and forward list, zoom and scroll posit
   let { app, win, a, page } = await two();
   page.arrive(A + "second", "Second");
   page.history.entries.push(A + "second");
-  page.fullZoom = 1.5;
+  win.run("selectTab(tabs[0]); zoomBy(1); zoomBy(1); zoomBy(1); zoomBy(1); selectTab(tabs[1])");
   page.page = { edited: false, scroll: { x: 0, y: 900 } };
   await app.tick(4 * MINUTE);
   assert.equal(a.sleeping, true);

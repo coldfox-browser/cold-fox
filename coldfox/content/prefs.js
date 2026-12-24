@@ -366,6 +366,13 @@ const Prefs = {
     ];
 
     // Appearance
+    let zoomStatus = el("span", { class: "pstatus" });
+    const paintZoomed = () => {
+      let n = SiteZoom.count;
+      zoomStatus.textContent = n ? (n === 1 ? "1 site has its own zoom." : n + " sites have their own zoom.") : "No site has its own zoom.";
+    };
+    paintZoomed();
+    this.syncers.push(paintZoomed);
     cats.appearance = [
       this.section("Theme",
         this.row("Theme", "Auto follows Windows. Liquid glass is a frosted, Apple-style look.", this.select([
@@ -389,6 +396,14 @@ const Prefs = {
           { value: 115, label: "Large (115%)" },
           { value: 130, label: "Extra large (130%)" },
         ], () => G("textSize"), v => S("textSize", v)))),
+      this.section("Page zoom",
+        this.row("Default zoom", "For sites you have not zoomed yourself. Ctrl+0 goes back to it.", this.select(
+          ZOOMS.map(z => ({ value: z, label: z + "%" })), () => G("zoom"), v => S("zoom", v))),
+        this.row("Zoomed sites", "Each site keeps the zoom you chose for it. Private windows save nothing.", el("div", { class: "pstack" },
+          this.button("Reset all sites", () => {
+            SiteZoom.clear();
+            paintZoomed();
+          }), zoomStatus))),
       this.section("Sounds",
         this.row("Interface sounds", "Small sounds for buttons, menus, tabs and bookmarks.", this.select([
           { value: "off", label: "Off" },

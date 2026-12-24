@@ -93,6 +93,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #setup-dots i[on] { background: var(--accent); }
 
 /* ---------- toolbar extras ---------- */
+#toolbar #zoom { width: auto; flex: none; padding: 0 8px; font-size: calc(12.5px * var(--ts)); font-weight: 600; color: var(--accent); }
+#toolbar #zoom[hidden] { display: none; }
 #star[on] { color: var(--accent); }
 #reader-btn[on] { color: var(--accent); }
 #reader-btn[hidden] { display: none; }
@@ -241,6 +243,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #find-input[bad] { border-color: #E5484D; }
 #find-count { min-width: 56px; color: var(--muted); font-size: calc(12.5px * var(--ts)); text-align: center; }
 #findbar button { width: 28px; height: 28px; }
+#findbar button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #main #findbar { top: 50px; }
 #ctxmenu { position: fixed; z-index: 30; min-width: 220px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: 0 12px 34px rgba(0,0,0,.4); max-height: calc(100vh - 8px); overflow-y: auto; }
