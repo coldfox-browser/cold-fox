@@ -8,7 +8,8 @@ pref("toolkit.telemetry.enabled", false);
 pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("coldfox.setup.done", false);
 pref("coldfox.theme", "auto");
-pref("coldfox.sleep.minutes", 3);
+// Tab sleeping is off until the person turns it on: a few tabs going blank is more annoying than the memory.
+pref("coldfox.sleep.minutes", 0);
 pref("coldfox.adblock", true);
 
 // ---- Memory: fewer, shared content processes and smaller caches ----
@@ -28,7 +29,7 @@ pref("media.rdd-process.enabled", true);
 pref("media.utility-process.enabled", true);
 // Sites (Google, YouTube) sniff the user agent: look like Firefox so they serve the full site.
 pref("general.useragent.compatMode.firefox", true);
-pref("coldfox.sleep.maxAwake", 3);
+pref("coldfox.sleep.maxAwake", 0);
 
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);

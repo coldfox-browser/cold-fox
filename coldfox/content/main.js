@@ -1018,6 +1018,7 @@ async function autotest(dir) {
     // Sleeping: make the first tab old and sweep.
     let first = tabs.find(x => x.browser);
     first.lastActive = 0;
+    Services.prefs.setIntPref(PREF_SLEEP, 10); // sleeping is off by default
     sleepSweep();
     await log("first tab sleeping=" + first.sleeping + " browser=" + (first.browser ? "alive" : "freed"));
     await snap("8-sleeping");
