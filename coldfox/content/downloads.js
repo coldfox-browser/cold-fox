@@ -48,7 +48,12 @@ const ColdFoxDownloads = {
         this.close();
       }
     }, true);
-    this.list = await Downloads.getList(Downloads.ALL);
+    // Each kind of window shows its own downloads; private ones are never written to disk.
+    this.list = await Downloads.getList(PRIVATE ? Downloads.PRIVATE : Downloads.PUBLIC);
+    // the first private window starts without what an earlier private session downloaded
+    if (PRIVATE && [...Services.wm.getEnumerator("coldfox:private")].length === 1) {
+      await this.list.removeFinished();
+    }
     const view = {
       onDownloadAdded: d => {
         this.items.unshift(d);
@@ -182,7 +187,7 @@ const ColdFoxDownloads = {
       name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || "download");
     } catch (e) {}
     let file = DownloadPaths.createNiceUniqueFile(new DlFileUtils.File(PathUtils.join(dir, DownloadPaths.sanitize(name) || "download")));
-    let d = await Downloads.createDownload({ source: { url, isPrivate: false }, target: file.path });
+    let d = await Downloads.createDownload({ source: { url, isPrivate: PRIVATE }, target: file.path });
     await this.list.add(d);
     d.start().catch(() => {});
   },

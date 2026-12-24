@@ -266,6 +266,9 @@ function attachListeners(tab) {
 // change is given its title here. It stays the same visit: same time, same place.
 let retitleSaved = 0;
 function retitleVisit(url, title) {
+  if (PRIVATE) {
+    return; // a private page must not rename what the normal history holds
+  }
   let visit = title && ColdFoxStore.history.find(h => h.url === url);
   if (!visit || visit.title === title) {
     return;
@@ -292,7 +295,9 @@ function makeListener(tab) {
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
         }
-        ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+        if (!PRIVATE) {
+          ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+        }
         refresh();
         renderStar();
       }
@@ -499,7 +504,7 @@ function refresh() {
   renderStar();
   renderShield();
   ColdFoxSecurity.render();
-  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
+  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? " (Private)" : "");
   if (document.title !== winTitle) {
     document.title = winTitle;
   }
@@ -812,7 +817,9 @@ function initChrome(urls) {
   setInterval(saveSession, 5000);
   keepSessionOnClose();
   setInterval(sleepSweep, 10000);
-  followActiveWindow(ExtBridge.host);
+  if (!PRIVATE) {
+    followActiveWindow(ExtBridge.host); // extensions and the agent stay out of private windows
+  }
   // Saved tabs come as { url, title, active } and wait to be opened before they load;
   // addresses (a link, the home page) come as text and load at once.
   let saved = urls.filter(u => typeof u !== "string");
@@ -1007,6 +1014,9 @@ async function readSession() {
 }
 
 async function startupUrls() {
+  if (PRIVATE) {
+    return []; // no saved tabs and no home page: the start page
+  }
   switch (getSetting("startup")) {
     case "restore": {
       // only the browser's start brings the tabs back: a later window is either one more
@@ -1033,7 +1043,10 @@ function clearDataIfAsked() {
   ExtBridge.browserStarted = true;
   if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
-    Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+    // opening a private window is not the browser starting: keep the cookies in use
+    if (!PRIVATE) {
+      Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+    }
   }
 }
 

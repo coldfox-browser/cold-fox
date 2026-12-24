@@ -185,6 +185,10 @@ function viewSource() {
 }
 
 function openNewWindow() {
+  if (PRIVATE) {
+    openPrivateWindow(); // Ctrl+N in a private window stays private
+    return;
+  }
   Services.ww.openWindow(null, "chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820", null);
 }
 
@@ -381,6 +385,7 @@ function tabMenu(tab, e) {
   let i = tabs.indexOf(tab);
   showMenu([
     { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
+    { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
     { label: tab.pinned ? "Unpin tab" : "Pin tab", action: () => pinTab(tab, !tab.pinned) },
     { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
@@ -576,7 +581,7 @@ function pageComesFirst(e) {
   let shortcut = e.ctrlKey !== e.altKey || /^F\d+$/.test(e.key);
   let ours = /^(F4|F11|F12)$/.test(e.key) ||
     (e.ctrlKey && /^([twn]|Tab|PageUp|PageDown)$/i.test(e.key)) ||
-    (e.ctrlKey && e.shiftKey && /^(i|Delete)$/i.test(e.key));
+    (e.ctrlKey && e.shiftKey && /^(i|p|Delete)$/i.test(e.key));
   if (!shortcut || ours || !e.target.isRemoteBrowser) {
     return false;
   }
@@ -657,6 +662,8 @@ function onKey(e) {
     ColdFoxDevTools.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "p") {
     ColdFoxPageTools.print();
+  } else if (e.shiftKey && k.toLowerCase() === "p") {
+    openPrivateWindow();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {
     ColdFoxPageTools.save();
   } else if (!e.shiftKey && k.toLowerCase() === "u") {
@@ -862,13 +869,9 @@ function initUI() {
     // already registered by another window
   }
   ColdFoxContextHook.onOpenLink = (browser, data) => {
-    newTab(data.url, !!data.foreground, { principal: data.principal });
+    windowOfPage(browser).newTab(data.url, !!data.foreground, { principal: data.principal });
   };
-  ColdFoxContextHook.onMenu = (browser, data) => {
-    if (selected?.browser === browser) {
-      pageMenu(browser, data);
-    }
-  };
+  ColdFoxContextHook.onMenu = (browser, data) => windowOfPage(browser).onPageMenu(browser, data);
   // A window opened by "Open link in new window". initChrome makes the window's own tabs
   // right after this function returns, so wait for them.
   let link = window.arguments?.[1];
