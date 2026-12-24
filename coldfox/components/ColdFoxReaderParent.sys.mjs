@@ -3,7 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Reader view, browser side. A content process is not trusted here: the address an article
-// belongs to is always read from the page the message came from.
+// belongs to is always read from the page the message came from, and a reader page is one
+// the engine made a reader page, not one that only calls itself that.
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -56,8 +57,12 @@ export class ColdFoxReaderParent extends JSWindowActorParent {
       return null;
     }
     let spec = this.manager.documentURI?.spec || "";
-    let reading = spec.startsWith("about:reader?");
-    if (name === "readable" && !reading) {
+    // A page process may change its document's address (to any site's reader page, or a
+    // file's), but not the principal the engine gave that document.
+    let own = this.manager.documentPrincipal?.spec || "";
+    let reading = spec.startsWith("about:reader?") && own.startsWith("about:reader?") &&
+      lazy.ReaderMode.getOriginalUrl(own) === lazy.ReaderMode.getOriginalUrl(spec);
+    if (name === "readable" && !spec.startsWith("about:reader?")) {
       browser.coldfoxArticle = spec;
       browser.dispatchEvent(new browser.documentGlobal.CustomEvent("coldfox-readable", { bubbles: true }));
     } else if (name === "leave" && reading) {

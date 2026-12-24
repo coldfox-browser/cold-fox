@@ -159,6 +159,7 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     let current = checker.getCurrentDictionaries();
     if (current.length !== languages.length || !languages.every(code => current.includes(code))) {
       await checker.setCurrentDictionaries(languages);
+      this.sendAsyncMessage("spelling-set"); // the engine just noted this site
       inline.spellCheckRange(null);
     }
   }
