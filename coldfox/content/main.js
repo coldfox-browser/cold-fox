@@ -668,7 +668,15 @@ function showSuggestions() {
 // ---------- session (restore tabs) ----------
 let lastSession = "";
 function saveSession() {
+  // One session file, one writer: the oldest open window. A newer one takes over when it closes.
+  if (Services.wm.getEnumerator("coldfox:main").getNext() !== window) {
+    return;
+  }
   let urls = tabs.map(t => t.browser?.currentURI?.spec || t.url).filter(u => u && !u.startsWith("chrome://"));
+  // An empty window taking over keeps what the closed one saved until it opens a page of its own.
+  if (!urls.length && !lastSession && window.coldfoxLaterWindow) {
+    return;
+  }
   let json = JSON.stringify(urls);
   if (json !== lastSession) {
     lastSession = json;
@@ -679,6 +687,10 @@ function saveSession() {
 async function startupUrls() {
   switch (getSetting("startup")) {
     case "restore":
+      // only the browser's start brings the tabs back: Ctrl+N is an empty window
+      if (window.coldfoxLaterWindow) {
+        return [];
+      }
       try {
         let urls = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
         if (Array.isArray(urls) && urls.length) {
@@ -696,7 +708,11 @@ async function startupUrls() {
 }
 
 function clearDataIfAsked() {
-  if (getSetting("clearOnExit")) {
+  // This is the first thing every window does, so here it learns whether the browser was
+  // already running. A second window must not wipe the cookies you are using.
+  window.coldfoxLaterWindow = !!ExtBridge.browserStarted;
+  ExtBridge.browserStarted = true;
+  if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
     Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
   }
