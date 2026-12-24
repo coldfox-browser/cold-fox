@@ -6,8 +6,8 @@
 
 const { Sqlite } = ChromeUtils.importESModule("resource://gre/modules/Sqlite.sys.mjs");
 
-// Imports bookmarks and history from other browsers installed on this PC.
-// Passwords and cookies are intentionally not imported.
+// Imports bookmarks and history from other browsers installed on this PC, and cookies
+// from Firefox-based ones. Saved passwords are intentionally not imported.
 const ColdFoxImport = {
   // Chromium-based browsers: profiles are "Default" and "Profile N" folders.
   CHROMIUM_ROOTS: [

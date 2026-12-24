@@ -37,6 +37,22 @@ Gecko fork, C++, Windows first. Feature list, palette, fonts and tagline are in 
 - Benchmarks: cold start time, RAM with 10 and 50 tabs, Speedometer, page load set.
 - First public release on GitHub, then Linux and macOS ports.
 
+## Updates
+
+Today nothing updates by itself: the engine's updater is left out of the build, and a new version means
+downloading the installer and running it over the old one. Planned, in this order:
+
+1. Extension updates: set the addons.mozilla.org update addresses (`extensions.update.url` and
+   `extensions.update.background.url`), so installed extensions update again.
+2. Certificate revocation data: start the engine's `RemoteSecuritySettings` (Firefox does it in its own
+   front end), so the revocation lists are downloaded and kept current.
+3. Own version number for every release, separate from the engine's.
+4. "New version" notice: once a day ask the GitHub releases API for the latest version and show a button
+   in Settings > About. Can be switched off, and gets its row in the README's list of connections.
+5. One-click update: download the installer, verify its signature against a key built into Cold Fox, run it.
+6. Engine security fixes: build from a Firefox release branch instead of `mozilla-central`, and publish a
+   release after each Firefox security release.
+
 ## Open questions
 - Base branch: current `main` or an ESR/release branch. ESR is steadier, `main` is newer.
 - Where to host builds and updates.
