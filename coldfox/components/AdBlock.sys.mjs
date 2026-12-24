@@ -12,7 +12,7 @@ const PREF_ENABLED = "coldfox.adblock";
 const PREF_LISTS = "coldfox.adblock.lists";
 const LIST_FILE = "adblock-list.txt";
 const INDEX_FILE = "adblock-index.json";
-const COSMETIC_DIR = "coldfox-cosmetic";
+const COSMETIC_DIR = "chrome"; // page processes are sandboxed and may only read this folder of the profile
 const COSMETIC_FILE = "adblock-cosmetic.css";
 
 // Built-in hiding rules, used on top of the downloaded lists.
@@ -201,6 +201,7 @@ export const AdBlock = {
       if (await IOUtils.exists(path)) {
         await new Promise(r => setTimeout(r, Services.env.get("COLDFOX_AUTOTEST") ? 0 : 500));
         if (await this._loadIndex(path, indexPath)) {
+          await this._writeGenericCss(true); // the sheet may be missing or only hold the built-in rules
           return;
         }
         await this._loadChunked(await IOUtils.readUTF8(path));
