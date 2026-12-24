@@ -104,3 +104,9 @@ test("notifications allowed once last until Cold Fox closes", async () => {
   await decide(tab({ allow: true, remember: false }), { keys: ["desktop-notification"] });
   assert.deepEqual(stored.get(site.origin + " desktop-notification"), { action: ALLOW, expire: SESSION });
 });
+
+test("what a private window remembered is not listed", () => {
+  const entry = (origin, privateBrowsingId) => ({ type: "geo", principal: { origin, privateBrowsingId, schemeIs: s => origin.startsWith(s + ":") } });
+  Services.perms.all = [entry("https://open.example", 0), entry("https://secret.example", 1)];
+  assert.deepEqual(ColdFoxPermissions.list().map(p => p.principal.origin), ["https://open.example"]);
+});

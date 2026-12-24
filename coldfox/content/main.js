@@ -559,6 +559,10 @@ function refresh() {
   }
   renderExtActions();
   renderPopups();
+  // The agent's button shows in every normal window, whichever one it was switched on in.
+  if (!PRIVATE) {
+    ColdFoxAgent.paintButton();
+  }
   for (let t of tabs) {
     paintAudio(t);
     if (t.prefs) {
@@ -947,7 +951,16 @@ function followActiveWindow(host) {
   window.addEventListener("unload", () => {
     if (ExtBridge.host === host) {
       let other = [...Services.wm.getEnumerator("coldfox:main")].find(w => w !== window && w.coldfoxTakeOver);
-      other?.coldfoxTakeOver();
+      if (other) {
+        other.coldfoxTakeOver();
+        return;
+      }
+      // No normal window is left (a private one may still be open): neither extensions nor
+      // the agent are left holding the tabs of a closed one. The next window starts them again.
+      ExtBridge.host = null;
+      if (ColdFoxAgent.enabled) {
+        ColdFoxAgent.server.stop();
+      }
     }
   });
 }
