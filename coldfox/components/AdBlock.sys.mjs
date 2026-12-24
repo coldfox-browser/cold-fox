@@ -12,6 +12,7 @@ const PREF_ENABLED = "coldfox.adblock";
 const PREF_LISTS = "coldfox.adblock.lists";
 const LIST_FILE = "adblock-list.txt";
 const INDEX_FILE = "adblock-index.json";
+const INDEX_SLICE = 10000; // entries of the saved index added before the window gets a turn
 const COSMETIC_DIR = "chrome"; // page processes are sandboxed and may only read this folder of the profile
 const COSMETIC_FILE = "adblock-cosmetic.css";
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // lists older than this are downloaded again
@@ -307,26 +308,18 @@ export const AdBlock = {
     if (d.v !== 3) {
       return false;
     }
-    for (let x of d.domains) {
-      this._domains.add(x);
-    }
-    for (let x of d.allow) {
-      this._allow.add(x);
-    }
-    for (let x of d.generic) {
-      this._generic.add(x);
-    }
-    for (let [h, v] of d.limited) {
-      this._limited.set(h, v);
-    }
-    for (let [h, v] of d.allowLimited) {
-      this._allowLimited.set(h, v);
-    }
-    for (let [h, v] of d.paths) {
-      this._paths.set(h, v);
-    }
-    for (let [h, v] of d.hostCss) {
-      this._hostCss.set(h, v);
+    // About 100 000 entries: added in slices, so the window keeps answering meanwhile.
+    // Exceptions first: a site with one is never blocked while the rest is still going in.
+    for (let [table, list] of [
+      [this._allow, d.allow], [this._allowLimited, d.allowLimited], [this._domains, d.domains],
+      [this._limited, d.limited], [this._paths, d.paths], [this._generic, d.generic], [this._hostCss, d.hostCss],
+    ]) {
+      for (let i = 0; i < list.length; i += INDEX_SLICE) {
+        for (let x of list.slice(i, i + INDEX_SLICE)) {
+          table instanceof Set ? table.add(x) : table.set(x[0], x[1]);
+        }
+        await new Promise(r => setTimeout(r, 0));
+      }
     }
     this._rules += d.rules;
     return true;
