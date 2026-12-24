@@ -308,8 +308,7 @@ function closeTab(tab) {
 }
 
 function sleep(tab) {
-  // A tab whose page is waiting for an answer stays awake: sleeping would drop the question.
-  if (tab.sleeping || !tab.browser || ColdFoxDialogs.has(tab.browser)) {
+  if (tab.sleeping || !tab.browser) {
     return;
   }
   tab.title = tab.browser.contentTitle || tab.title;
@@ -392,6 +391,10 @@ function releaseMemory() {
 
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
 function isMediaPlaying(tab) {
+  // Neither may one whose page is waiting for an answer: sleeping would drop the question.
+  if (ColdFoxDialogs.has(tab.browser)) {
+    return true;
+  }
   try {
     return !!tab.browser?.browsingContext?.mediaController?.isPlaying;
   } catch (e) {
