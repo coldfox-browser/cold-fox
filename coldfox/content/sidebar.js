@@ -107,7 +107,7 @@ function initSidebar() {
     let state = sideState();
     // how wide the list is on screen: CSS keeps it narrower in a small window
     let from = $("sidebar").getBoundingClientRect().width || (state.collapsed ? SideWidth.RAIL : state.width);
-    drag = { x: e.clientX, from, state };
+    drag = { x: e.clientX, from, state, kept: state.width };
     document.documentElement.setAttribute("data-resizing", "");
   });
   window.addEventListener("mousemove", e => {
@@ -125,8 +125,8 @@ function initSidebar() {
     drag.moved = true;
     let w = drag.from + e.clientX - drag.x;
     let collapsed = w < SideWidth.SNAP;
-    // a folded list keeps the width it had, for when it is unfolded again
-    drag.state = { side: true, collapsed, width: collapsed ? drag.state.width : clampSideWidth(w) };
+    // a folded list keeps the width it had before the drag, for when it is unfolded again
+    drag.state = { side: true, collapsed, width: collapsed ? drag.kept : clampSideWidth(w) };
     paintSidebar(drag.state);
   });
   window.addEventListener("mouseup", stop);

@@ -159,6 +159,17 @@ test("dragged far in it folds, keeps its width, and can be dragged out again", a
   assert.equal(letters(win), "-----");
 });
 
+test("folding by dragging keeps the old width, whatever it passed on the way", async () => {
+  let { app, win } = await five({ "coldfox.sidebar.width": 400 });
+  win.$("side-resize").emit("mousedown", { button: 0, clientX: 400 });
+  for (let x of [300, 200, 140, 20]) {
+    win.events.emit("mousemove", { buttons: 1, clientX: x });
+  }
+  win.events.emit("mouseup", { button: 0 });
+  assert.equal(rail(win), true);
+  assert.equal(pref(app, "width"), 400);
+});
+
 test("a click on the edge changes nothing, a double click resets the width", async () => {
   let { app, win } = await five({ "coldfox.sidebar.width": 300 });
   win.$("side-resize").emit("mousedown", { button: 0, clientX: 300 });
