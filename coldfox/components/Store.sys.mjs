@@ -13,9 +13,71 @@ const { SafeFile } = ChromeUtils.importESModule("resource:///modules/SafeFile.sy
 
 const SAVE_MS = 1500;
 const RETRY_MS = 5000;
+const DAY_MS = 86400000;
+// The same page again this soon (a reload, a jump within it) is still the same visit.
+const REVISIT_MS = 30000;
 
 // New objects made here: entries must outlive the window that handed them over.
 const entry = it => ({ ...it });
+
+// ---- ranking, for the address bar and tab search ----
+// An address as a person types it: without "https://" and "www.".
+const bare = text => text.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/^www\./, "");
+
+// "%C5%82" as the letter it stands for, so it can be typed.
+function readable(url) {
+  try {
+    return url.includes("%") ? decodeURI(url) : url;
+  } catch (e) {
+    return url;
+  }
+}
+
+function startsWord(text, term) {
+  for (let i = text.indexOf(term); i >= 0; i = text.indexOf(term, i + 1)) {
+    if (!i || !/[\p{L}\p{N}]/u.test(text[i - 1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The words of what was typed.
+const terms = query => query.toLowerCase().split(/\s+/).filter(Boolean);
+
+// How well a page fits: 0 when a word is in neither its title nor its address. Best is
+// the start of the address, then the start of a word, last the middle of one.
+function fit(words, title, url) {
+  let name = String(title || "").toLowerCase(); // a saved file may hold anything
+  let address = readable(url || "").toLowerCase();
+  let short = bare(address);
+  let total = 0;
+  for (let word of words) {
+    let site = bare(word);
+    if (site && short.startsWith(site)) {
+      total += 10;
+    } else if (startsWord(name, word)) {
+      total += 6;
+    } else if (startsWord(short, word)) {
+      total += 4;
+    } else if (name.includes(word) || address.includes(word)) {
+      total += 1;
+    } else {
+      return 0;
+    }
+  }
+  return words.length ? total / words.length : 0;
+}
+
+// Often and lately visited pages come first; each counts for less as it grows.
+function habit(visit, now) {
+  if (!visit) {
+    return 0;
+  }
+  let often = Math.min(12, 2 * Math.log2(1 + (visit.visits || 1)));
+  let age = Math.max(0, now - (visit.time || 0)) / DAY_MS;
+  return often + (visit.time ? 6 / (1 + age / 7) : 0);
+}
 
 export const ColdFoxStore = {
   bookmarks: [], // { title, url, folder }
@@ -269,7 +331,13 @@ export const ColdFoxStore = {
     let i = this.history.findIndex(h => h.url === url);
     let visit = i >= 0 ? this.history.splice(i, 1)[0] : { url };
     visit.title = title || visit.title || url;
-    visit.time = Date.now();
+    let now = Date.now();
+    if (i < 0) {
+      visit.visits = 1;
+    } else if (now - (visit.time || 0) >= REVISIT_MS) {
+      visit.visits = (visit.visits || 1) + 1;
+    }
+    visit.time = now;
     this.history.unshift(visit);
     if (this.history.length > 5000) {
       this.history.length = 5000;
@@ -306,24 +374,55 @@ export const ColdFoxStore = {
     return added;
   },
 
-  search(query, limit = 6) {
-    let q = query.trim().toLowerCase();
-    if (!q) {
+  // What the address bar suggests: open tabs, bookmarks and history, one row for each
+  // address, the best first. open: the tabs of the windows, { title, url }, the one used
+  // last first; each comes back as the `tab` of its row.
+  search(query, limit = 6, open = []) {
+    let words = terms(query);
+    if (!words.length) {
       return [];
     }
-    let out = [];
-    let seen = new Set();
-    for (let [kind, list] of [["bookmark", this.bookmarks], ["history", this.history]]) {
+    const first = list => {
+      let map = new Map();
       for (let it of list) {
-        if (out.length >= limit) {
-          return out;
+        if (it.url && !map.has(it.url)) {
+          map.set(it.url, it);
         }
-        if (!seen.has(it.url) && (it.url.toLowerCase().includes(q) || String(it.title || "").toLowerCase().includes(q))) {
-          seen.add(it.url);
-          out.push({ kind, title: it.title || it.url, url: it.url });
+      }
+      return map;
+    };
+    let tabs = first(open), marks = first(this.bookmarks), visits = first(this.history);
+    let fits = new Map(); // url -> how well it fits, by its best title
+    for (let list of [tabs, marks, visits]) {
+      for (let [url, it] of list) {
+        let score = fit(words, it.title, url);
+        if (score > (fits.get(url) || 0)) {
+          fits.set(url, score);
         }
       }
     }
-    return out;
+    let now = Date.now();
+    return [...fits].map(([url, match]) => {
+      let tab = tabs.get(url), mark = marks.get(url), visit = visits.get(url);
+      let kind = tab ? "tab" : mark ? "bookmark" : "history";
+      let score = 2 * match + habit(visit, now) + (mark ? 5 : 0) + (tab ? 8 : 0);
+      return { kind, title: (tab || mark || visit).title || url, url, tab, score };
+    })
+      .sort((a, b) => b.score - a.score) // ties stay as they were: tabs, bookmarks, the newest
+      .slice(0, limit)
+      .map(({ score, ...it }) => it);
+  },
+
+  // The entries of a list ({ title, url }) that fit what was typed, the best first and
+  // otherwise in the order they came. All of them when nothing was typed.
+  matching(query, list) {
+    let words = terms(query);
+    if (!words.length) {
+      return [...list];
+    }
+    return list.map(it => [fit(words, it.title, it.url), it])
+      .filter(([score]) => score)
+      .sort((a, b) => b[0] - a[0])
+      .map(([, it]) => it);
   },
 };
