@@ -13,17 +13,21 @@ globalThis.Cu = { getGlobalForObject: fn => owners.get(fn) };
 globalThis.JSWindowActorParent = class {};
 const { ColdFoxContextHook } = await import("../components/ContextParent.sys.mjs");
 
+let got = [];
+// A window that registers its two handlers, and a tab's browser inside it.
+let open = id => {
+  let win = new EventTarget();
+  win.browsingContext = { id };
+  let menu = () => got.push("menu in " + id);
+  let link = () => got.push("link in " + id);
+  owners.set(menu, win).set(link, win);
+  ColdFoxContextHook.onMenu = menu;
+  ColdFoxContextHook.onOpenLink = link;
+  return { ownerDocument: { defaultView: win } };
+};
+
 test("each window gets what happens in its own pages", () => {
-  let got = [];
-  let open = id => {
-    let win = { browsingContext: { id } };
-    let menu = () => got.push("menu in " + id);
-    let link = () => got.push("link in " + id);
-    owners.set(menu, win).set(link, win);
-    ColdFoxContextHook.onMenu = menu;
-    ColdFoxContextHook.onOpenLink = link;
-    return { ownerDocument: { defaultView: win } };
-  };
+  got = [];
   let first = open(1);
   let second = open(2);
 
@@ -32,4 +36,17 @@ test("each window gets what happens in its own pages", () => {
   ColdFoxContextHook.onOpenLink(first, {});
 
   assert.deepEqual(got, ["menu in 1", "link in 2", "link in 1"]);
+});
+
+test("a closed window's handlers are let go", () => {
+  got = [];
+  let closed = open(3);
+  let kept = open(4);
+  closed.ownerDocument.defaultView.dispatchEvent(new Event("unload"));
+
+  ColdFoxContextHook.onMenu(closed, {});
+  ColdFoxContextHook.onOpenLink(closed, {});
+  ColdFoxContextHook.onMenu(kept, {});
+
+  assert.deepEqual(got, ["menu in 4"]);
 });

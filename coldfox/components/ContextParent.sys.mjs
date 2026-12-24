@@ -3,14 +3,19 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Every window sets onMenu and onOpenLink; what happens in a page goes to the window that
-// page is in. Assigning a function files it under the window it came from.
+// page is in. Assigning a function files it under the window it came from, until that window
+// closes: a function kept here would keep the whole closed window in memory.
 const windowHooks = new Map(); // window id -> { onMenu, onOpenLink }
 const idOf = win => win.browsingContext.id;
 
 const perWindow = name => ({
   get: () => (browser, data) => windowHooks.get(idOf(browser.ownerDocument.defaultView))?.[name]?.(browser, data),
   set(fn) {
-    let id = idOf(Cu.getGlobalForObject(fn));
+    let win = Cu.getGlobalForObject(fn);
+    let id = idOf(win);
+    if (!windowHooks.has(id)) {
+      win.addEventListener("unload", () => windowHooks.delete(id), { once: true });
+    }
     windowHooks.set(id, { ...windowHooks.get(id), [name]: fn });
   },
 });
