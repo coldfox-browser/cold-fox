@@ -97,7 +97,8 @@ fn payload_range() -> Option<(u64, u64)> {
         return None;
     }
     let off = u64::from_le_bytes(foot[..8].try_into().ok()?);
-    Some((off, total - 16 - off))
+    // None for a footer that points past the file, not a crash.
+    Some((off, (total - 16).checked_sub(off)?))
 }
 
 fn open_zip() -> Result<zip::ZipArchive<Slice>, String> {
