@@ -951,6 +951,13 @@ function initChrome(urls) {
     selectTab,
     load,
     openActionPopup: id => openActionPopupById(id),
+    refreshMenu: () => ColdFoxExt.refresh(),
+    openExtensionSettings: () => {
+      Prefs.category = "extensions";
+      Prefs.query = "";
+      openSettings();
+      Prefs.render?.();
+    },
   };
   initTitlebar();
   initUI();

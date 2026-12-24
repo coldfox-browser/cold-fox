@@ -7,6 +7,22 @@
     "manifest": ["browser_action", "action"],
     "paths": [["browserAction"], ["action"]]
   },
+  "menusInternal": {
+    "url": "chrome://coldfox/content/ext-coldfox-menus.js",
+    "schema": "chrome://coldfox/content/schemas/menus.json",
+    "scopes": ["addon_parent"],
+    "events": ["startup"],
+    "permissions": ["menus", "contextMenus"],
+    "paths": [["contextMenus"], ["menus"], ["menusInternal"]]
+  },
+  "commands": {
+    "url": "chrome://coldfox/content/ext-coldfox-commands.js",
+    "schema": "chrome://coldfox/content/schemas/commands.json",
+    "scopes": ["addon_parent"],
+    "events": ["uninstall"],
+    "manifest": ["commands"],
+    "paths": [["commands"]]
+  },
   "tabs": {
     "url": "chrome://coldfox/content/ext-coldfox-tabs.js",
     "schema": "chrome://coldfox/content/schemas/tabs.json",

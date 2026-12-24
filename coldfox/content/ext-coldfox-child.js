@@ -7,6 +7,12 @@
 /* globals extensions */
 
 extensions.registerModules({
+  // Firefox's own child half of menus: ids and the onclick property.
+  menusInternal: {
+    url: "chrome://coldfox/content/ext-coldfox-child-menus.js",
+    scopes: ["addon_child"],
+    paths: [["contextMenus"], ["menus"]],
+  },
   tabs: {
     url: "chrome://coldfox/content/ext-coldfox-child-tabs.js",
     scopes: ["addon_child"],
