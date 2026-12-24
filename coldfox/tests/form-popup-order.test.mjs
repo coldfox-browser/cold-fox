@@ -13,7 +13,7 @@ import vm from "node:vm";
 const source = name => fs.readFileSync(new URL("../content/" + name, import.meta.url), "utf8");
 
 test("Esc closes the list under a field before the find bar and the bookmarks panel", () => {
-  let parts = { ctxmenu: { hidden: true }, formpopup: { hidden: false }, findbar: { hidden: false }, bookmarks: { hidden: false } };
+  let parts = { ctxmenu: { hidden: true }, tabsearch: { hidden: true }, formpopup: { hidden: false }, findbar: { hidden: false }, bookmarks: { hidden: false } };
   let ctx = vm.createContext({
     window: { addEventListener() {} },
     ChromeUtils: { importESModule: () => ({ ColdFoxContextHook: {} }) },
