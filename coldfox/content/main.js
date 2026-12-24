@@ -122,6 +122,10 @@ function load(tab, url) {
     tab.prefs = false;
     ensureBrowser(tab);
   }
+  if (tab.pending) {
+    tab.pending = false;
+    ensureBrowser(tab);
+  }
   tab.browser.fixupAndLoadURIString(url, {
     triggeringPrincipal: SYSTEM_PRINCIPAL,
   });
@@ -159,15 +163,17 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
   let tab = {
     id: nextId++,
     url,
-    title: "New tab",
+    title: opts.lazy ? opts.title || url : "New tab",
     sleeping: false,
+    // brought back from the last session: nothing loads until the tab is opened
+    pending: !!opts.lazy && !opts.prefs,
     lastActive: Date.now(),
     home: url === NEWTAB_URL && !opts.noLoad && !opts.openWindowInfo,
     prefs: !!opts.prefs,
     browser: null,
     node: null,
   };
-  if (!tab.home) {
+  if (!tab.home && !tab.pending) {
     tab.browser = createBrowser(opts);
     $("content").append(tab.browser);
   applyScheme(tab.browser);
@@ -264,6 +270,9 @@ function makeListener(tab) {
 function selectTab(tab) {
   if (tab.sleeping) {
     wake(tab);
+  }
+  if (tab.pending) {
+    load(tab, tab.url);
   }
   let previous = selected;
   selected = tab;
@@ -422,7 +431,7 @@ function sleepSweep() {
     }
   }
   if (maxAwake > 0) {
-    let awake = tabs.filter(t => !t.sleeping);
+    let awake = tabs.filter(t => !t.sleeping && !t.pending);
     let extra = awake.length - maxAwake;
     for (let t of awake.sort((a, b) => a.lastActive - b.lastActive)) {
       if (extra <= 0) {
@@ -544,11 +553,18 @@ function initChrome(urls) {
   setInterval(refresh, 1000);
   document.addEventListener("visibilitychange", () => refresh());
   setInterval(saveSession, 5000);
+  keepSessionOnClose();
   setInterval(sleepSweep, 10000);
-  if (urls.length) {
-    urls.forEach((u, i) => newTab(u, i === urls.length - 1));
-  } else {
+  // Saved tabs come as { url, title, active } and wait to be opened before they load;
+  // addresses (a link, the home page) come as text and load at once.
+  let saved = urls.filter(u => typeof u !== "string");
+  let links = urls.filter(u => typeof u === "string");
+  let restored = saved.map(t => newTab(t.url, false, { lazy: true, title: t.title, prefs: t.url === SETTINGS_URL }));
+  links.forEach((u, i) => newTab(u, i === links.length - 1));
+  if (!urls.length) {
     newTab();
+  } else if (!links.length) {
+    selectTab(restored[saved.findIndex(t => t.active)] || restored.at(-1));
   }
 }
 
@@ -629,28 +645,86 @@ function showSuggestions() {
 }
 
 // ---------- session (restore tabs) ----------
-let lastSession = "";
-function saveSession() {
-  let urls = tabs.map(t => t.browser?.currentURI?.spec || t.url).filter(u => u && !u.startsWith("chrome://"));
-  let json = JSON.stringify(urls);
-  if (json !== lastSession) {
-    lastSession = json;
-    IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir, "session.json"), urls).catch(() => {});
+// session.json holds every open window: { windows: [[{ url, title, active }]] }.
+
+// This window's part of it. The other windows call this too.
+function sessionTabs() {
+  let list = [];
+  for (let t of tabs) {
+    // a page that has not arrived yet still reads as about:blank
+    let spec = t.browser?.currentURI?.spec;
+    let url = !spec || spec === "about:blank" ? t.url : spec;
+    if (url && !url.startsWith("chrome://")) {
+      let title = t.browser?.contentTitle || (t.title === "New tab" ? "" : t.title);
+      list.push({ url, title, active: t === selected });
+    }
+  }
+  if (list.length) {
+    window.coldfoxHadPages = true;
+  }
+  return list;
+}
+
+// Any window writes all of them, so the windows never overwrite each other.
+function saveSession(closing) {
+  if (ExtBridge.quitting) {
+    return;
+  }
+  let open = [...Services.wm.getEnumerator("coldfox:main")].filter(w => w.sessionTabs && (w === window || !w.closed));
+  // a window closed while others stay open is gone for good; the last one is kept
+  if (closing === window && open.some(w => w !== window)) {
+    open = open.filter(w => w !== window);
+  }
+  // windows of the restored session that are still opening count as well
+  let windows = [...open.map(w => w.sessionTabs()), ...ExtBridge.restoreQueue].filter(w => w.length);
+  // an untouched Ctrl+N window must not replace the saved tabs with nothing
+  if (!windows.length && !open.some(w => !w.coldfoxLaterWindow || w.coldfoxHadPages)) {
+    return;
+  }
+  let json = JSON.stringify({ windows });
+  if (json !== ExtBridge.lastSession) {
+    ExtBridge.lastSession = json;
+    IOUtils.writeUTF8(PathUtils.join(PathUtils.profileDir, "session.json"), json).catch(() => {});
+  }
+}
+
+function keepSessionOnClose() {
+  // Quitting closes the windows one by one: save while all of them are still there.
+  let quitting = () => {
+    saveSession();
+    ExtBridge.quitting = true;
+  };
+  Services.obs.addObserver(quitting, "quit-application-granted");
+  window.addEventListener("unload", () => {
+    Services.obs.removeObserver(quitting, "quit-application-granted");
+    saveSession(window);
+  });
+}
+
+async function readSession() {
+  try {
+    let saved = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
+    // older versions saved a plain list of addresses
+    let windows = Array.isArray(saved) ? [saved.map(url => ({ url }))] : saved.windows;
+    return windows.map(w => w.filter(t => typeof t?.url === "string")).filter(w => w.length);
+  } catch (e) {
+    return []; // nothing saved
   }
 }
 
 async function startupUrls() {
   switch (getSetting("startup")) {
-    case "restore":
-      try {
-        let urls = await IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "session.json"));
-        if (Array.isArray(urls) && urls.length) {
-          return urls;
-        }
-      } catch (e) {
-        // nothing saved
+    case "restore": {
+      // only the browser's start brings the tabs back: a later window is either one more
+      // window of that session, or an empty one (Ctrl+N)
+      if (window.coldfoxLaterWindow) {
+        return ExtBridge.restoreQueue.shift() || [];
       }
-      return [];
+      let [mine = [], ...others] = await readSession();
+      ExtBridge.restoreQueue.push(...others);
+      others.forEach(() => openNewWindow());
+      return mine;
+    }
     case "home":
       return [getSetting("homepage")];
     default:
@@ -659,7 +733,11 @@ async function startupUrls() {
 }
 
 function clearDataIfAsked() {
-  if (getSetting("clearOnExit")) {
+  // This is the first thing every window does, so here it learns whether the browser was
+  // already running. A second window must not wipe the cookies you are using.
+  window.coldfoxLaterWindow = !!ExtBridge.browserStarted;
+  ExtBridge.browserStarted = true;
+  if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
     Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
   }

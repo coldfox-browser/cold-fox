@@ -138,7 +138,7 @@ const ColdFoxAgent = {
           throw new Error("no such tab");
         }
         if (tab.home || tab.prefs || !tab.browser) {
-          throw new Error(tab.sleeping ? "that tab is asleep" : "that tab is a Cold Fox page, not a website");
+          throw new Error(tab.sleeping ? "that tab is asleep" : tab.pending ? "that tab is not loaded yet" : "that tab is a Cold Fox page, not a website");
         }
         let spec = tab.browser.currentURI?.spec || "";
         if (!/^https?:/.test(spec)) {
