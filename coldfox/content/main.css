@@ -237,7 +237,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #ctxmenu .item:disabled { opacity: .4; }
 #ctxmenu .item .hint { margin-left: auto; padding-left: 24px; color: var(--muted); font-size: 12px; }
 #ctxmenu .sep { height: 1px; margin: 5px 6px; background: var(--line); }
-#formpopup { position: fixed; z-index: 33; max-width: 440px; max-height: 300px; overflow-y: auto; padding: 5px; border-radius: 12px; background: var(--panel); color: var(--text);
+/* over the page only: the browser's own questions (permissions, sign-in, passwords) stay on top */
+#formpopup { position: fixed; z-index: 1; max-width: 440px; max-height: 300px; overflow-y: auto; padding: 5px; border-radius: 12px; background: var(--panel); color: var(--text);
   border: 1px solid var(--line); box-shadow: 0 12px 34px rgba(0,0,0,.4); cursor: default; user-select: none; }
 #formpopup[hidden] { display: none; }
 #formpopup .row { display: flex; align-items: baseline; gap: 16px; padding: 7px 12px; border-radius: 8px; }

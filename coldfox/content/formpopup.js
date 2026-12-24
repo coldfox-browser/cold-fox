@@ -71,7 +71,10 @@ const ColdFoxFormPopup = {
       box.style.maxHeight = height + "px";
       let left = box.style.direction === "rtl" ? anchor.right - box.offsetWidth : anchor.left;
       box.style.left = Math.max(area.left + 4, Math.min(left, area.right - box.offsetWidth - 4)) + "px";
-      box.style.top = (under ? anchor.bottom + 2 : anchor.top - height - 2) + "px";
+      // A page can put its field above or below what is shown and still type into it: the
+      // list, with the page's own words in it, must not follow it onto the address bar.
+      let top = under ? anchor.bottom + 2 : anchor.top - height - 2;
+      box.style.top = Math.max(area.top + 4, Math.min(top, area.bottom - height - 4)) + "px";
     };
 
     const draw = () => {

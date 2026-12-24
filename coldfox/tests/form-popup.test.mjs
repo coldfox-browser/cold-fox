@@ -102,3 +102,21 @@ test("saved passwords are filled only for the page's own origin", () => {
     assert.ok(prefs.includes(`pref("signon.${name}", false);`), name);
   }
 });
+
+test("a field scrolled out of sight does not put the list over the browser's bars", () => {
+  let { box } = popup([login("anna", "a")]);
+  for (let y of [-20, 10, 900]) { // screen places: above the page, at its top edge, below it
+    box.openPopupAtScreenRect("after_start", 140, y, 280, 30);
+    box.invalidate();
+    let top = parseFloat(box.style.top);
+    assert.ok(top >= 4 && top + parseFloat(box.style.maxHeight) <= 596, y + " -> " + top);
+  }
+});
+
+test("the browser's own questions are drawn above the list", () => {
+  let css = read("../content/main.css");
+  let z = id => Number(new RegExp(`^#${id} \\{[^}]*?z-index: (\\d+)`, "m").exec(css)[1]);
+  for (let id of ["permbar", "pwbar", "secpanel"]) {
+    assert.ok(z("formpopup") < z(id), id);
+  }
+});
