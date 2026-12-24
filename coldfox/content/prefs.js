@@ -113,6 +113,30 @@ const Prefs = {
     return box;
   },
 
+  permList() {
+    let box = el("div", { class: "pstack" });
+    const draw = () => {
+      let items = ColdFoxPermissions.list();
+      box.replaceChildren(...items.map(p => el("div", { class: "pwrow" },
+        el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
+          (p.capability === Services.perms.ALLOW_ACTION ? "allowed" : "blocked") +
+          (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
+        this.button("Remove", () => Services.perms.removePermission(p)))));
+      if (!items.length) {
+        box.append(el("span", { class: "pstatus", text: "No site has a remembered permission." }));
+      }
+    };
+    draw();
+    // Redraw when a site is answered or an entry is removed while Settings is open.
+    if (!this.permWatch) {
+      this.permWatch = () => this.permDraw();
+      Services.obs.addObserver(this.permWatch, "perm-changed");
+      window.addEventListener("unload", () => Services.obs.removeObserver(this.permWatch, "perm-changed"), { once: true });
+    }
+    this.permDraw = draw;
+    return box;
+  },
+
   button(label, onClick, cls = "") {
     let b = el("button", { class: "pbtn " + cls, type: "button", text: label });
     b.addEventListener("click", onClick);
@@ -295,6 +319,8 @@ const Prefs = {
       this.section("Passwords",
         this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
         this.row("Saved passwords", "", this.pwList(), true)),
+      this.section("Site permissions",
+        this.row("Remembered permissions", "Camera, microphone, location and notification answers. Remove one and the site has to ask again.", this.permList(), true)),
       this.section("History and data",
         this.row("Clear cookies and site data when Cold Fox closes", "Done the next time Cold Fox starts. Bookmarks and history stay.", this.toggle(() => G("clearOnExit"), v => S("clearOnExit", v)))),
     ];

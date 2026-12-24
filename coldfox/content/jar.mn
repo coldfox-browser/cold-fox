@@ -26,6 +26,7 @@ coldfox.jar:
   content/coldfox/agent.js          (agent.js)
   content/coldfox/popups.js         (popups.js)
   content/coldfox/passwords.js      (passwords.js)
+  content/coldfox/permissions.js    (permissions.js)
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)
   content/coldfox/devtools.js       (devtools.js)

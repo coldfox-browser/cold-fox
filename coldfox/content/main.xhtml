@@ -19,6 +19,7 @@
   <script src="chrome://coldfox/content/agent.js" defer="defer"></script>
   <script src="chrome://coldfox/content/popups.js" defer="defer"></script>
   <script src="chrome://coldfox/content/passwords.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/permissions.js" defer="defer"></script>
   <script src="chrome://coldfox/content/downloads.js" defer="defer"></script>
   <script src="chrome://coldfox/content/pagetools.js" defer="defer"></script>
   <script src="chrome://coldfox/content/devtools.js" defer="defer"></script>
@@ -73,6 +74,12 @@
 
   <div id="ctxmenu" hidden="hidden"></div>
   <div id="pwbar" hidden="hidden"><span class="pw-text"></span><button type="button" class="pw-yes primary">Save</button><button type="button" class="pw-never">Never for this site</button><button type="button" class="pw-no">Not now</button></div>
+  <div id="permbar" hidden="hidden" role="alertdialog" aria-labelledby="perm-text">
+    <span id="perm-text"><b class="perm-origin"></b><span class="perm-what"></span></span>
+    <span class="perm-note" hidden="hidden"></span>
+    <label class="perm-remember"><input type="checkbox"/> Remember for this site</label>
+    <button type="button" class="perm-block">Block</button><button type="button" class="perm-allow primary">Allow</button>
+  </div>
   <div id="toast" hidden="hidden"></div>
 
   <div id="winctl">

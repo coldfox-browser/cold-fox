@@ -15,4 +15,7 @@ EXTRA_JS_MODULES += [
     "ContextParent.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
+    "Permissions.sys.mjs",
+    "PermissionsChild.sys.mjs",
+    "PermissionsParent.sys.mjs",
 ]
