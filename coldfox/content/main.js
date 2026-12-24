@@ -667,6 +667,9 @@ function clearDataIfAsked() {
 
 window.addEventListener("DOMContentLoaded", async () => {
   applySettings();
+  // Loads the engine's block lists (tracking protection, and phishing and malware when the
+  // build has a Google key). Firefox does this in its own front end.
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
   await AdBlock.init();
   ExtManager.onPaused = (name, mb) => {
     Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
@@ -692,9 +695,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   initChrome(urls);
   uiReady = true;
   renderBookmarks();
-  // Loads the engine's block lists (tracking protection, and phishing and malware when the
-  // build has a Google key). Firefox does this in its own front end.
-  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
   if (first) {
     // DuckDuckGo is our default until the user picks something else.
     try {
