@@ -761,10 +761,13 @@ async function openExtPopupInner(extension, url, anchor) {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  ExtBridge.onActions(() => {
+  const redraw = () => {
     extActionsSig = "";
     renderExtActions();
-  });
+  };
+  // ExtBridge outlives this window: a listener left there would keep the closed window in memory.
+  ExtBridge.onActions(redraw);
+  window.addEventListener("unload", () => ExtBridge.offActions(redraw), { once: true });
   renderExtActions();
 });
 window.addEventListener("mousedown", e => {
