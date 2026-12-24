@@ -345,6 +345,7 @@ function selectTab(tab) {
     }
   }
   updateHome();
+  ColdFoxDialogs.sync();
   refresh();
 }
 
@@ -506,6 +507,10 @@ function releaseMemory() {
 
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
 function isMediaPlaying(tab) {
+  // Neither may one whose page is waiting for an answer: sleeping would drop the question.
+  if (ColdFoxDialogs.has(tab.browser)) {
+    return true;
+  }
   try {
     return !!tab.browser?.browsingContext?.mediaController?.isPlaying;
   } catch (e) {
