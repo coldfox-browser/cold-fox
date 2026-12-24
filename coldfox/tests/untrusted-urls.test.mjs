@@ -351,3 +351,23 @@ test("a private window that started Cold Fox does not count as the start", () =>
   };
   assert.deepEqual([open(true), open(false), open(false), open(true)], [false, false, true, true]);
 });
+
+test("registering writes a quoted command line and an icon, for this user only", () => {
+  let written = {};
+  let ctx = vm.createContext({
+    ChromeUtils: { importESModule: () => ({ AppConstants: { platform: "win" } }) },
+    Services: { dirsvc: { get: () => ({ path: EXE }) } },
+    Ci: {},
+  });
+  let api = vm.runInContext(read("content/defaultbrowser.js") + "\nColdFoxDefault", ctx);
+  api._write = (path, values) => (written[path] = { ...written[path], ...values }); // never the registry
+  api.register();
+  for (let id of ["ColdFoxHTML", "ColdFoxURL"]) {
+    assert.equal(written[commandKey(id)][""], '"' + EXE + '" -osint -url "%1"');
+  }
+  let client = "Software\\Clients\\StartMenuInternet\\ColdFox";
+  assert.equal(written[client + "\\Capabilities"].ApplicationIcon, EXE + ",0");
+  assert.equal(written[client + "\\DefaultIcon"][""], EXE + ",0");
+  assert.equal(written["Software\\RegisteredApplications"]["Cold Fox"], client + "\\Capabilities");
+  assert.equal(written["Software\\Classes\\ColdFoxURL"]["URL Protocol"], "");
+});

@@ -80,10 +80,12 @@ const ColdFoxDefault = {
     }
     this._write("Software\\Classes\\" + this.URL, { "URL Protocol": "" });
     this._write(this.CLIENT, { "": "Cold Fox" });
+    this._write(this.CLIENT + "\\DefaultIcon", { "": exe + ",0" });
     this._write(this.CLIENT + "\\shell\\open\\command", { "": '"' + exe + '"' });
     let cap = this.CLIENT + "\\Capabilities";
     this._write(cap, {
       ApplicationName: "Cold Fox",
+      ApplicationIcon: exe + ",0", // the picture next to the name in Windows Settings
       ApplicationDescription: "Light on memory, quick to start.",
     });
     this._write(cap + "\\URLAssociations", { http: this.URL, https: this.URL });
