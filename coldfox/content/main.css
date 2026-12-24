@@ -737,3 +737,18 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
   /* no lifting or growing under the pointer */
   .choice:hover, .tile:hover, :root[data-theme="glass"] .tile:hover, button:active:not(:disabled), .choice:active { transform: none; }
 }
+
+/* take screenshot, see screenshot.js */
+#shot { position: absolute; inset: 0; z-index: 3; background: var(--bg); }
+.shot-view { position: absolute; inset: 0; display: flex; overflow: auto; }
+.shot-stage { position: relative; flex: none; margin: auto; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px var(--line); }
+#shot[data-mode="choose"] .shot-stage { cursor: crosshair; touch-action: none; }
+.shot-stage canvas { display: block; }
+.shot-sel { position: absolute; outline: 2px solid var(--accent); box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+.shot-sel[hidden] { display: none; }
+#shot[data-mode="done"] .shot-view { padding: 16px 16px 76px; }
+.shot-bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 20px); padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: calc(13px * var(--ts)); }
+.shot-bar .action { margin: 0; padding: 7px 14px; }
+.shot-bar .action.primary:hover { background: var(--accent); filter: brightness(1.1); }
+.shot-hint { padding: 0 8px; color: var(--muted); }
+#shot[data-dragging] .shot-bar { visibility: hidden; }

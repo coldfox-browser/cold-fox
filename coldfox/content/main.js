@@ -208,6 +208,9 @@ function updateHome() {
   $("home").hidden = !home;
   $("prefs").hidden = !prefs;
   $("content").hidden = home || prefs;
+  if (home || prefs) {
+    globalThis.ColdFoxScreenshot?.close();
+  }
   if (!home) {
     homeTab = null;
     Home.hide();
@@ -514,6 +517,7 @@ function selectTab(tab) {
   }
   if (previous !== tab) {
     closeTabSearch(false); // Ctrl+Tab or a page opening a tab: the list is out of date
+    globalThis.ColdFoxScreenshot?.close(); // it is a picture of the other tab
     $("urlbar").blur(); // text being typed there belonged to the other tab
     $("formpopup").hidePopup(); // and so did the list under a field
     resetFind(previous, tab);

@@ -34,6 +34,7 @@ var ColdFoxPrint = {
       return;
     }
     leaveFullScreen();
+    globalThis.ColdFoxScreenshot?.close(); // it would cover the preview
     this.utils.startPrintWindow(browser.browsingContext);
   },
 

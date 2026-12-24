@@ -711,6 +711,7 @@ function pageMenu(browser, d) {
       { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print\u2026", hint: "Ctrl+P", action: () => ColdFoxPrint.print() },
+      { label: "Take screenshot", hint: "Ctrl+Shift+S", action: () => ColdFoxScreenshot.start() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }
@@ -904,6 +905,8 @@ function onKey(e) {
   if (e.key === "Escape") {
     if (!$("ctxmenu").hidden) {
       closeMenu();
+    } else if (globalThis.ColdFoxScreenshot?.panel) {
+      ColdFoxScreenshot.close();
     } else if (!$("tabsearch").hidden) {
       closeTabSearch();
     } else if (!$("formpopup").hidden) {
@@ -998,6 +1001,8 @@ function onKey(e) {
     openPrivateWindow();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {
     ColdFoxPageTools.save();
+  } else if (e.shiftKey && k.toLowerCase() === "s") {
+    ColdFoxScreenshot.start();
   } else if (!e.shiftKey && k.toLowerCase() === "u") {
     viewSource();
   } else if (!e.shiftKey && k.toLowerCase() === "n") {
