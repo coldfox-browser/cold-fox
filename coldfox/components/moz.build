@@ -27,6 +27,8 @@ EXTRA_JS_MODULES += [
     "Permissions.sys.mjs",
     "PermissionsChild.sys.mjs",
     "PermissionsParent.sys.mjs",
+    "ColdFoxReaderChild.sys.mjs",
+    "ColdFoxReaderParent.sys.mjs",
     "Store.sys.mjs",
 ]
 

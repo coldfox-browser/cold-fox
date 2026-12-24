@@ -477,7 +477,7 @@ function wake(tab, principal) {
 
 // What the address bar shows for the selected tab when you are not typing in it.
 function pageAddress() {
-  return selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : selected.url || "";
+  return selected.url?.startsWith("chrome://coldfox-newtab") || selected.prefs ? "" : ColdFoxReader.pageUrl(selected.url) || "";
 }
 
 function refresh() {
@@ -518,6 +518,7 @@ function refresh() {
   $("forward").disabled = !b?.canGoForward;
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
+  ColdFoxReader.render();
   renderShield();
   ColdFoxSecurity.render();
   let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? " (Private)" : "");
@@ -819,8 +820,9 @@ function initChrome(urls) {
     }
   };
   $("star").addEventListener("click", () => {
-    if (selected && canBookmark(selected.url)) {
-      ColdFoxStore.toggleBookmark(selected.title, selected.url);
+    let url = selected && ColdFoxReader.pageUrl(selected.url);
+    if (selected && canBookmark(url)) {
+      ColdFoxStore.toggleBookmark(selected.title, url);
       renderStar();
       renderBookmarks();
     }
@@ -885,7 +887,7 @@ function canBookmark(url) {
 }
 
 function renderStar() {
-  let on = selected && ColdFoxStore.isBookmarked(selected.url);
+  let on = selected && ColdFoxStore.isBookmarked(ColdFoxReader.pageUrl(selected.url));
   let glyph = on ? "\u2605" : "\u2606";
   if ($("star").textContent !== glyph) {
     $("star").textContent = glyph;
