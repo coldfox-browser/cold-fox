@@ -26,7 +26,6 @@ const { ExtBridge } = ChromeUtils.importESModule("resource:///modules/ExtBridge.
 
 const SETTINGS_URL = "coldfox://settings";
 const NEWTAB_URL = "chrome://coldfox-newtab/content/newtab.html";
-const PREF_THEME = "coldfox.theme";
 const PREF_SLEEP = "coldfox.sleep.minutes";
 const PREF_SETUP_DONE = "coldfox.setup.done";
 const SYSTEM_PRINCIPAL = Services.scriptSecurityManager.getSystemPrincipal();

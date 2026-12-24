@@ -147,7 +147,7 @@ async function autotest(dir) {
           let probe = await t4.browser.browsingContext.currentWindowGlobal.getActor("ColdFoxAdBlock").probe("html[data-coldfox-ext]");
           await log("content script ran: " + (probe !== "missing") + " (" + probe + ")");
           closeTab(t4);
-          let h = await ExtManager.installFromFile(PathUtils.join(dir, "memory-hog.xpi"), yes);
+          await ExtManager.installFromFile(PathUtils.join(dir, "memory-hog.xpi"), yes);
           await wait(6000);
           await log("ext list: " + JSON.stringify(await ExtManager.list()));
           {
@@ -340,7 +340,6 @@ async function autotest(dir) {
               (window.__cfh ||= []).push("pwmsg " + m.name);
               return orig.call(this, m);
             };
-            let origD = LoginManagerParent.prototype.showDoorhanger;
           }
           let t = newTab(site + "login.html");
           await wait(2500);
@@ -575,7 +574,6 @@ async function autotest(dir) {
         setSetting("theme", "dark");
         document.querySelectorAll("#prefs .pnavitem")[4].click();
         await wait(300);
-        let sw = document.querySelector("#prefs .pswitch");
         let before = getSetting("gpc");
         document.querySelectorAll("#prefs .pswitch")[0].click();
         await log("toggle click: gpc before=" + before + " after=" + getSetting("gpc"));
