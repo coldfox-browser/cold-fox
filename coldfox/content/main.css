@@ -83,7 +83,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #bookmarks[hidden], #suggest[hidden] { display: none; }
 #bookmarks h2 { margin: 2px 6px 8px; font-size: 15px; }
 #suggest .row, #bookmarks .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: default; border-radius: 8px; }
-#suggest .row:hover, #bookmarks .row:hover { background: var(--hover); }
+#suggest .row:hover, #suggest .row[selected], #bookmarks .row:hover { background: var(--hover); }
 .row .t { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 .row .k { color: var(--accent); width: 14px; }
