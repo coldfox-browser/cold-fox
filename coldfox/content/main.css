@@ -222,7 +222,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #winctl button:hover { background: var(--hover); }
 #winctl #win-close:hover { background: #E81123; color: #fff; }
 #brand, #toolbar, :root[data-layout="top"] #sidebar { -moz-window-dragging: drag; }
-#toolbar button, #toolbar input, .tab, #new-tab, #tabs, #brand img { -moz-window-dragging: no-drag; }
+#toolbar button, #toolbar input, .tab, #new-tab, #tabs, #brand img, #collapse, #side-resize { -moz-window-dragging: no-drag; }
 #toolbar { padding-right: 148px; }
 :root[data-layout="top"] #toolbar { padding-right: 10px; }
 :root[data-layout="top"] #sidebar { padding-right: 148px; }
@@ -257,7 +257,38 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 :root[data-layout="top"] .tab[pinned] { flex: none; min-width: 38px; max-width: 38px; }
 /* in the sidebar they sit side by side, the other tabs keep a row each */
 :root:not([data-layout="top"]) #tabs:has(.tab[pinned]) { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
-:root:not([data-layout="top"]) #tabs:has(.tab[pinned]) > :not([pinned]) { flex: 0 0 100%; }
+/* min-width: or a long title would make its row, and the whole list, wider than the sidebar */
+:root:not([data-layout="top"]) #tabs:has(.tab[pinned]) > :not([pinned]) { flex: 0 0 100%; min-width: 0; }
+
+/* ---------- the side list: width set by its edge, or folded to a rail ---------- */
+#collapse { margin-left: auto; flex: none; width: 26px; height: 26px; padding: 0; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: calc(11px * var(--ts)); color: var(--muted); }
+:root:not([data-layout="top"]) #sidebar { position: relative; width: var(--side-w, 232px); max-width: 45vw; }
+:root:not([data-layout="top"]) #brand { gap: 8px; }
+/* the name gives way first; the private window's label drops under it */
+:root:not([data-layout="top"]) #brand-name { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; row-gap: 3px; white-space: nowrap; }
+#side-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; }
+#side-resize:hover, #side-resize:focus-visible, :root[data-resizing] #side-resize { background: linear-gradient(90deg, transparent 4px, var(--accent) 4px); }
+:root[data-layout="top"] :is(#collapse, #side-resize) { display: none; }
+:root[data-resizing] { cursor: col-resize; user-select: none; }
+:root[data-resizing] #content browser { pointer-events: none; } /* or the page would swallow the drag */
+:root[data-collapsed] #sidebar { width: 56px; padding: 12px 8px; }
+:root[data-collapsed] #brand { flex-direction: column; gap: 6px; padding: 4px 0 6px; }
+:root[data-collapsed] #brand-name { flex: none; font-size: 0; }
+:root[data-collapsed][private] #brand-name::after { margin: 0; padding: 1px 3px; font-size: calc(9px * var(--ts)); }
+:root[data-collapsed] #collapse { margin: 0; }
+/* one column; the :has() halves outrank the rules that put pinned tabs side by side */
+:root[data-collapsed]:not([data-layout="top"]) :is(#tabs, #tabs:has(.tab[pinned])) { flex-direction: column; flex-wrap: nowrap; align-items: center; scrollbar-width: none; }
+:root[data-collapsed]:not([data-layout="top"]) :is(#tabs, #tabs:has(.tab[pinned])) > .tab { position: relative; flex: none; width: 38px; justify-content: center; padding: 8px 0; }
+:root[data-collapsed][data-density="compact"]:not([data-layout="top"]) :is(#tabs, #tabs:has(.tab[pinned])) > .tab { padding: 5px 0; }
+:root[data-collapsed] .tab :is(.dot, .title, .close) { display: none; }
+:root[data-collapsed] .tab::before { content: attr(data-letter); font-weight: 600; line-height: 20px; }
+:root[data-collapsed] .tab .audio { position: absolute; top: 0; right: 0; padding: 0; font-size: calc(10px * var(--ts)); line-height: 14px; }
+:root[data-collapsed] .tab[sleeping]::before { color: var(--muted); font-style: italic; }
+:root[data-collapsed] .tab[sleeping]::after { position: absolute; right: 2px; bottom: 0; font-size: calc(9px * var(--ts)); line-height: 12px; }
+/* a gap sets the pinned tabs apart, which otherwise look like the rest here */
+:root[data-collapsed] .tab[pinned] + .tab:not([pinned]) { margin-top: 10px; }
+:root[data-collapsed]:not([data-layout="top"]) #tabs > #new-tab { flex: none; width: 38px; padding: 8px 0; text-align: center; }
+:root[data-collapsed] #new-tab .lbl { display: none; }
 
 /* ---------- find bar, context menu, toast ---------- */
 #findbar { position: absolute; z-index: 6; top: 8px; right: 14px; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 12px;

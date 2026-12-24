@@ -192,10 +192,11 @@ function cyclePanes() {
   }
 }
 
-// A pinned tab shows only the first letter of its site.
+// A pinned tab shows only the first letter of its site, as every tab does in the folded
+// list (see sidebar.js).
 function paintPin(tab) {
   let letter = "", tip = "";
-  if (tab.pinned) {
+  if (tab.pinned || document.documentElement.hasAttribute("data-collapsed")) {
     let host = "";
     try {
       host = tab.home || tab.prefs ? "" : Services.io.newURI(ColdFoxReader.pageUrl(tab.url)).host.replace(/^www\./, "");
@@ -1084,14 +1085,15 @@ function moveTab(tab, to) {
 // Where the dragged tab belongs for this pointer position. Pinned tabs stay in front.
 function dropIndex(tab, x, y) {
   let top = document.documentElement.dataset.layout === "top";
+  let rail = document.documentElement.hasAttribute("data-collapsed");
   let others = tabs.filter(t => t !== tab);
   let to = others.findIndex(t => {
     let r = t.node.getBoundingClientRect();
     if (top) {
       return x < r.left + r.width / 2;
     }
-    // compact pinned tabs of the sidebar sit side by side
-    if (t.pinned) {
+    // compact pinned tabs of the sidebar sit side by side, in the folded list they do not
+    if (t.pinned && !rail) {
       return y < r.top || (y <= r.bottom && x < r.left + r.width / 2);
     }
     return y < r.top + r.height / 2;
@@ -1152,6 +1154,7 @@ function initUI() {
     console.error(e);
   }
   initTabDrag();
+  initSidebar();
   initBookmarks();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", e => {

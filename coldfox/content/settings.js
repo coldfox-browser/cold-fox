@@ -11,6 +11,8 @@ const SettingsPrefs = {
   theme: ["coldfox.theme", "auto"],
   layout: ["coldfox.layout", "left"],
   density: ["coldfox.density", "comfortable"],
+  sidebarWidth: ["coldfox.sidebar.width", 232],
+  sidebarCollapsed: ["coldfox.sidebar.collapsed", false],
   textSize: ["coldfox.textsize", 100],
   zoom: ["coldfox.zoom.default", 100],
   sleep: ["coldfox.sleep.minutes", 0],
@@ -82,6 +84,10 @@ function applySettings() {
   root.setAttribute("data-density", getSetting("density"));
   root.style.fontSize = (14 * getSetting("textSize")) / 100 + "px";
   root.style.setProperty("--ts", String(getSetting("textSize") / 100));
+  // some tests run the settings without the window around them
+  if (typeof paintSidebar === "function") {
+    paintSidebar();
+  }
 
   // Pages follow our theme too (set per tab, so it also holds after a tab wakes up).
   if (typeof tabs !== "undefined") {

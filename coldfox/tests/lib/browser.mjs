@@ -11,7 +11,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { Document, Element, Target } from "./fake-dom.mjs";
 
-const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "history", "tabsearch", "zoom", "ui", "main"].map(name => {
+const SCRIPTS = ["private", "store", "settings", "permissions", "bookmarks", "history", "tabsearch", "zoom", "sidebar", "ui", "main"].map(name => {
   let url = new URL("../../content/" + name + ".js", import.meta.url);
   return new vm.Script(fs.readFileSync(url, "utf8"), { filename: url.pathname });
 });
@@ -381,6 +381,10 @@ class Window {
     let box = (left, y, width, height) => ({ left, top: y, width, height, right: left + width, bottom: y + height });
     if (top) {
       return box(i * 100, 0, 100, 30);
+    }
+    // folded to the rail: one column of squares, the pinned ones too
+    if (this.document.documentElement.hasAttribute("data-collapsed")) {
+      return box(0, i * 40, 40, 40);
     }
     if (node.hasAttribute("pinned")) {
       // three squares in a row

@@ -232,7 +232,7 @@ function watchSettings() {
     let names = [...changed];
     changed.clear();
     let has = pattern => names.some(n => pattern.test(n));
-    if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc)$/)) {
+    if (has(/^coldfox\.(theme|layout|density|textsize|tracking|gpc|sidebar\.width|sidebar\.collapsed)$/)) {
       applySettings();
     }
     if (has(/^coldfox\.home\.(clock|search|links|calendar|stats|weather|notes)$/) && homeTab) {
@@ -325,6 +325,7 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
   });
   $("tabs").insertBefore(tab.node, $("new-tab"));
   tabs.push(tab);
+  paintPin(tab); // its letter, for a tab opened into the folded list
   ExtBridge.emitTab("created", tab);
   if (select && uiReady) {
     sfx("newtab");
@@ -676,9 +677,7 @@ function refresh() {
       t.shownTitle = label;
       t.node.querySelector(".title").textContent = label;
     }
-    if (t.pinned) {
-      paintPin(t);
-    }
+    paintPin(t);
     paintTabLabel(t);
   }
   if (!selected) {

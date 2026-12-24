@@ -18,7 +18,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 ## What it does today
 
 **Tabs and windows**
-- Vertical tabs on the left (or a strip on top), ice-glass look, Auto / Dark / Light / Liquid glass themes.
+- Vertical tabs on the left (or a strip on top) that you can drag wider or narrower, or fold to a rail with one letter per tab, ice-glass look, Auto / Dark / Light / Liquid glass themes.
 - Drag tabs to reorder them, pin them, mute a tab that plays sound, reopen closed ones. A page with unsaved changes asks before it closes.
 - Tab search (Ctrl+Shift+A): open tabs of all windows and recently closed ones in one list. Private and normal windows keep theirs apart.
 - Private windows (Ctrl+Shift+P): no history, and cookies and cache are dropped when the last private window closes. Downloaded files stay on disk.
