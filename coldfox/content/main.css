@@ -161,7 +161,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #findbar button { width: 28px; height: 28px; }
 #main #findbar { top: 50px; }
 #ctxmenu { position: fixed; z-index: 30; min-width: 220px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
-  box-shadow: 0 12px 34px rgba(0,0,0,.4); }
+  box-shadow: 0 12px 34px rgba(0,0,0,.4); max-height: calc(100vh - 8px); overflow-y: auto; }
 #ctxmenu[hidden] { display: none; }
 #ctxmenu .item { display: flex; width: 100%; padding: 7px 12px; border-radius: 8px; text-align: left; align-items: center; }
 #ctxmenu .item:disabled { opacity: .4; }
@@ -525,5 +525,6 @@ button.link { color: var(--accent); padding: 4px 0; font-size: 13px; }
 .devline.err, .devline.error { color: #E5484D; }
 .devline.warn { color: #D9A100; }
 .devtree { margin: 0; font: inherit; }
+.devmark { background: var(--accent); color: #0B1B33; }
 #dev-input { margin: 6px 8px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: 12.5px Consolas, monospace; }
 #dev-input[hidden] { display: none; }

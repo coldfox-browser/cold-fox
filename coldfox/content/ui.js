@@ -264,7 +264,7 @@ function tabMenu(tab, e) {
 
 function pageMenu(browser, d) {
   let x = d.screenX - window.mozInnerScreenX, y = d.screenY - window.mozInnerScreenY;
-  let cmd = name => browser.browsingContext.currentWindowGlobal?.getActor("ColdFoxContext").sendAsyncMessage("cmd", name);
+  let cmd = name => clickedFrame(browser, d)?.getActor("ColdFoxContext").sendAsyncMessage("cmd", name);
   let items = [];
   if (d.linkURL) {
     items.push(
@@ -281,13 +281,11 @@ function pageMenu(browser, d) {
       { label: "Save image", action: () => ColdFoxDownloads.saveUrl(d.imageURL) },
       { sep: true });
   }
+  if (d.media) {
+    items.push(...mediaItems(browser, d, cmd), { sep: true });
+  }
   if (d.editable) {
-    items.push(
-      { label: "Cut", hint: "Ctrl+X", action: () => cmd("cmd_cut") },
-      { label: "Copy", hint: "Ctrl+C", action: () => cmd("cmd_copy") },
-      { label: "Paste", hint: "Ctrl+V", action: () => cmd("cmd_paste") },
-      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
-      { sep: true });
+    items.push(...textItems(d, cmd), { sep: true });
   } else if (d.selection) {
     let short = d.selection.length > 28 ? d.selection.slice(0, 28) + "..." : d.selection;
     items.push(
@@ -295,7 +293,9 @@ function pageMenu(browser, d) {
       { label: "Search for \u201c" + short + "\u201d", action: async () => newTab(await searchUrl(d.selection)) },
       { sep: true });
   }
-  if (!d.editable) {
+  // The page's own entries show when nothing in particular was clicked.
+  if (!(d.linkURL || d.imageURL || d.media || d.editable || d.selection)) {
+    let web = /^https?:/.test(browser.currentURI?.spec);
     items.push(
       { label: "Back", hint: "Alt+\u2190", disabled: !browser.canGoBack, action: () => browser.goBack() },
       { label: "Forward", hint: "Alt+\u2192", disabled: !browser.canGoForward, action: () => browser.goForward() },
@@ -306,10 +306,99 @@ function pageMenu(browser, d) {
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
       { label: "Save page as...", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
-      { label: "View page source", hint: "Ctrl+U", action: viewSource },
-      { label: "Developer tools", hint: "F12", action: () => ColdFoxDevTools.toggle() });
+      { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
+      { sep: true });
   }
+  items.push({ label: "Inspect element", action: () => ColdFoxDevTools.inspect(clickedFrame(browser, d)?.getActor("ColdFoxContext")) });
+  addLinkAndImageItems(items, browser, d, cmd);
   showMenu(items, x, y);
+}
+
+// The frame that was clicked (an iframe has its own), as long as it is still part of this tab.
+function clickedFrame(browser, d) {
+  let bc = d.frame ? BrowsingContext.get(d.frame) : browser.browsingContext;
+  return bc?.top.id === browser.browsingContext.id ? bc.currentWindowGlobal : null;
+}
+
+// An address found in a page is the page's choice: use it only where that page could go
+// itself. The principal is read on our side of the process boundary, never sent by the page.
+function pageCanReach(principal, url, extraFlags = 0) {
+  let ssm = Services.scriptSecurityManager;
+  try {
+    ssm.checkLoadURIWithPrincipal(principal, Services.io.newURI(url), ssm.DISALLOW_SCRIPT | ssm.DONT_REPORT_ERRORS | extraFlags);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// "Open link in new window" and "Copy image", each next to its siblings above.
+function addLinkAndImageItems(items, browser, d, cmd) {
+  let insert = (next, offset, item) => {
+    let i = items.findIndex(it => it.label === next);
+    if (i >= 0) {
+      items.splice(i + offset, 0, item);
+    }
+  };
+  if (d.linkURL) {
+    let principal = clickedFrame(browser, d)?.documentPrincipal;
+    let open = !!principal && pageCanReach(principal, d.linkURL, Services.scriptSecurityManager.DISALLOW_INHERIT_PRINCIPAL);
+    insert("Open link in new tab", 1, { label: "Open link in new window", disabled: !open, action: () => openLinkWindow(d.linkURL, principal) });
+  }
+  if (d.imageURL) {
+    // The picture itself, not its address. Nothing to copy until it has loaded.
+    insert("Copy image address", 0, { label: "Copy image", disabled: !d.imageReady, action: () => cmd("copyImage") });
+  }
+}
+
+function mediaItems(browser, d, cmd) {
+  let { url, paused, muted, loop } = d.media;
+  let kind = d.media.kind === "audio" ? "audio" : "video";
+  let items = [
+    { label: paused ? "Play" : "Pause", action: () => cmd(paused ? "play" : "pause") },
+    { label: muted ? "Unmute" : "Mute", action: () => cmd(muted ? "unmute" : "mute") },
+    { label: "Loop", hint: loop ? "on" : "", action: () => cmd(loop ? "unloop" : "loop") },
+  ];
+  // Streams (blob:) come without an address: it would mean nothing outside the page.
+  if (url) {
+    let principal = clickedFrame(browser, d)?.documentPrincipal;
+    items.push(
+      { label: "Copy " + kind + " address", action: () => copyText(url) },
+      { label: "Save " + kind, disabled: !(principal && pageCanReach(principal, url)), action: () => ColdFoxDownloads.saveUrl(url) });
+  }
+  return items;
+}
+
+function textItems(d, cmd) {
+  let edit = (label, hint, name) => ({ label, hint, disabled: !d.can?.[name], action: () => cmd(name) });
+  return [
+    edit("Undo", "Ctrl+Z", "cmd_undo"),
+    edit("Redo", "Ctrl+Y", "cmd_redo"),
+    { sep: true },
+    edit("Cut", "Ctrl+X", "cmd_cut"),
+    edit("Copy", "Ctrl+C", "cmd_copy"),
+    edit("Paste", "Ctrl+V", "cmd_paste"),
+    edit("Delete", "", "cmd_delete"),
+    { sep: true },
+    { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
+  ];
+}
+
+// The new window gets the link and the clicked frame's principal as its second argument.
+function openLinkWindow(url, principal) {
+  window.openDialog("chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820", "", { url, principal });
+}
+
+// In that window: the link takes the place of the empty start tab, loaded with the
+// principal of the page it came from, not with ours.
+function showLinkedTab({ url, principal }) {
+  let start = tabs.find(t => t.home);
+  let tab = newTab(null, true, { noLoad: true });
+  tab.url = url;
+  tab.browser.loadURI(Services.io.newURI(url), { triggeringPrincipal: principal });
+  if (start) {
+    closeTab(start);
+  }
 }
 
 // ---------- keyboard ----------
@@ -523,6 +612,12 @@ function initUI() {
       pageMenu(browser, data);
     }
   };
+  // A window opened by "Open link in new window". initChrome makes the window's own tabs
+  // right after this function returns, so wait for them.
+  let link = window.arguments?.[1];
+  if (link) {
+    setTimeout(() => showLinkedTab(link));
+  }
 }
 
 // ---------- sounds (small synthesized sounds, no audio files) ----------

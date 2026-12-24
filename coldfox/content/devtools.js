@@ -34,6 +34,14 @@ const ColdFoxDevTools = {
     }
   },
 
+  // "Inspect element" in the page menu: the outline of the clicked frame, that element marked.
+  inspect(actor) {
+    this.tab = "elements";
+    $("devpanel").hidden = false;
+    this.build();
+    return this.refresh(actor, true);
+  },
+
   build() {
     let p = $("devpanel");
     if (!p.firstChild) {
@@ -89,12 +97,20 @@ const ColdFoxDevTools = {
     }
   },
 
-  async refresh() {
+  async refresh(a = this.actor(), inspect = false) {
     let out = $("dev-out");
-    let a = this.actor();
     try {
-      let tree = a ? await a.sendQuery("dom") : "";
-      out.replaceChildren(el("pre", { class: "devtree", text: tree || "No page" }));
+      let dom = a ? await a.sendQuery("dom", inspect) : "";
+      let text = (inspect ? dom.text : dom) || "No page";
+      let tree = el("pre", { class: "devtree", text });
+      let mark = null;
+      if (inspect && dom.mark >= 0) {
+        let lines = text.split("\n");
+        mark = el("span", { class: "devmark", text: lines[dom.mark] });
+        tree.replaceChildren(lines.slice(0, dom.mark).map(l => l + "\n").join(""), mark, "\n" + lines.slice(dom.mark + 1).join("\n"));
+      }
+      out.replaceChildren(tree);
+      mark?.scrollIntoView({ block: "center" });
     } catch (e) {
       out.replaceChildren(el("pre", { class: "devtree", text: String(e) }));
     }
