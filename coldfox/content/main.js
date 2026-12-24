@@ -280,6 +280,7 @@ function selectTab(tab) {
     }
   }
   updateHome();
+  ColdFoxDialogs.sync();
   refresh();
 }
 
@@ -411,7 +412,7 @@ function sleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
-  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t);
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t) && !ColdFoxDialogs.has(t.browser);
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
