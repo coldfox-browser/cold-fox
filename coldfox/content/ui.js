@@ -339,7 +339,29 @@ function pageMenu(browser, d) {
 }
 
 // ---------- keyboard ----------
+// Tabs, windows, full screen and developer tools always answer to Cold Fox, so no page
+// can trap you. Every other shortcut goes to the page first, which keeps it for itself
+// with preventDefault(). Returns true while the browser has to stay out of it.
+function pageComesFirst(e) {
+  if (e.isReplyEventFromRemoteContent) {
+    return e.defaultPrevented;
+  }
+  // Ctrl with Alt is how AltGr types letters on some keyboards, not a shortcut.
+  let shortcut = e.ctrlKey !== e.altKey || /^F\d+$/.test(e.key);
+  let ours = /^(F4|F11|F12)$/.test(e.key) ||
+    (e.ctrlKey && /^([twn]|Tab|PageUp|PageDown)$/i.test(e.key)) ||
+    (e.ctrlKey && e.shiftKey && /^(i|Delete)$/i.test(e.key));
+  if (!shortcut || ours || !e.target.isRemoteBrowser) {
+    return false;
+  }
+  e.requestReplyFromRemoteContent(); // onKey runs again once the page has seen the key
+  return true;
+}
+
 function onKey(e) {
+  if (pageComesFirst(e)) {
+    return;
+  }
   let ctrl = e.ctrlKey && !e.altKey;
   let k = e.key;
   let handled = true;
@@ -354,7 +376,7 @@ function onKey(e) {
       handled = false;
       selected?.browser?.stop();
     }
-  } else if (k === "F5" || (ctrl && !e.shiftKey && k.toLowerCase() === "r")) {
+  } else if ((k === "F5" && !ctrl) || (ctrl && !e.shiftKey && k.toLowerCase() === "r")) {
     selected?.browser?.reload();
   } else if ((ctrl && e.shiftKey && k.toLowerCase() === "r") || (ctrl && k === "F5")) {
     selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
