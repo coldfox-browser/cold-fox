@@ -502,8 +502,8 @@ function pageMenu(browser, d) {
       { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
       { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
-      { label: "Save page as...", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
-      { label: "Print", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
+      { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
+      { label: "Print to PDF", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }

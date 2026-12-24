@@ -223,7 +223,7 @@ async function buildPages() {
     let add = sButton("Add engine", async () => {
       try {
         if (!name.value.trim() || !/^https?:\/\/.+%s/.test(url.value.trim())) {
-          status.textContent = "Enter a name and an https:// address that contains %s.";
+          status.textContent = "Enter a name and a web address (https://...) that contains %s.";
           return;
         }
         let engine = await SearchService.addUserEngine({ name: name.value.trim(), url: url.value.trim().replace("%s", "{searchTerms}") });
@@ -270,7 +270,7 @@ async function buildPages() {
       sToggle("Calendar", "This month at a glance", () => Home.on("calendar"), v => Services.prefs.setBoolPref("coldfox.home.calendar", v)),
       sGroup("Weather city"), ...cityRow(),
       sToggle("Browser stats", "Ads blocked, memory in use, sleeping tabs", () => Home.on("stats"), v => Services.prefs.setBoolPref("coldfox.home.stats", v)),
-      sToggle("Weather", "Asks for your city once, then uses open-meteo.com", () => Home.on("weather"), v => Services.prefs.setBoolPref("coldfox.home.weather", v)),
+      sToggle("Weather", "Asks for your city once, then sends its coordinates to open-meteo.com", () => Home.on("weather"), v => Services.prefs.setBoolPref("coldfox.home.weather", v)),
       sToggle("Notes", "A small notepad stored on this computer", () => Home.on("notes"), v => Services.prefs.setBoolPref("coldfox.home.notes", v))];
   };
 
@@ -282,7 +282,7 @@ async function buildPages() {
     ], () => getSetting("tracking"), v => setSetting("tracking", v)),
     sToggle("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory", () => getSetting("adblock"), v => setSetting("adblock", v)),
     adblockUpdate(),
-    sToggle("Tell sites not to track me", "Sends the Global Privacy Control and Do Not Track signals", () => getSetting("gpc"), v => setSetting("gpc", v)),
+    sToggle("Tell websites not to track me", "Sends the Global Privacy Control and Do Not Track signals", () => getSetting("gpc"), v => setSetting("gpc", v)),
     sToggle("Clear cookies and site data on close", "Wiped the next time Cold Fox starts. Bookmarks and history stay", () => getSetting("clearOnExit"), v => setSetting("clearOnExit", v))];
 
   const adblockUpdate = () => {
@@ -367,7 +367,7 @@ async function buildPages() {
         { value: 300, label: "300 MB", hint: "Relaxed" },
         { value: 0, label: "No limit", hint: "Never switch extensions off" },
       ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v)),
-      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as toolbar buttons) and will only partly work." })];
+      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as right-click menu entries, sidebars or keyboard shortcuts) and will only partly work." })];
   };
 
   const importPage = () => {
@@ -384,7 +384,7 @@ async function buildPages() {
         status.textContent = "Importing from " + src.label + "...";
         try {
           let r = await ColdFoxImport.run(src);
-          status.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " logins (cookies) from " + src.label + "." + (src.kind === "chromium" ? " Logins from Chromium browsers are encrypted by Windows and can not be copied: sign in once here." : "");
+          status.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " cookies from " + src.label + "." + (src.kind === "chromium" ? " Sign-ins from Chromium browsers are encrypted and cannot be copied: sign in once here." : "") + (r.errors.length ? " Some data could not be read." : "");
           renderBookmarks();
         } catch (e) {
           status.textContent = "Import failed: " + e.message;
@@ -404,12 +404,12 @@ async function buildPages() {
     if (!ColdFoxDefault.available) {
       return [...sHeading("Default browser", "Setting the default browser is only supported on Windows for now."), status];
     }
-    return [...sHeading("Default browser", "Open links from other apps in Cold Fox. Windows will ask you to confirm the choice."),
+    return [...sHeading("Default browser", "Open links from other apps in Cold Fox. You finish the choice in Windows Settings."),
       sButton("Make Cold Fox the default", () => {
         try {
           ColdFoxDefault.register();
           ColdFoxDefault.openWindowsSettings();
-          status.textContent = "Windows Settings is open. Choose Cold Fox under Web browser.";
+          status.textContent = "Windows Settings is open. Set Cold Fox as your web browser there.";
         } catch (e) {
           status.textContent = "Could not register Cold Fox: " + e.message;
         }

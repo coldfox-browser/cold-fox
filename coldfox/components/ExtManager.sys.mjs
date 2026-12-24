@@ -211,14 +211,14 @@ export const ExtManager = {
           resolve(addon);
         },
         onInstallCancelled() {
-          reject(new Error("Cancelled"));
+          reject(new Error("Canceled."));
         },
         onInstallFailed(i) {
-          reject(new Error("Install failed (code " + i.error + ")"));
+          reject(new Error("Install failed (code " + i.error + ")."));
         },
         onDownloadFailed(i) {
           let unsigned = i.error === AddonManager.ERROR_SIGNEDSTATE_REQUIRED;
-          reject(new Error(unsigned ? "This extension is not signed by Mozilla, so it cannot be installed" : "Download failed"));
+          reject(new Error(unsigned ? "This extension is not signed by Mozilla, so it cannot be installed." : "Download failed."));
         },
       });
       install.install();
@@ -239,15 +239,15 @@ export const ExtManager = {
     if (m) {
       let res = await fetch("https://addons.mozilla.org/api/v5/addons/addon/" + m[1] + "/");
       if (!res.ok) {
-        throw new Error("Extension not found on addons.mozilla.org");
+        throw new Error("Extension not found on addons.mozilla.org.");
       }
       url = (await res.json()).current_version?.file?.url;
       if (!url) {
-        throw new Error("No download found for this extension");
+        throw new Error("No download found for this extension.");
       }
     }
     if (!/^https:\/\/.+\.xpi(\?.*)?$/i.test(url) && !m) {
-      throw new Error("Use an addons.mozilla.org page address or an https link to an .xpi file");
+      throw new Error("Use an addons.mozilla.org page address or an https link to an .xpi file.");
     }
     let install = await AddonManager.getInstallForURL(url, { telemetryInfo: { source: "coldfox" } });
     return this._install(install, confirm);

@@ -192,18 +192,18 @@ const Prefs = {
         ], () => G("startup"), v => S("startup", v))),
         this.row("Home page", "The address used by the Home option above.", homepage)),
       this.section("Default browser",
-        this.row("Make Cold Fox your default browser", "Links from other apps open here. Windows asks you to confirm.",
+        this.row("Make Cold Fox your default browser", "Links from other apps open here. You finish the choice in Windows Settings.",
           el("div", { class: "pstack" }, this.button("Make default", () => {
             try {
               ColdFoxDefault.register();
               ColdFoxDefault.openWindowsSettings();
-              defStatus.textContent = "Windows Settings is open. Choose Cold Fox under Web browser.";
+              defStatus.textContent = "Windows Settings is open. Set Cold Fox as your web browser there.";
             } catch (e) {
               defStatus.textContent = "Could not register Cold Fox: " + e.message;
             }
           }, "primary"), defStatus))),
       this.section("About",
-        this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", el("span", { class: "pstatus", text: "Version " + Services.appinfo.version }))),
+        this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", el("span", { class: "pstatus", text: "Gecko " + Services.appinfo.version }))),
     ];
 
     // Appearance
@@ -224,14 +224,14 @@ const Prefs = {
           { value: "comfortable", label: "Comfortable" },
           { value: "compact", label: "Compact" },
         ], () => G("density"), v => S("density", v))),
-        this.row("Text size", "Size of Cold Fox's own text, not of web pages.", this.select([
+        this.row("Text size", "Size of tab titles, the address bar and menus, not of web pages.", this.select([
           { value: 90, label: "Small (90%)" },
           { value: 100, label: "Normal (100%)" },
           { value: 115, label: "Large (115%)" },
           { value: 130, label: "Extra large (130%)" },
         ], () => G("textSize"), v => S("textSize", v)))),
       this.section("Sounds",
-        this.row("Interface sounds", "Small sounds for new tabs, sleeping tabs and bookmarks.", this.select([
+        this.row("Interface sounds", "Small sounds for buttons, menus, tabs and bookmarks.", this.select([
           { value: "off", label: "Off" },
           { value: "low", label: "Quiet" },
           { value: "normal", label: "Normal" },
@@ -254,7 +254,7 @@ const Prefs = {
         widget("links", "Quick links", "Your bookmarks and most recent sites."),
         widget("calendar", "Calendar", "This month at a glance."),
         widget("stats", "Browser stats", "Ads blocked, memory in use, sleeping tabs."),
-        widget("weather", "Weather", "Uses open-meteo.com. Only the city name is sent."),
+        widget("weather", "Weather", "open-meteo.com gets the city name you type, then the coordinates of that city."),
         widget("notes", "Notes", "A small notepad stored on this computer.")),
       this.section("Weather city",
         this.row("City", "Type a city and press Enter.", el("div", { class: "pstack" }, cityInput,
@@ -281,7 +281,7 @@ const Prefs = {
         this.row("", "", el("div", { class: "pstack" }, this.button("Add engine", async () => {
           try {
             if (!engineName.value.trim() || !/^https?:\/\/.+%s/.test(engineUrl.value.trim())) {
-              engineStatus.textContent = "Enter a name and an https:// address that contains %s.";
+              engineStatus.textContent = "Enter a name and a web address (https://...) that contains %s.";
               return;
             }
             let engine = await SearchService.addUserEngine({ name: engineName.value.trim(), url: engineUrl.value.trim().replace("%s", "{searchTerms}") });
@@ -404,24 +404,24 @@ const Prefs = {
           { value: 300, label: "300 MB (relaxed)" },
           { value: 0, label: "No limit" },
         ], () => Services.prefs.getIntPref("coldfox.ext.limitMB", 150), v => Services.prefs.setIntPref("coldfox.ext.limitMB", v))),
-        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as toolbar buttons, and will only partly work.", "")),
+        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as right-click menu entries, sidebars or keyboard shortcuts, and will only partly work.", "")),
     ];
 
     // Import & data
     let importStatus = el("span", { class: "pstatus" });
     cats.import = [
       this.section("Import from another browser",
-        ...(this.importSources.length ? this.importSources.map(src => this.row(src.label, "Bookmarks, history and logins (cookies). Logins can only be copied from Firefox-based browsers.",
+        ...(this.importSources.length ? this.importSources.map(src => this.row(src.label, src.kind === "firefox" ? "Bookmarks, history and cookies, so you stay signed in. Saved passwords are not copied." : "Bookmarks and history. Sign-ins and passwords are not copied.",
           this.button("Import", async () => {
             importStatus.textContent = "Importing from " + src.label + "...";
             try {
               let r = await ColdFoxImport.run(src);
-              importStatus.textContent = "Imported " + r.bookmarks + " bookmarks, " + r.history + " history entries and " + r.cookies + " logins from " + src.label + ".";
+              importStatus.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " cookies from " + src.label + "." + (r.errors.length ? " Some data could not be read." : "");
               renderBookmarks();
             } catch (e) {
               importStatus.textContent = "Import failed: " + e.message;
             }
-          }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 40 more.", "")]),
+          }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
         this.row("", "", importStatus)),
     ];
     // About
@@ -439,9 +439,9 @@ const Prefs = {
           this.toggle(() => ColdFoxAgent.enabled, v => { ColdFoxAgent.setEnabled(v); agentCmd.value = ColdFoxAgent.command; agentPaint(); })),
         this.row("Status", "", agentStatus)),
       this.section("Connect Claude Code",
-        this.row("Command", "Run this once in a terminal. It contains your secret access key, so do not share it.",
+        this.row("Command", "Run this in a terminal, in the folder where you use Claude Code. It contains your secret access key, so do not share it.",
           el("div", { class: "pstack" }, agentCmd, this.button("Copy command", () => copy(ColdFoxAgent.command), "primary")), true),
-        this.row("New access key", "Makes the old key stop working. Run the command again after.",
+        this.row("New access key", "Makes the old key stop working. Then run \u201cclaude mcp remove cold-fox\u201d and the new command.",
           this.button("Create new key", () => { ColdFoxAgent.newToken(); agentCmd.value = ColdFoxAgent.command; }))),
       this.section("Privacy",
         this.row("Pages with a password field", "By default an agent cannot read a page that asks for a password. Turn this on to allow it.",
@@ -451,7 +451,7 @@ const Prefs = {
 
     cats.about = [
       this.section("Cold Fox \u00d7 Vexocode",
-        this.row("Cold Fox " + Services.appinfo.version, "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", ""),
+        this.row("Cold Fox", "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", el("span", { class: "pstatus", text: "Gecko " + Services.appinfo.version })),
         this.row("Made together with Vexocode", "A hobby project: no company, no revenue. Made by Cold Fox and Vexocode.", this.button("Vexocode on Discord", open("https://dsc.gg/vexocode")))),
       this.section("Project",
         this.row("Open source", "Cold Fox is open source (MPL 2.0). Code, issues and releases are on GitHub.", this.button("Open GitHub", open("https://github.com/coldfox-browser/cold-fox"))),

@@ -50,7 +50,7 @@ const ColdFoxPageTools = {
         showToast("Saved PDF: " + PathUtils.filename(file.path));
       } catch (e) {
         console.error(e);
-        showToast("Print failed");
+        showToast("Could not save the PDF");
       } finally {
         pv.remove();
       }
@@ -83,7 +83,7 @@ const ColdFoxPageTools = {
     } catch (e) {
       (window.__ptlog ||= []).push("print " + e);
       console.error(e);
-      showToast("Print failed");
+      showToast("Could not save the PDF");
       return null;
     } finally {
       pv.remove();
