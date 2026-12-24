@@ -169,3 +169,11 @@ test("the right-click menu of a page offers it, and the home page has nothing to
   assert.equal(shot.panel, null);
   assert.equal(win.$("toast").textContent, "Open a web page to take a screenshot of it");
 });
+
+test("not on top of a print preview", async () => {
+  let { win, shot } = await opened();
+  win.context.window.ColdFoxPrint = { has: () => true };
+  await shot.start();
+  assert.equal(shot.panel, null);
+  assert.equal(win.$("toast").textContent, "Close the print preview first");
+});

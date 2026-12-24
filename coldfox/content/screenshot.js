@@ -111,6 +111,10 @@ var ColdFoxScreenshot = {
       showToast("Open a web page to take a screenshot of it");
       return;
     }
+    if (globalThis.ColdFoxPrint?.has(browser)) {
+      showToast("Close the print preview first");
+      return;
+    }
     this.busy = true;
     try {
       // first the picture, so a video in full screen is taken as you saw it
