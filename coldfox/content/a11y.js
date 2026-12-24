@@ -108,6 +108,7 @@ var ColdFoxA11y = {
   // for an answer: Esc only steps out of it.
   PANELS: {
     permbar: p => ColdFoxA11y.closing(p),
+    hangbar: p => ColdFoxA11y.closing(p),
     pwbar: () => ColdFoxPasswords.hide(),
     secpanel: () => ColdFoxSecurity.closeCard(),
     dlpanel: () => ColdFoxDownloads.close(),
@@ -129,7 +130,7 @@ window.addEventListener("keydown", e => {
   if (e.key !== "Escape" || !document.getElementById("ctxmenu").hidden || e.target.classList?.contains("bm-name")) {
     return;
   }
-  let panel = e.target.closest?.("#permbar, #pwbar, #secpanel, #dlpanel, #devpanel, #bookmarks");
+  let panel = e.target.closest?.("#permbar, #hangbar, #pwbar, #secpanel, #dlpanel, #devpanel, #bookmarks");
   if (panel) {
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -259,7 +259,7 @@ const Home = {
       return;
     }
     this.put("stat-blocked", this.lifetimeBlocked().toLocaleString());
-    this.put("stat-tabs", tabs.filter(t => t.sleeping).length + " of " + tabs.length);
+    this.put("stat-tabs", tabs.filter(t => t.sleeping && !t.crashed).length + " of " + tabs.length);
     try {
       let info = await ChromeUtils.requestProcInfo();
       let bytes = info.memory + info.children.reduce((a, c) => a + c.memory, 0);

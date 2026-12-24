@@ -153,7 +153,8 @@ const ColdFoxAgent = {
       title: t.browser?.contentTitle || t.title,
       url: t.browser?.currentURI?.spec || t.url,
       active: t === selected,
-      sleeping: !!t.sleeping,
+      sleeping: !!t.sleeping && !t.crashed,
+      crashed: !!t.crashed,
       kind: t.home ? "start page" : t.prefs ? "settings" : "web",
     });
     return {
@@ -164,7 +165,7 @@ const ColdFoxAgent = {
           throw new Error("no such tab");
         }
         if (tab.home || tab.prefs || !tab.browser) {
-          throw new Error(tab.sleeping ? "that tab is asleep" : tab.pending ? "that tab is not loaded yet" : "that tab is a Cold Fox page, not a website");
+          throw new Error(tab.crashed ? "that tab crashed" : tab.sleeping ? "that tab is asleep" : tab.pending ? "that tab is not loaded yet" : "that tab is a Cold Fox page, not a website");
         }
         let spec = tab.browser.currentURI?.spec || "";
         if (!/^https?:/.test(spec)) {
