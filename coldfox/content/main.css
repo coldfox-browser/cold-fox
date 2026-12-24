@@ -110,6 +110,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #secpanel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: calc(13px * var(--ts)); }
 #secpanel dt { color: var(--muted); }
 #secpanel dd { margin: 0; overflow-wrap: anywhere; }
+.sec-autoplay { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; font-size: calc(13px * var(--ts)); }
+.sec-autoplay > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sec-autoplay .pswitch { flex: none; }
+#secpanel .sec-note { margin: 8px 0 0; }
+#secpanel .sec-note:empty { display: none; }
 #loaderror { position: absolute; inset: 0; z-index: 2; display: flex; overflow: auto; padding: 24px; background: var(--panel); }
 .le-card { width: 520px; max-width: 100%; margin: auto; line-height: 1.5; }
 .le-card h1 { margin: 0 0 8px; font-size: calc(26px * var(--ts)); letter-spacing: -.02em; }

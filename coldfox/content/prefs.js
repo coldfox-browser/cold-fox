@@ -172,7 +172,7 @@ const Prefs = {
         remove.setAttribute("aria-label", "Remove " + ColdFoxPermissions.LABELS[p.type] + " answer for " + p.principal.originNoSuffix);
         return el("div", { class: "pwrow" },
           el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
-            (p.capability === Services.perms.ALLOW_ACTION ? "allowed" : "blocked") +
+            (p.capability === Services.perms.DENY_ACTION ? "blocked" : "allowed") +
             (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
           remove);
       }));
@@ -483,6 +483,14 @@ const Prefs = {
           { value: "off", label: "Off", hint: "No tracking protection." },
         ], () => G("tracking"), v => S("tracking", v)), true),
         this.row("Tell websites not to track me", "Sends the Global Privacy Control and Do Not Track signals.", this.toggle(() => G("gpc"), v => S("gpc", v)))),
+      this.section("Secure connections",
+        this.row("HTTPS-only mode", "Always connect encrypted. When a site cannot, Cold Fox warns you and lets you decide whether to open it over plain http. Addresses of your own network are left alone.", this.toggle(() => Services.prefs.getBoolPref("dom.security.https_only_mode", false), v => Services.prefs.setBoolPref("dom.security.https_only_mode", v)))),
+      this.section("Autoplay",
+        this.row("Video and audio that start by themselves", "Pressing play always works. To let one site autoplay, click the icon left of its address.", this.select([
+          { value: 1, label: "Block sound" },
+          { value: 5, label: "Block video and sound" },
+          { value: 0, label: "Allow" },
+        ], () => Services.prefs.getIntPref("media.autoplay.default", 1), v => Services.prefs.setIntPref("media.autoplay.default", v)))),
       this.section("Ads",
         this.row("Block pop-ups", "Stops pages from opening new windows you did not ask for. You can allow one, or a whole site, from the icon in the toolbar.", this.toggle(() => Services.prefs.getBoolPref("dom.disable_open_during_load", false), v => Services.prefs.setBoolPref("dom.disable_open_during_load", v))),
         this.row("Block ads and trackers", "Stops ad and tracking requests before they load. Pages load faster and use less memory.", this.toggle(() => G("adblock"), v => S("adblock", v))),
@@ -499,7 +507,7 @@ const Prefs = {
         this.row("Offer to save passwords", "Cold Fox asks after you sign in, and fills the form next time. Passwords are stored encrypted on this computer.", this.toggle(() => Services.prefs.getBoolPref("signon.rememberSignons", true), v => Services.prefs.setBoolPref("signon.rememberSignons", v))),
         this.row("Saved passwords", "Showing, copying, changing and exporting ask for your Windows sign-in. Import and export use CSV files, as Chrome, Edge and Firefox do.", this.pwList(), true)),
       this.section("Site permissions",
-        this.row("Remembered permissions", "Camera, microphone, location and notification answers. Remove one and the site has to ask again.", this.permList(), true)),
+        this.row("Remembered permissions", "Camera, microphone, location, notification and autoplay answers, and sites opened over plain http. Remove one to take it back.", this.permList(), true)),
       this.section("History and data",
         this.row("Clear cookies and site data when Cold Fox closes", "Done the next time Cold Fox starts. Bookmarks and history stay.", this.toggle(() => G("clearOnExit"), v => S("clearOnExit", v)))),
     ];
