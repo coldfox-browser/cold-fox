@@ -692,6 +692,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   initChrome(urls);
   uiReady = true;
   renderBookmarks();
+  // Loads the engine's block lists (tracking protection, and phishing and malware when the
+  // build has a Google key). Firefox does this in its own front end.
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
   if (first) {
     // DuckDuckGo is our default until the user picks something else.
     try {
@@ -839,6 +842,7 @@ async function autotest(dir) {
         ExtManager.onPaused = null;
         const yes = async () => true;
         const dir = Services.env.get("COLDFOX_AUTOTEST").replace(/autotest$/, "autotest-site");
+        Services.prefs.setBoolPref("xpinstall.signatures.required", false); // the two test extensions are unsigned
         try {
           let a = await ExtManager.installFromFile(PathUtils.join(dir, "test-marker.xpi"), yes);
           await log("ext installed: " + a.name + " active=" + a.isActive);

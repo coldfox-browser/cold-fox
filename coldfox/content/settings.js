@@ -318,7 +318,7 @@ async function buildPages() {
         return;
       }
       list.replaceChildren(...items.map(x => {
-        let note = x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
         let row = el("div", { class: "extrow" },
           el("div", { class: "extinfo" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })));
         row.append(

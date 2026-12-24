@@ -61,6 +61,18 @@ The first build of an unmodified tree is a sanity check before any patches.
 .\scripts\apply-patches.ps1 -DryRun
 ```
 
+## Phishing and malware protection (optional)
+
+Google's phishing and malware lists need a Google Safe Browsing API key, and none is in this
+repository. Without one, Cold Fox blocks trackers but does not warn about phishing or malware
+sites. To turn it on, keep your key in a file outside the repository and add to the mozconfig:
+
+```
+ac_add_options --with-google-safebrowsing-api-keyfile=/c/keys/safebrowsing.key
+```
+
+A blocked page currently shows as empty: Cold Fox has no warning page yet.
+
 ## Notes
 
 - The clone is shallow (`--depth 1`): enough to build and patch, not for history or bisecting.
