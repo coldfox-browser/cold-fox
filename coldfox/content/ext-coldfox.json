@@ -7,6 +7,13 @@
     "manifest": ["browser_action", "action"],
     "paths": [["browserAction"], ["action"]]
   },
+  "sidebarAction": {
+    "url": "chrome://coldfox/content/ext-coldfox-sidebar.js",
+    "schema": "chrome://coldfox/content/schemas/sidebar_action.json",
+    "scopes": ["addon_parent"],
+    "manifest": ["sidebar_action"],
+    "paths": [["sidebarAction"]]
+  },
   "menusInternal": {
     "url": "chrome://coldfox/content/ext-coldfox-menus.js",
     "schema": "chrome://coldfox/content/schemas/menus.json",

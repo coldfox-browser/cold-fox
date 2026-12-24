@@ -45,6 +45,7 @@
   <script src="chrome://coldfox/content/zoom.js" defer="defer"></script>
   <script src="chrome://coldfox/content/extmenus.js" defer="defer"></script>
   <script src="chrome://coldfox/content/sidebar.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/extsidebar.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -72,6 +73,7 @@
         <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked" aria-label="Pop-up blocked" aria-haspopup="menu"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
         <button id="shield" type="button" title="Ads blocked on this page" aria-label="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
+        <button id="extsb-btn" type="button" hidden="hidden" title="Extension sidebar" aria-label="Extension sidebar" aria-pressed="false" aria-controls="extsb"><span class="pico">&#xE90D;</span></button>
         <!-- never shown: the picture-in-picture player writes to these, see pip.js -->
         <span id="picture-in-picture-button" hidden="hidden"></span>
         <span id="key_togglePictureInPicture" hidden="hidden"></span>
@@ -109,21 +111,35 @@
         <div id="hist-status" class="status" role="status"></div>
         <div id="hist-list" tabindex="-1"></div>
       </div>
-      <div id="home" role="region" aria-label="New tab page" hidden="hidden"></div>
-      <div id="prefs" hidden="hidden"></div>
-      <div id="content">
-        <div id="loaderror" hidden="hidden"></div>
-        <div id="crashpage" role="alert" aria-labelledby="crash-title" hidden="hidden">
-          <div class="le-card">
-            <h1 id="crash-title"></h1>
-            <p class="le-url" id="crash-url"></p>
-            <p id="crash-text"></p>
-            <div><button type="button" class="action primary" id="crash-reload">Reload tab</button><button type="button" class="action" id="crash-close">Close tab</button></div>
+      <div id="pages">
+        <div id="pagecol">
+          <div id="home" role="region" aria-label="New tab page" hidden="hidden"></div>
+          <div id="prefs" hidden="hidden"></div>
+          <div id="content">
+            <div id="loaderror" hidden="hidden"></div>
+            <div id="crashpage" role="alert" aria-labelledby="crash-title" hidden="hidden">
+              <div class="le-card">
+                <h1 id="crash-title"></h1>
+                <p class="le-url" id="crash-url"></p>
+                <p id="crash-text"></p>
+                <div><button type="button" class="action primary" id="crash-reload">Reload tab</button><button type="button" class="action" id="crash-close">Close tab</button></div>
+              </div>
+            </div>
+            <div id="hangbar" role="alertdialog" aria-labelledby="hang-text" hidden="hidden"><span id="hang-text"></span><button type="button" class="action" id="hang-wait">Wait</button><button type="button" class="action primary" id="hang-stop">Stop the script</button></div>
           </div>
+          <div id="devpanel" role="region" aria-label="Developer tools" hidden="hidden"></div>
         </div>
-        <div id="hangbar" role="alertdialog" aria-labelledby="hang-text" hidden="hidden"><span id="hang-text"></span><button type="button" class="action" id="hang-wait">Wait</button><button type="button" class="action primary" id="hang-stop">Stop the script</button></div>
+        <aside id="extsb" aria-labelledby="extsb-title" hidden="hidden">
+          <div id="extsb-resize" role="separator" aria-orientation="vertical" aria-label="Width of the extension sidebar" tabindex="0" title="Drag to resize, double-click to reset"></div>
+          <div id="extsb-head">
+            <span id="extsb-icon" aria-hidden="true"></span>
+            <span id="extsb-names"><span id="extsb-title"></span><span id="extsb-from"></span></span>
+            <button id="extsb-switch" type="button" hidden="hidden" title="Choose a sidebar" aria-label="Choose a sidebar" aria-haspopup="menu">&#xE70D;</button>
+            <button id="extsb-close" type="button" title="Close sidebar" aria-label="Close sidebar">&#215;</button>
+          </div>
+          <div id="extsb-body"><p id="extsb-empty" hidden="hidden">This extension has nothing to show on this tab.</p></div>
+        </aside>
       </div>
-      <div id="devpanel" role="region" aria-label="Developer tools" hidden="hidden"></div>
       <div id="dlpanel" role="dialog" aria-label="Downloads" hidden="hidden"></div>
     </main>
   </div>

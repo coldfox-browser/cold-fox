@@ -45,7 +45,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 **Privacy and add-ons**
 - Built-in ad and tracker blocking (EasyList and EasyPrivacy), pop-up blocking, DuckDuckGo by default, no telemetry.
 - Site isolation (a separate process per site) and a content sandbox at Firefox's Windows level.
-- Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons and popups and a memory limit per extension.
+- Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons, popups, sidebars and a memory limit per extension.
 - AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default. It never sees private windows, and pages with a password field stay hidden unless you allow them.
 - Own installer (Rust, `installer/`) in 8 languages.
 
