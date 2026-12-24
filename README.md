@@ -20,6 +20,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 **Tabs and windows**
 - Vertical tabs on the left (or a strip on top), ice-glass look, Auto / Dark / Light / Liquid glass themes.
 - Drag tabs to reorder them, pin them, mute a tab that plays sound, reopen closed ones. A page with unsaved changes asks before it closes.
+- Tab search (Ctrl+Shift+A): open tabs of all windows and recently closed ones in one list. Private and normal windows keep theirs apart.
 - Private windows (Ctrl+Shift+P): no history, and cookies and cache are dropped when the last private window closes. Downloaded files stay on disk.
 - Optional tab sleeping, off by default. A tab that plays sound or video, is pinned or holds text you typed does not fall asleep by itself, and a woken tab gets its back and forward list, zoom and scroll position back.
 
@@ -33,7 +34,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Downloads panel; files are saved to your Downloads folder without a dialog.
 
 **Your things**
-- Bookmarks in folders, reordered by dragging. The address bar suggests from bookmarks and history.
+- Bookmarks in folders, reordered by dragging. The address bar suggests open tabs ("Switch to tab"), bookmarks and history, the pages you use most and last first.
 - Saved passwords, and lists under form fields with saved logins and what you typed before.
 - Import of bookmarks and history from about 40 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not imported.
 - Own start page with widgets, real Settings page with search, first-run setup wizard.

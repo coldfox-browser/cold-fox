@@ -33,6 +33,9 @@ export const ExtBridge = {
     }
     return saved.filter(p => typeof p?.url === "string" || (lost(), false));
   },
+  // Recently closed tabs of the normal windows, oldest first, for tab search (Ctrl+Shift+A).
+  // Never anything of a private window. Kept until the browser quits.
+  closedTabs: [],
   _tabListeners: new Set(),
   _actionListeners: new Set(),
 
@@ -53,6 +56,28 @@ export const ExtBridge = {
   // Tab ids are unique across windows: an id an extension holds never means another tab.
   newTabId() {
     return ++this._lastTabId;
+  },
+
+  // Made here, not in the window: the entry must outlive the window that closed the tab.
+  keepClosed(url, title, time) {
+    let closed = { url, title, time };
+    this.closedTabs.push(closed);
+    this.closedTabs.splice(0, Math.max(0, this.closedTabs.length - 25));
+    return closed;
+  },
+
+  dropClosed(closed) {
+    let i = this.closedTabs.indexOf(closed);
+    if (i >= 0) {
+      this.closedTabs.splice(i, 1);
+    }
+  },
+
+  // History was cleared: Ctrl+Shift+T in any window must not bring them back either.
+  forgetClosed() {
+    for (let closed of this.closedTabs.splice(0)) {
+      closed.taken = true;
+    }
   },
 
   // type: created | removed | activated | updated

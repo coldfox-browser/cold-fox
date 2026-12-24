@@ -480,6 +480,7 @@ function selectTab(tab) {
     previous.lastActive = Date.now(); // idle time counts from when you leave a tab
   }
   if (previous !== tab) {
+    closeTabSearch(false); // Ctrl+Tab or a page opening a tab: the list is out of date
     $("urlbar").blur(); // text being typed there belonged to the other tab
     $("formpopup").hidePopup(); // and so did the list under a field
     resetFind(previous, tab);
@@ -547,12 +548,8 @@ function closeTab(tab, asked) {
     return;
   }
   let i = tabs.indexOf(tab);
-  let closedUrl = tabAddress(tab);
   let focused = tab.node.contains(document.activeElement);
-  if (closedUrl && !tab.prefs && !closedUrl.startsWith("chrome:") && closedUrl !== "about:blank") {
-    closedTabs.push({ url: closedUrl, title: tab.title });
-    closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
-  }
+  rememberClosed(tab);
   tabs.splice(i, 1);
   if (tab.pinned) {
     savePinned();
@@ -922,6 +919,7 @@ function initChrome(urls) {
   initTitlebar();
   initUI();
   watchSettings();
+  initTabSearch();
   ColdFoxAgent.init();
   ColdFoxDownloads.init().catch(console.error);
   ColdFoxPasswords.init();
@@ -941,7 +939,13 @@ function initChrome(urls) {
   });
   $("urlbar").addEventListener("keydown", async e => {
     if (e.key === "Enter") {
+      let row = !$("suggest").hidden && [...$("suggest").children].find(r => r.hasAttribute("selected"));
       $("suggest").hidden = true;
+      // Alt+Enter asks for a new tab, so it opens the address even when a tab has it.
+      if (row?.suggestion?.tab && !e.altKey) {
+        openSuggestion(row.suggestion);
+        return;
+      }
       let text = $("urlbar").value;
       if (e.ctrlKey && /^[\w-]+$/.test(text.trim())) {
         text = "www." + text.trim() + ".com";
@@ -988,7 +992,10 @@ function initChrome(urls) {
   $("bookmarks-btn").addEventListener("click", toggleBookmarksPanel);
   $("settings-btn").addEventListener("click", () => openSettings());
   $("urlbar").addEventListener("input", showSuggestions);
-  $("urlbar").addEventListener("blur", () => { $("suggest").hidden = true; });
+  $("urlbar").addEventListener("blur", () => {
+    $("suggest").hidden = true;
+    $("suggest").replaceChildren(); // rows for open tabs would keep a closed window in memory
+  });
   setInterval(refresh, 1000);
   document.addEventListener("visibilitychange", () => refresh());
   setInterval(saveSession, 5000);
@@ -1067,30 +1074,49 @@ function renderStar() {
 
 function showSuggestions() {
   let box = $("suggest");
-  let items = ColdFoxStore.search($("urlbar").value);
+  // open tabs of every window of this kind, without the one on screen
+  let open = openTabs().filter(e => e.url && !(e.win === window && e.tab === selected));
+  let items = ColdFoxStore.search($("urlbar").value, 6, open);
   if (!items.length) {
     box.hidden = true;
     return;
   }
   $("urlbar").removeAttribute("aria-activedescendant");
   box.replaceChildren(...items.map((it, i) => {
-    let name = it.title + ", " + it.url + (it.kind === "bookmark" ? ", bookmark" : "");
+    let name = it.title + ", " + it.url + (it.kind === "bookmark" ? ", bookmark" : it.kind === "tab" ? ", switch to tab" : "");
     let row = el("div", { class: "row", id: "suggestion-" + i, role: "option", "aria-selected": "false", "aria-label": name, "data-url": it.url },
-      el("span", { class: "k", "aria-hidden": "true", text: it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
+      el("span", { class: "k", "aria-hidden": "true", text: it.kind === "tab" ? "\u29c9" : it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
       el("span", { class: "t", text: it.title }),
       el("span", { class: "u", text: it.url }));
+    if (it.tab) {
+      row.append(el("span", { class: "act", text: "Switch to tab" }));
+    }
+    row.suggestion = it;
     row.addEventListener("mousedown", e => {
       e.preventDefault();
       box.hidden = true;
-      if (selected) {
-        wake(selected);
-        load(selected, it.url);
-      }
+      openSuggestion(it);
     });
     return row;
   }));
   box.dataset.typed = $("urlbar").value;
   box.hidden = false;
+}
+
+function openSuggestion(it) {
+  if (it.tab) {
+    // what was typed here belongs to nothing once you are elsewhere
+    $("urlbar").value = pageAddress();
+    $("urlbar").blur();
+    if (switchToTab(it.tab)) {
+      return;
+    }
+  }
+  if (selected) {
+    wake(selected);
+    load(selected, it.url);
+    selected.browser?.focus();
+  }
 }
 
 // Up and Down walk the suggestions. One step past either end brings back what you typed.
@@ -1168,6 +1194,9 @@ function keepSessionOnClose() {
   window.addEventListener("unload", () => {
     Services.obs.removeObserver(quitting, "quit-application-granted");
     saveSession(window);
+    if (!PRIVATE && !ExtBridge.quitting) {
+      tabs.forEach(rememberClosed); // tab search finds them again; a private window's are gone
+    }
     // Only for the last normal window: one closed among others takes its pinned tabs with it.
     // When quitting they are saved already, with every window still there.
     if (!ExtBridge.quitting && ![...Services.wm.getEnumerator("coldfox:main")].some(w => w !== window && !w.closed)) {

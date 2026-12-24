@@ -9,7 +9,7 @@
 
 const { ColdFoxContextHook } = ChromeUtils.importESModule("resource:///modules/ContextParent.sys.mjs");
 
-const closedTabs = []; // for "reopen closed tab"
+const closedTabs = []; // this window's, for "reopen closed tab"
 const ZOOMS = [0.3, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 1.7, 2, 2.4, 3, 4, 5];
 
 function copyText(text) {
@@ -29,9 +29,37 @@ function selectNumber(n) {
   selectTab(n >= 9 ? tabs[tabs.length - 1] : tabs[n - 1] || selected);
 }
 
+// Keeps the address of a tab that is closing. Normal windows share a list for tab search
+// (ExtBridge); what a private window closed stays with that window and goes with it.
+function rememberClosed(tab) {
+  let url = tabAddress(tab);
+  if (!url || tab.prefs || url.startsWith("chrome:") || url === "about:blank") {
+    return;
+  }
+  let title = tab.browser?.contentTitle || tab.title;
+  let closed = PRIVATE ? { url, title, time: Date.now() } : ExtBridge.keepClosed(url, title, Date.now());
+  closedTabs.push(closed);
+  closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
+}
+
+// The other private windows call this too.
+function closedEntries() {
+  return closedTabs;
+}
+
+// Opened again, here or from the list in another window: no longer closed.
+function takeClosed(closed) {
+  closed.taken = true;
+  ExtBridge.dropClosed(closed);
+}
+
 function reopenClosedTab() {
-  let c = closedTabs.pop();
+  let c;
+  do {
+    c = closedTabs.pop();
+  } while (c?.taken);
   if (c) {
+    takeClosed(c);
     newTab(c.url);
   }
 }
@@ -321,6 +349,7 @@ function clearBrowsingData() {
   const { FormHistory } = ChromeUtils.importESModule("resource://gre/modules/FormHistory.sys.mjs");
   FormHistory.update({ op: "remove" }).catch(console.error); // what was typed into forms
   ColdFoxStore.clearHistory();
+  ExtBridge.forgetClosed(); // the recently closed tabs are history too
   SpellCheck.forgetSites();
   showToast("Browsing data cleared");
 }
@@ -804,6 +833,8 @@ function onKey(e) {
   if (e.key === "Escape") {
     if (!$("ctxmenu").hidden) {
       closeMenu();
+    } else if (!$("tabsearch").hidden) {
+      closeTabSearch();
     } else if (e.target.classList?.contains("bm-name")) {
       handled = false; // the folder name field cancels itself
     } else if (!$("findbar").hidden) {
@@ -853,6 +884,8 @@ function onKey(e) {
     $("urlbar").focus();
   } else if (e.shiftKey && k.toLowerCase() === "t") {
     reopenClosedTab();
+  } else if (e.shiftKey && k.toLowerCase() === "a") {
+    toggleTabSearch();
   } else if (!e.shiftKey && (k.toLowerCase() === "w" || k === "F4")) {
     if (selected) {
       closeTab(selected);
