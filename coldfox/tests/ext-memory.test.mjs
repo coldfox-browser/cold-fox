@@ -65,3 +65,13 @@ test("a running extension over the limit is still switched off", async () => {
   assert.equal(addons[1].isActive, false);
   assert.equal(measured, 1);
 });
+
+test("the list measures only when something is running", async () => {
+  measured = 0;
+  addons = [addon("off", 500, false)];
+  assert.deepEqual((await ExtManager.list()).map(a => [a.name, a.mb, a.enabled]), [["off", 0, false]]);
+  assert.equal(measured, 0);
+  addons = [addon("on", 3)];
+  assert.equal((await ExtManager.list())[0].mb, 3);
+  assert.equal(measured, 1);
+});

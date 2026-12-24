@@ -65,8 +65,9 @@ export const ExtManager = {
   },
 
   async list() {
-    let usage = await this.measure();
     let all = (await AddonManager.getAddonsByTypes(["extension"])).filter(a => this._isUserExtension(a));
+    // Nothing running: no reason to make the person wait for a memory report.
+    let usage = all.some(a => a.isActive) ? await this.measure() : new Map();
     return all.map(a => ({
       id: a.id,
       name: a.name,
