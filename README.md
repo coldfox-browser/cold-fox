@@ -89,7 +89,7 @@ of itself or of installed extensions; the plan is in [`docs/roadmap.md`](docs/ro
 | `docs/` | Setup, roadmap, patch list, trademark notes |
 | `website/` | Website (`site/build.py` writes the pages) |
 
-Tests of the app's own logic run with Node, no build needed: `node --test "coldfox/tests/*.test.mjs"`.
+Tests of the app's own logic run with Node, no build needed: `node coldfox/tests/run.mjs` (see [`docs/testing.md`](docs/testing.md)).
 
 ## Building
 
