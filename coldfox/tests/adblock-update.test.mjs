@@ -32,7 +32,7 @@ globalThis.ChromeUtils = {
     setInterval: (fn, ms) => timers.push(ms),
   }),
 };
-globalThis.Services = { prefs: { getStringPref: () => base + "/a.txt\n" + base + "/b.txt" } };
+globalThis.Services = { prefs: { getStringPref: () => base + "/a.txt\n" + base + "/b.txt" }, env: { get: () => "" } };
 globalThis.PathUtils = { profileDir: "profile", join: (...p) => p.join("/") };
 globalThis.IOUtils = {
   exists: async p => files.has(p),
@@ -119,4 +119,18 @@ test("the age of the saved lists is read at start and the check is scheduled", a
   await AdBlock.ready;
   assert.equal(AdBlock.updated, when);
   assert.deepEqual(timers, [60 * 1000, 6 * 60 * 60 * 1000]);
+});
+
+test("a damaged index does not lose the saved list", async t => {
+  t.mock.method(console, "error", () => {});
+  let index = "profile/adblock-index.json";
+  for (let damaged of ['{"v":3,"domains":["a.exa', "", "null", '{"v":3}', '{"v":3,"domains":5}']) {
+    let { AdBlock: fresh } = await import("../components/AdBlock.sys.mjs?damaged=" + encodeURIComponent(damaged));
+    fresh._writeGenericCss = async () => {};
+    files.set(LIST, { text: "||listed.example^", lastModified: 1 });
+    files.set(index, { text: damaged, lastModified: 2 });
+    await fresh._loadListLater();
+    assert.equal(fresh.shouldBlock({ scheme: "https", host: "listed.example", pathQueryRef: "/" }), true, damaged);
+    assert.equal(JSON.parse(files.get(index).text).v, 3, "and the index is made again");
+  }
 });
