@@ -217,3 +217,80 @@ test("history cleared while its file is locked does not come back", async t => {
   await store.flush();
   assert.deepEqual(saved("history.json"), []);
 });
+
+const SEED = JSON.stringify([
+  { title: "A", url: "https://a.example/", folder: "" },
+  { title: "W1", url: "https://w1.example/", folder: "Work" },
+  { title: "W2", url: "https://w2.example/", folder: "Work" },
+  { title: "B", url: "https://b.example/" }, // saved without a folder at all
+]);
+const folderList = store => store.bookmarks.map(b => b.url.slice(8, -9) + ":" + store.folderOf(b));
+
+test("a bookmarks file from before folders loads as it is and is not rewritten", async () => {
+  let store = await start({ "profile/bookmarks.json": SEED });
+  assert.deepEqual(JSON.parse(JSON.stringify(store.bookmarks)), JSON.parse(SEED));
+  assert.deepEqual(store.folderNames(), ["Work"]);
+  await store.flush();
+  assert.equal(writes.length, 0);
+  assert.equal(files.get("profile/bookmarks.json"), SEED);
+});
+
+test("folders are created, renamed, moved and deleted without losing bookmarks", async () => {
+  let store = await start({ "profile/bookmarks.json": SEED });
+  assert.equal(store.createFolder(" Later "), true);
+  assert.equal(store.createFolder("Work"), false, "taken");
+  assert.equal(store.createFolder("  "), false, "empty");
+  assert.equal(store.renameFolder("Later", "Work"), false, "taken");
+  assert.equal(store.renameFolder("Work", "Job"), true);
+  store.moveFolder("Later", "Job");
+  assert.deepEqual(store.folderNames(), ["Later", "Job"]);
+  store.moveFolder("Later", null);
+  assert.deepEqual(store.folderNames(), ["Job", "Later"]);
+  await store.flush();
+  assert.deepEqual(saved("folders.json"), ["Job", "Later"]);
+  assert.deepEqual(saved("bookmarks.json").map(b => b.folder), ["", "Job", "Job", undefined]);
+  assert.equal(store.deleteFolder("Job"), 2);
+  await store.flush();
+  assert.deepEqual(saved("folders.json"), ["Later"]);
+  assert.deepEqual(folderList(store), ["a:", "w1:", "w2:", "b:"]);
+  assert.equal(saved("bookmarks.json").length, 4);
+});
+
+test("bookmarks are reordered and moved between folders, and the order is saved", async () => {
+  let store = await start({ "profile/bookmarks.json": SEED });
+  store.moveBookmark("https://w2.example/", "Work", "https://w1.example/");
+  store.moveBookmark("https://a.example/", "Work", null);
+  store.moveBookmark("https://b.example/", "", "https://w2.example/");
+  assert.equal(store.moveBookmark("https://b.example/", "Gone", null), false, "no such folder");
+  assert.equal(store.moveBookmark("https://gone.example/", "", null), false, "no such bookmark");
+  await store.flush();
+  let again = await start(Object.fromEntries(files));
+  assert.deepEqual(folderList(again), ["b:", "w2:Work", "w1:Work", "a:Work"]);
+});
+
+test("a folder stays when its last bookmark leaves it", async () => {
+  let store = await start({ "profile/bookmarks.json": SEED });
+  store.moveBookmark("https://w1.example/", "", null);
+  store.removeBookmark("https://w2.example/");
+  assert.deepEqual(store.folderNames(), ["Work"]);
+  await store.flush();
+  assert.deepEqual(saved("folders.json"), ["Work"]);
+});
+
+test("folders that only an import knows about show up", async () => {
+  let store = await start({ "profile/folders.json": '["Mine"]' });
+  store.merge("bookmarks", [{ title: "N", url: "https://n.example/", folder: "News" }]);
+  assert.deepEqual(store.folderNames(), ["Mine", "News"]);
+  await store.flush();
+});
+
+test("a locked folder list is not written over", async t => {
+  quiet(t);
+  let store = await start({ "profile/folders.json": '["Old"]' }, ["profile/folders.json"]);
+  store.createFolder("New");
+  await store.flush();
+  assert.equal(files.get("profile/folders.json"), '["Old"]');
+  held.clear();
+  await store.flush();
+  assert.deepEqual(saved("folders.json"), ["New", "Old"]);
+});

@@ -22,6 +22,7 @@ coldfox.jar:
   content/coldfox/ext-coldfox-child-tabs.js (ext-coldfox-child-tabs.js)
   content/coldfox/schemas/tabs.json (/browser/components/extensions/schemas/tabs.json)
   content/coldfox/schemas/windows.json (/browser/components/extensions/schemas/windows.json)
+  content/coldfox/bookmarks.js      (bookmarks.js)
   content/coldfox/ui.js             (ui.js)
   content/coldfox/home.js           (home.js)
   content/coldfox/agent.js          (agent.js)

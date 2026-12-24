@@ -120,6 +120,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .row .x { width: 24px; height: 24px; }
 .empty { color: var(--muted); margin: 6px; line-height: 1.5; }
 
+/* ---------- bookmark folders ---------- */
+.bm-head { display: flex; align-items: center; gap: 8px; }
+.bm-head h2 { flex: 1; }
+.bm-head .action { margin: 0 0 8px; padding: 5px 12px; font-size: 13px; }
+#bookmarks[data-kind="history"] #bm-new-folder { display: none; }
+#bookmarks .row { user-select: none; }
+#bookmarks .bm-group > .row:not(.folder), .bm-group > .bm-hint { padding-left: 36px; }
+#bookmarks .folder .t { max-width: 60%; }
+#bookmarks .folder .pico { color: var(--accent); font-size: 15px; }
+#bookmarks .bm-name { height: 34px; margin: 2px 0; }
+.bm-hint { color: var(--muted); font-size: 12px; padding: 4px 12px 8px; }
+.bm-out { margin-top: 6px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+#bookmarks .dragging { opacity: .45; }
+#bookmarks [data-drop="before"] { box-shadow: 0 -2px 0 var(--accent); }
+#bookmarks [data-drop="after"] { box-shadow: 0 2px 0 var(--accent); }
+#bookmarks [data-drop="into"] { background: var(--hover); box-shadow: inset 0 0 0 2px var(--accent); }
+
 /* ---------- settings controls ---------- */
 .group { margin: 16px 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .field { width: 100%; box-sizing: border-box; height: 38px; margin: 0 0 8px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: inherit; }
@@ -212,6 +229,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #ctxmenu { position: fixed; z-index: 30; min-width: 220px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: 0 12px 34px rgba(0,0,0,.4); max-height: calc(100vh - 8px); overflow-y: auto; }
 #ctxmenu[hidden] { display: none; }
+#ctxmenu { max-height: calc(100% - 8px); overflow-y: auto; } /* "Move to" lists every folder */
 #ctxmenu .item { display: flex; width: 100%; padding: 7px 12px; border-radius: 8px; text-align: left; align-items: center; }
 #ctxmenu .item:disabled { opacity: .4; }
 #ctxmenu .item .hint { margin-left: auto; padding-left: 24px; color: var(--muted); font-size: 12px; }

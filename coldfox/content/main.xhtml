@@ -28,6 +28,7 @@
   <script src="chrome://coldfox/content/security.js" defer="defer"></script>
   <script src="chrome://coldfox/content/fullscreen.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
   <script src="chrome://coldfox/content/main.js" defer="defer"></script>
 </head>
@@ -68,7 +69,10 @@
         <button id="find-close" type="button" title="Close (Esc)">&#215;</button>
       </div>
       <div id="suggest" hidden="hidden"></div>
-      <div id="bookmarks" hidden="hidden"><h2>Bookmarks</h2><div id="bookmarks-list"></div></div>
+      <div id="bookmarks" hidden="hidden">
+        <div class="bm-head"><h2>Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
+        <div id="bookmarks-list"></div>
+      </div>
       <div id="home" hidden="hidden"></div>
       <div id="prefs" hidden="hidden"></div>
       <div id="content"><div id="loaderror" hidden="hidden"></div></div>
