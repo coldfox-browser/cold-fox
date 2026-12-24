@@ -24,8 +24,19 @@ export const ExtBridge = {
     this._tabListeners.delete(fn);
   },
 
+  _lastTabId: 0,
+
+  // Tab ids are unique across windows: an id an extension holds never means another tab.
+  newTabId() {
+    return ++this._lastTabId;
+  },
+
   // type: created | removed | activated | updated
   emitTab(type, tab, info = {}) {
+    // Extensions work on the host window's tabs; events of other windows' tabs mean nothing to them.
+    if (tab.list !== this.host?.tabs) {
+      return;
+    }
     for (let fn of [...this._tabListeners]) {
       try {
         fn(type, tab, info);
