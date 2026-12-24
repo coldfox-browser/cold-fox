@@ -508,7 +508,7 @@ function initChrome(urls) {
       } else if (url && selected) {
         wake(selected);
         load(selected, url);
-        selected.browser.focus();
+        selected.browser?.focus(); // Settings has no page behind it
       }
     } else if (e.key === "Escape") {
       refresh();
