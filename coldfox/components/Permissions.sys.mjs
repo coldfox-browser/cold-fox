@@ -159,7 +159,10 @@ export const ColdFoxPermissions = {
   // What Settings lists.
   list() {
     return Services.perms.all
-      .filter(p => this.LABELS[p.type] && ["http", "https", "file"].some(s => p.principal.schemeIs(s)))
+      // A private window's choices are kept in memory until it closes, and never listed:
+      // the list would show a normal window which sites were visited privately.
+      .filter(p => this.LABELS[p.type] && !p.principal.privateBrowsingId &&
+        ["http", "https", "file"].some(s => p.principal.schemeIs(s)))
       .sort((a, b) => a.principal.origin.localeCompare(b.principal.origin) || a.type.localeCompare(b.type));
   },
 };
