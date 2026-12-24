@@ -224,16 +224,23 @@ const Home = {
     return card;
   },
 
+  // Writing the same text again still repaints the page, so only changes are written.
+  put(id, text) {
+    let e = $(id);
+    if (e && e.textContent !== text) {
+      e.textContent = text;
+    }
+  },
+
   tick() {
     if (document.hidden) {
       return;
     }
     let d = new Date();
-    let t = $("home-time");
-    if (t) {
-      t.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      $("home-date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-      $("home-greet").textContent = this.greeting(d);
+    if ($("home-time")) {
+      this.put("home-time", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      this.put("home-date", d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
+      this.put("home-greet", this.greeting(d));
     }
     if (this.ticks++ % 5 === 0) {
       this.flushStats();
@@ -242,18 +249,15 @@ const Home = {
   },
 
   async paintStats() {
-    let b = $("stat-blocked");
-    if (!b) {
+    if (!$("stat-blocked")) {
       return;
     }
-    b.textContent = this.lifetimeBlocked().toLocaleString();
-    $("stat-tabs").textContent = tabs.filter(t => t.sleeping).length + " of " + tabs.length;
+    this.put("stat-blocked", this.lifetimeBlocked().toLocaleString());
+    this.put("stat-tabs", tabs.filter(t => t.sleeping).length + " of " + tabs.length);
     try {
       let info = await ChromeUtils.requestProcInfo();
       let bytes = info.memory + info.children.reduce((a, c) => a + c.memory, 0);
-      if ($("stat-mem")) {
-        $("stat-mem").textContent = Math.round(bytes / 1048576) + " MB";
-      }
+      this.put("stat-mem", Math.round(bytes / 1048576) + " MB");
     } catch (e) {
       // not available
     }

@@ -16,7 +16,7 @@ const read = path => fs.readFileSync(new URL("../" + path, import.meta.url), "ut
 function open({ windows = [], disk = [], bridge = {}, isPrivate = false }) {
   let writes = [];
   let opened = [];
-  let ExtBridge = bridge;
+  let ExtBridge = Object.assign(bridge, { readPinned: async () => disk });
   let ctx = vm.createContext({
     PRIVATE: isPrivate,
     ExtBridge,

@@ -137,7 +137,7 @@ async function restorePinned() {
     ExtBridge.pinnedSaved = null;
   }
   let first = !ExtBridge.pinnedSaved;
-  ExtBridge.pinnedSaved ||= IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "pinned.json")).catch(() => []);
+  ExtBridge.pinnedSaved ||= ExtBridge.readPinned();
   // tabs that other windows of the session are still going to bring back
   let elsewhere = (ExtBridge.restoreQueue || []).flat().map(t => t.url);
   let saved = await ExtBridge.pinnedSaved;

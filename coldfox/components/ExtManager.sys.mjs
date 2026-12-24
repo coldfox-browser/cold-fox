@@ -8,7 +8,7 @@
 
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 
-const { setInterval } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+const { setInterval, setTimeout, clearTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
 
 const PREF_LIMIT = "coldfox.ext.limitMB";
 const AMO_PAGE = /^https:\/\/addons\.mozilla\.org\/(?:[\w-]+\/)?(?:firefox\/)?addon\/([^/?#]+)/i;
@@ -33,7 +33,9 @@ const PERMISSION_TEXT = {
 
 export const ExtManager = {
   paused: new Map(), // id -> MB it used when it was switched off
-  onPaused: null, // callback(name, mb)
+  // callback(name, mb). Told in the window used last: a window's function kept here would keep
+  // that window in memory after it closed.
+  onPaused: (name, mb) => Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxExtensionPaused?.(name, mb),
   _timer: null,
 
   get limitMB() {
@@ -63,8 +65,9 @@ export const ExtManager = {
   },
 
   async list() {
-    let usage = await this.measure();
     let all = (await AddonManager.getAddonsByTypes(["extension"])).filter(a => this._isUserExtension(a));
+    // Nothing running: no reason to make the person wait for a memory report.
+    let usage = all.some(a => a.isActive) ? await this.measure() : new Map();
     return all.map(a => ({
       id: a.id,
       name: a.name,
@@ -76,11 +79,18 @@ export const ExtManager = {
     }));
   },
 
-  // Memory in bytes used by each running extension's own pages (background etc).
+  // Memory in bytes used by each running extension's own pages (background etc). The engine
+  // silently drops a report asked for while another is running, so callers share one.
   measure() {
+    return (this._measuring ||= this._report().finally(() => (this._measuring = null)));
+  },
+
+  _report() {
     return new Promise(resolve => {
       let mgr = Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMemoryReporterManager);
       let bytes = new Map();
+      // The one running may be someone else's (about:memory): then ours never ends.
+      let giveUp = setTimeout(() => resolve(new Map()), 30000);
       mgr.getReports(
         {
           callback(process, path, kind, units, amount) {
@@ -95,7 +105,7 @@ export const ExtManager = {
           },
         },
         null,
-        { callback() { resolve(bytes); } },
+        { callback() { clearTimeout(giveUp); resolve(bytes); } },
         null,
         false
       );
@@ -106,6 +116,11 @@ export const ExtManager = {
   async enforce() {
     let limit = this.limitMB;
     if (limit <= 0) {
+      return [];
+    }
+    // Measuring walks the memory of every process, so it only runs when an extension is on.
+    let addons = await AddonManager.getAddonsByTypes(["extension"]);
+    if (!addons.some(a => a.isActive && this._isUserExtension(a))) {
       return [];
     }
     let usage = await this.measure();

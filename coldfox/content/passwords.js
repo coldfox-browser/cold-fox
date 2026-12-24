@@ -6,6 +6,7 @@
 // form was submitted. This file replaces the Firefox doorhanger with our own bar.
 
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
+const { registerPasswordPrompter } = ChromeUtils.importESModule("resource:///modules/PasswordPrompter.sys.mjs");
 
 const ColdFoxPasswords = {
   bar: null,
@@ -13,31 +14,7 @@ const ColdFoxPasswords = {
   init() {
     this.bar = document.getElementById("pwbar");
     window.coldfoxPasswords = this;
-    const self = this;
-    // The prompter is registered once, by the first window: ask in the window of the page.
-    const barOf = browser => browser.ownerDocument.defaultView.coldfoxPasswords || self;
-    const prompter = {
-      QueryInterface: ChromeUtils.generateQI([Ci.nsILoginManagerPrompter]),
-      init() {},
-      promptToSavePassword(browser, login, dismissed) {
-        return barOf(browser).ask(browser, login, null, dismissed);
-      },
-      promptToChangePassword(browser, oldLogin, newLogin, dismissed) {
-        return barOf(browser).ask(browser, newLogin, oldLogin, dismissed);
-      },
-      async promptToChangePasswordWithUsernames(browser, logins, newLogin) {
-        let old = logins.find(l => l.username == newLogin.username) || logins[0];
-        return barOf(browser).ask(browser, newLogin, old, false);
-      },
-    };
-    try {
-      Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(
-        Components.ID("{3b7e1c52-90d4-4a1f-8e6b-71c2a5d09f43}"), "ColdFoxPasswordPrompter",
-        "@mozilla.org/login-manager/prompter;1",
-        { QueryInterface: ChromeUtils.generateQI([Ci.nsIFactory]), createInstance: iid => prompter.QueryInterface(iid) });
-    } catch (e) {
-      console.error("password prompter", e);
-    }
+    registerPasswordPrompter();
     this.bar.querySelector(".pw-no").addEventListener("click", () => this.hide());
   },
 

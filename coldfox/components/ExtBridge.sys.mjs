@@ -20,6 +20,11 @@ export const ExtBridge = {
   actions: new Map(),
   // Restoring a session (see main.js): tabs of the windows that are still opening.
   restoreQueue: [],
+  // pinned.json, read once for all windows. Read here: a promise made in a window would keep
+  // that window in memory after it closed.
+  readPinned() {
+    return IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "pinned.json")).catch(() => []);
+  },
   _tabListeners: new Set(),
   _actionListeners: new Set(),
 
