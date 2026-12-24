@@ -127,7 +127,7 @@ async function open(lists, { isPrivate = false } = {}) {
   let rows = () => $("dlpanel").querySelectorAll(".dlrow");
   let buttons = row => row.querySelectorAll("button").map(b => b.textContent);
   let press = (row, label) => row.querySelectorAll("button").find(b => b.textContent === label).click();
-  return { downloads, list, $, log, rows, buttons, press, window };
+  return { downloads, list, $, log, rows, buttons, press, window, document, context };
 }
 
 test("a new download shows the button and opens the panel", async () => {
@@ -308,4 +308,23 @@ test("a file the engine asks about is saved to Downloads under a safe name", asy
     { saveDestinationAvailable: file => resolve(file?.path ?? null) }, null, name, ext));
   let saved = [await ask("report.pdf", ".pdf"), await ask("report", ".pdf"), await ask("", ".pdf"), await ask("../x", "")];
   assert.deepEqual(saved, ["Downloads/report.pdf", "Downloads/report.pdf", "Downloads/download.pdf", "Downloads/.._x"]);
+});
+
+test("a download that finishes under the keyboard does not hand the focus to Open", async () => {
+  let win = await open(engine());
+  let d = download();
+  await win.list.add(d);
+  let focused = [];
+  // as ColdFoxA11y.keepFocus does it: the button in the same place, here the first of the row
+  win.context.ColdFoxA11y = {
+    keepFocus: box => () => {
+      let next = box.querySelector(".dlrow").querySelector("button");
+      next.focus = () => {};
+      win.document.activeElement = next;
+      next.parentNode.children.at(-1).focus = () => focused.push(next.parentNode.children.at(-1).textContent);
+    },
+  };
+  win.document.activeElement = win.rows()[0].querySelector("button");
+  win.list.change(d, done);
+  assert.deepEqual(focused, ["\u00d7"]);
 });

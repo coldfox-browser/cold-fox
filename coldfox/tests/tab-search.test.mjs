@@ -170,3 +170,13 @@ test("switching tabs closes the list", async () => {
   assert.equal(win.$("tabsearch").hidden, true);
   assert.deepEqual(plain(win.urls()), [A, B]);
 });
+
+test("a recently closed tab is listed without the name part of its address", async () => {
+  let browser = app();
+  let win = await browser.open({ urls: [A] });
+  win.run('newTab("https://bank.example@evil.example/"); closeTab(selected)');
+  tabSearch(win);
+  let row = win.$("ts-list").children.filter(n => n.classList.contains("row")).at(-1);
+  assert.equal(row.children[2].textContent, "https://evil.example/");
+  assert.doesNotMatch(row.getAttribute("aria-label"), /bank/);
+});

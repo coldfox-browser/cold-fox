@@ -32,7 +32,6 @@ const ColdFoxPasswords = {
 
   // Shows the bar. oldLogin set = update an existing login.
   ask(browser, login, oldLogin, dismissed) {
-    (window.__cfh ||= []).push("pwask dismissed=" + dismissed + " private=" + PrivateBrowsingUtils?.isBrowserPrivate?.(browser) + " pw=" + !!login.password);
     if (dismissed || PrivateBrowsingUtils?.isBrowserPrivate?.(browser) || !login.password) {
       return { dismiss() {} };
     }

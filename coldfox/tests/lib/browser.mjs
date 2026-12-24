@@ -492,7 +492,9 @@ class Window {
           },
         },
         scriptSecurityManager: { getSystemPrincipal: () => ({ system: true }) },
-        io: { newURI: url => {
+        // the address without its name and password part, as it is shown
+        io: { createExposableURI: ({ spec }) => ({ spec: spec.replace(/\/\/[^\/?#]*@/, "//") }),
+          newURI: url => {
           let u = new URL(url);
           return { spec: u.href, host: u.host };
         } },
