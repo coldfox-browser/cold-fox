@@ -251,9 +251,27 @@ function attachListeners(tab) {
   }
   browser.addEventListener("pagetitlechanged", () => {
     if (tab.browser === browser) {
+      retitleVisit(browser.currentURI.spec, browser.contentTitle);
       ExtBridge.emitTab("updated", tab, { title: browser.contentTitle });
     }
   });
+}
+
+// A page's title arrives after its address, so the history entry written on the address
+// change is given its title here. It stays the same visit: same time, same place.
+let retitleSaved = 0;
+function retitleVisit(url, title) {
+  let visit = title && ColdFoxStore.history.find(h => h.url === url);
+  if (!visit || visit.title === title) {
+    return;
+  }
+  visit.title = title;
+  // Asking again restarts the store's save delay (1.5 s), so a title that keeps
+  // ticking must not ask every time or nothing would ever be written.
+  if (Date.now() - retitleSaved > 1500) {
+    retitleSaved = Date.now();
+    ColdFoxStore._save("history");
+  }
 }
 
 function makeListener(tab) {
