@@ -234,8 +234,18 @@ const ColdFoxDownloads = {
     } else {
       btn("Retry", () => d.start());
     }
-    btn("\u00d7", () => this.list.remove(d), "Remove from list:");
+    btn("\u00d7", () => this.remove(d), "Remove from list:");
     return r;
+  },
+
+  // Off the list. A download paused or failed half way takes what it had saved with it:
+  // once off the list nothing else would ever remove that from Downloads.
+  async remove(d) {
+    let unfinished = d.stopped && !d.succeeded;
+    await this.list.remove(d);
+    if (unfinished) {
+      await d.finalize(true);
+    }
   },
 
   // Save a link or an image from the page menu.
