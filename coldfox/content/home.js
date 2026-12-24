@@ -18,7 +18,6 @@ const WEATHER_CODES = {
 const Home = {
   timer: null,
   ticks: 0,
-  flushed: 0,
 
   on(name, def = true) {
     return Services.prefs.getBoolPref("coldfox.home." + name, def);
@@ -45,16 +44,16 @@ const Home = {
 
   // Blocked-ads counter is stored across sessions.
   flushStats() {
-    let delta = AdBlock.blocked - this.flushed;
+    let delta = AdBlock.blocked - AdBlock.saved;
     if (delta > 0) {
       let total = Services.prefs.getIntPref("coldfox.stats.blocked", 0) + delta;
       Services.prefs.setIntPref("coldfox.stats.blocked", total);
-      this.flushed = AdBlock.blocked;
+      AdBlock.saved = AdBlock.blocked;
     }
   },
 
   lifetimeBlocked() {
-    return Services.prefs.getIntPref("coldfox.stats.blocked", 0) + (AdBlock.blocked - this.flushed);
+    return Services.prefs.getIntPref("coldfox.stats.blocked", 0) + (AdBlock.blocked - AdBlock.saved);
   },
 
   topSites() {

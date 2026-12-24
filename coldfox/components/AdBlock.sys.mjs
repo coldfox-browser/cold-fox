@@ -183,6 +183,9 @@ doubleverify.com
 export const AdBlock = {
   enabled: false,
   blocked: 0,
+  // How many of those are already in the lifetime total (coldfox.stats.blocked). Every
+  // window adds to that total, so they have to share this.
+  saved: 0,
   perBrowser: new WeakMap(),
   onBlock: null, // callback(browser, total)
   _domains: new Set(), // hosts blocked for every request
