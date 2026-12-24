@@ -6,7 +6,7 @@ import vm from "node:vm";
 const read = path => fs.readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 // The parent actor with the engine around it stubbed: what it loads and with whose rights.
-function parent(address) {
+function parent(address, principal = address) {
   const loads = [];
   const events = [];
   const browser = {
@@ -32,7 +32,7 @@ function parent(address) {
   vm.runInContext(read("components/ColdFoxReaderParent.sys.mjs").replace("export class", "globalThis.Actor = class"), ctx);
   const actor = new ctx.Actor();
   actor.browsingContext = { top: { embedderElement: browser }, parent: null };
-  actor.manager = { documentURI: { spec: address } };
+  actor.manager = { documentURI: { spec: address }, documentPrincipal: { spec: principal } };
   return { send: (name, data) => actor.receiveMessage({ name, data }), loads, events };
 }
 
@@ -67,4 +67,15 @@ test("the address bar and bookmarks use the article's own address", () => {
   assert.equal(ctx.reader.pageUrl(readerOf("https://example.com/a?b=1&c=2#d")), "https://example.com/a?b=1&c=2#d");
   assert.equal(ctx.reader.pageUrl("https://example.com/?url=x"), "https://example.com/?url=x");
   assert.equal(ctx.reader.pageUrl(undefined), undefined);
+});
+
+test("a page that only calls itself a reader page cannot send the tab anywhere", () => {
+  for (let target of ["https://bank.example/pay", "file:///C:/Windows/win.ini"]) {
+    for (let own of ["https://evil.example/", readerOf("https://evil.example/a")]) {
+      const p = parent(readerOf(target), own);
+      p.send("leave");
+      assert.equal(p.send("Reader:GetCachedArticle", { url: target }), null);
+      assert.deepEqual(p.loads, [], target + " from " + own);
+    }
+  }
 });
