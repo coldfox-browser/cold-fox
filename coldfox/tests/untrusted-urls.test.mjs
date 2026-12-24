@@ -159,10 +159,13 @@ async function openFromOutside(args) {
   globalThis.Services.uriFixup = { getFixupURIInfo: a => ({ preferredURI: uriFor("https://" + a) }) };
   // The module registers the app's localization as it loads.
   globalThis.L10nRegistry = { getInstance: () => ({ hasSource: () => true }) };
+  // files in the folder the program was started in
+  globalThis.Services.io = { newFileURI: f => uriFor("file:///C:/cwd/" + encodeURIComponent(f.name)) };
   let { ColdFoxCommandLineHandler } = await import("../components/ColdFoxGlue.sys.mjs");
   new ColdFoxCommandLineHandler().handle({
     length: args.length,
     getArgument: i => args[i],
+    resolveFile: name => ({ name, isFile: () => name === "my #1 100%.html" }),
     // As the engine on Windows: only a backslash path is a path, "C:/x" is the scheme "c:".
     resolveURI: a => uriFor(/^[a-z]:\\/i.test(a) ? "file:///" + a.replaceAll("\\", "/")
       : /^[a-z][a-z0-9+.-]*:/i.test(a) ? a : "file:///C:/cwd/" + a),
@@ -191,6 +194,10 @@ test("other programs can open web addresses and files", async () => {
 test("a path written with forward slashes opens the file", async () => {
   let sent = await openFromOutside(["-osint", "-url", "C:/dir/page.html"]);
   assert.deepEqual(sent, ["file:///C:/dir/page.html"]);
+});
+
+test("a file name with # and % given without its folder opens that file", async () => {
+  assert.deepEqual(await openFromOutside(["my #1 100%.html"]), ["file:///C:/cwd/my%20%231%20100%25.html"]);
 });
 
 // ---------- the first window ----------

@@ -20,6 +20,14 @@ if (!L10nRegistry.getInstance().hasSource("coldfox-app")) {
 function externalUrl(cmdLine, arg) {
   let uri;
   try {
+    // A file named from the folder the program was started in: "#", "?" and "%" are part of
+    // its name, not of an address. (A name cannot hold ":", so this is not an address.)
+    if (arg && !arg.includes(":") && !arg.startsWith("\\")) {
+      let file = cmdLine.resolveFile(arg);
+      if (file?.isFile()) {
+        return Services.io.newFileURI(file).spec;
+      }
+    }
     // The engine only takes a Windows path with backslashes; "C:/x" would be the scheme "c:".
     if (/^[a-z]:\//i.test(arg)) {
       arg = arg.replaceAll("/", "\\");
