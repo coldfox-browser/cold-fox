@@ -905,7 +905,7 @@ function onKey(e) {
       closeTab(selected);
     }
   } else if (e.shiftKey && k.toLowerCase() === "w") {
-    window.close();
+    ColdFoxDownloads.closeWindow().catch(console.error);
   } else if (e.shiftKey && (k === "PageDown" || k === "PageUp")) {
     shiftTab(k === "PageUp" ? -1 : 1);
   } else if (k === "Tab" || k === "PageDown" || k === "PageUp") {
