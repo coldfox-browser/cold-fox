@@ -1079,6 +1079,7 @@ function showSuggestions() {
   let items = ColdFoxStore.search($("urlbar").value, 6, open);
   if (!items.length) {
     box.hidden = true;
+    box.replaceChildren();
     return;
   }
   $("urlbar").removeAttribute("aria-activedescendant");
