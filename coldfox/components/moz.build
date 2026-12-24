@@ -11,9 +11,13 @@ EXTRA_JS_MODULES += [
     "AgentParent.sys.mjs",
     "AgentServer.sys.mjs",
     "ColdFoxGlue.sys.mjs",
-    "ColdFoxPromptParent.sys.mjs",
     "ContextChild.sys.mjs",
     "ContextParent.sys.mjs",
     "ExtBridge.sys.mjs",
     "ExtManager.sys.mjs",
+]
+
+# Page dialogs: the engine's "Prompt" actor.
+EXTRA_JS_MODULES += [
+    "ColdFoxPromptParent.sys.mjs",
 ]

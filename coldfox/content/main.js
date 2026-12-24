@@ -308,7 +308,8 @@ function closeTab(tab) {
 }
 
 function sleep(tab) {
-  if (tab.sleeping || !tab.browser) {
+  // A tab whose page is waiting for an answer stays awake: sleeping would drop the question.
+  if (tab.sleeping || !tab.browser || ColdFoxDialogs.has(tab.browser)) {
     return;
   }
   tab.title = tab.browser.contentTitle || tab.title;
@@ -412,7 +413,7 @@ function sleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
-  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t) && !ColdFoxDialogs.has(t.browser);
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t);
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
