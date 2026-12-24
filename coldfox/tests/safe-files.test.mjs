@@ -262,6 +262,43 @@ test("locked site icons are not written over", async t => {
   assert.deepEqual(Object.keys(JSON.parse(files.get(ICONS))), ["https://a.example", "https://b.example"]);
 });
 
+const copiesOf = name => [...files.keys()].filter(k => k.startsWith("profile/" + name + "."));
+
+test("a file that was unread when its copies were removed is not put aside afterwards", async t => {
+  await start(t, { "profile/x.json": '["old"]' }, ["profile/x.json"]);
+  await SafeFile.read("profile/x.json", x => x);
+  held.clear();
+  await SafeFile.removeCopies("profile/x.json");
+  await SafeFile.write("profile/x.json", '["new"]', x => x);
+  assert.deepEqual(copiesOf("x.json"), []);
+  assert.equal(files.get("profile/x.json"), '["new"]');
+});
+
+test("copies removed while a first write is putting one aside stay removed", async t => {
+  for (let [old, unreadable] of [["{", false], ['["old"]', true]]) {
+    await start(t, { "profile/x.json": old }, unreadable ? ["profile/x.json"] : []);
+    if (unreadable) {
+      await SafeFile.read("profile/x.json", x => x);
+      held.clear();
+    }
+    let release, started;
+    let copying = new Promise(resolve => (started = resolve));
+    globalThis.IOUtils = { ...disk, copy: async (from, to) => {
+      started();
+      await new Promise(resolve => (release = resolve));
+      await disk.copy(from, to);
+    } };
+    let write = SafeFile.write("profile/x.json", '["new"]', x => x);
+    await copying;
+    let removed = SafeFile.removeCopies("profile/x.json");
+    await new Promise(resolve => setImmediate(resolve));
+    release();
+    await Promise.all([write, removed]);
+    assert.deepEqual(copiesOf("x.json"), [], old);
+    assert.equal(files.get("profile/x.json"), '["new"]');
+  }
+});
+
 test("clearing the site icons leaves no copy of them", async t => {
   await start(t, { [ICONS]: "{", [ICONS + ".unread-1"]: "{}" });
   let store = await icons();
