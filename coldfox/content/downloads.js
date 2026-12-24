@@ -132,7 +132,7 @@ const ColdFoxDownloads = {
     if (this.panel.hidden) {
       this.open();
       // only when asked for: a download that starts must not take the focus
-      ColdFoxA11y.opened(this.panel);
+      globalThis.ColdFoxA11y?.opened(this.panel);
     } else {
       this.close();
     }
@@ -144,7 +144,7 @@ const ColdFoxDownloads = {
   },
 
   close() {
-    ColdFoxA11y.closing(this.panel);
+    globalThis.ColdFoxA11y?.closing(this.panel);
     this.panel.hidden = true;
   },
 
@@ -194,9 +194,9 @@ const ColdFoxDownloads = {
       rows = [el("div", { class: "dlempty", text: "No downloads yet." })];
     }
     // redrawn while a download runs: the focus stays on the same button
-    let restore = ColdFoxA11y.keepFocus(box);
+    let restore = globalThis.ColdFoxA11y?.keepFocus(box);
     box.replaceChildren(head, el("div", { class: "dllist" }, ...rows));
-    restore();
+    restore?.();
   },
 
   row(d) {
