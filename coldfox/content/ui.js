@@ -743,13 +743,14 @@ function pageMenu(browser, d) {
       { label: "Forward", hint: "Alt+\u2192", disabled: !browser.canGoForward, action: () => browser.goForward() },
       { label: "Reload", hint: "Ctrl+R", action: () => browser.reload() },
       { sep: true },
-      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
       { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
-      { label: "Find in page", hint: "Ctrl+F", action: openFind },
-      { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print\u2026", hint: "Ctrl+P", action: () => ColdFoxPrint.print() },
       { label: "Take screenshot", hint: "Ctrl+Shift+S", action: () => ColdFoxScreenshot.start() },
+      { sep: true },
+      { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
+      { label: "Find in page", hint: "Ctrl+F", action: openFind },
+      { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
       { sep: true });
   }
