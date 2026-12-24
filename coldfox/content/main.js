@@ -205,7 +205,10 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
 
 function attachListeners(tab) {
   let browser = tab.browser;
-  browser.addProgressListener(makeListener(tab),
+  // The engine holds progress listeners weakly: without this reference the listener is
+  // garbage collected and the address bar, history and star stop following the page.
+  tab.listener = makeListener(tab);
+  browser.addProgressListener(tab.listener,
     Ci.nsIWebProgress.NOTIFY_LOCATION | Ci.nsIWebProgress.NOTIFY_STATE_WINDOW);
   for (let ev of ["DOMUpdateBlockedPopups", "DOMUpdateBlockedRedirect"]) {
     browser.addEventListener(ev, () => {
