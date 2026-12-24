@@ -72,7 +72,7 @@ function hsMore(count = HS_CHUNK) {
   let list = $("hist-list");
   list.querySelector(".hs-more")?.remove();
   let now = Date.now();
-  let group = list.querySelectorAll(".hs-rows").at(-1);
+  let group = [...list.querySelectorAll(".hs-rows")].at(-1);
   for (let entry of hsList.slice(hsShown, hsShown + count)) {
     let day = hsDayName(entry.time, now);
     if (!group || day !== hsDay) {
@@ -406,10 +406,17 @@ function initHistory() {
     }
   });
   list.addEventListener("scroll", () => {
+    // Tabbing to "Show more" scrolls to it: loading then would take it from under the keys.
+    if (document.activeElement?.classList?.contains("hs-more")) {
+      return;
+    }
     if (hsShown < hsList.length && list.scrollTop + list.clientHeight >= list.scrollHeight - 200) {
       hsMore();
     }
   });
-  $("hist-delete").addEventListener("click", hsRangeMenu);
+  $("hist-delete").addEventListener("click", e => {
+    e.stopPropagation(); // or the same click reaches the document and closes the menu
+    hsRangeMenu();
+  });
   $("hist-close").addEventListener("click", closeHistory);
 }

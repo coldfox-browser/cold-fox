@@ -291,6 +291,14 @@ test("a stretch of time is deleted, and the menu says how much that is", async (
   assert.deepEqual(onDisk(), ["Guide", "Old page"]);
 });
 
+test("the click that opens the Delete menu goes no further", async () => {
+  let p = await panel();
+  let stopped = false;
+  p.$("hist-delete").emit("click", { stopPropagation: () => (stopped = true) });
+  assert.ok(p.menu("Last hour"));
+  assert.ok(stopped, "the document closes menus on a click outside them");
+});
+
 test("all history goes at once", async () => {
   let p = await panel();
   p.context.hsRangeMenu();
@@ -326,6 +334,23 @@ test("50,000 visits: only what is looked at is drawn", async () => {
   assert.deepEqual(p.heads(), ["Today"]);
 });
 
+test("scrolling to the end draws more, but not from under a focused Show more", async () => {
+  let many = Array.from({ length: 250 }, (_, i) => visit("https://a.example/" + i, "Page " + i, i * 60000));
+  let p = await panel(many);
+  Object.assign(p.list, { scrollTop: 900, clientHeight: 100, scrollHeight: 1000 });
+  let more = p.list.querySelector(".hs-more");
+  p.document.activeElement = more;
+  p.list.emit("scroll");
+  assert.equal(p.rows().length, 100);
+  // pressing it draws the next rows and moves to the first of them
+  p.click(more);
+  assert.equal(p.rows().length, 200);
+  assert.equal(p.focused(), "Page 100");
+  p.list.emit("scroll");
+  assert.equal(p.rows().length, 250);
+  assert.equal(p.list.querySelector(".hs-more"), null);
+});
+
 test("deleting while the file cannot be read reaches what is in it", async t => {
   t.mock.method(console, "error", () => {});
   let store = await makeStore(SEED, ["profile/history.json"]);
@@ -334,6 +359,31 @@ test("deleting while the file cannot be read reaches what is in it", async t => 
   held.clear();
   await store.flush();
   assert.deepEqual(onDisk(), ["Not it", "Guide", "Old page"]);
+});
+
+test("a long history is written less often than a short one", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] }); // before the store takes its timers
+  let writes = [];
+  let pages = Array.from({ length: 6000 }, (_, i) => visit("https://a.example/" + i, "P", i));
+  for (let history of [SEED, pages]) {
+    let store = await makeStore(history);
+    let write = store._write;
+    store._write = () => writes.push(history.length);
+    store.recordVisit("https://b.example/", "B");
+    t.mock.timers.tick(1500);
+    t.mock.timers.tick(8500);
+    store._write = write;
+    store._timers.clear();
+  }
+  assert.deepEqual(writes, [SEED.length, 6000]);
+  let store = await makeStore(pages);
+  let write = store._write;
+  store._write = () => writes.push("early");
+  store.recordVisit("https://b.example/", "B");
+  t.mock.timers.tick(9999);
+  store._write = write;
+  store._timers.clear();
+  assert.equal(writes.length, 2, "not before ten seconds");
 });
 
 test("deleting removes the copies put aside of the file", async () => {

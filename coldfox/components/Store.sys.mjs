@@ -191,7 +191,7 @@ export const ColdFoxStore = {
 
   // A timer already waiting is left alone: restarting it on every change would
   // put the write off for as long as pages keep being visited.
-  _save(kind, delay = SAVE_MS) {
+  _save(kind, delay = kind === "history" && this.history.length > BIG_HISTORY ? BIG_SAVE_MS : SAVE_MS) {
     if (!this._timers.has(kind)) {
       this._timers.set(kind, setTimeout(() => this._write(kind), delay));
     }
@@ -365,7 +365,7 @@ export const ColdFoxStore = {
     if (this.history.length > HISTORY_MAX) {
       this.history.length = HISTORY_MAX;
     }
-    this._save("history", this.history.length > BIG_HISTORY ? BIG_SAVE_MS : SAVE_MS);
+    this._save("history");
   },
 
   // The visits whose title or address holds every word typed, newest first.
