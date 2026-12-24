@@ -145,15 +145,16 @@ test("after the program's files were replaced there is no Reload to offer", asyn
 
 // ---------- scripts that never end ----------
 
-// The engine's report about the process of one tab's page.
+// The engine's report about a script that runs in one tab's page. Tabs of the same site
+// share a process: give them the same childID first.
 function hang(app, tab) {
   tab.browser.frameLoader ||= { childID: tab.browser.browsingContext.id };
-  let loader = tab.browser.frameLoader;
+  let childID = tab.browser.frameLoader.childID;
   let report = {
-    childID: loader.childID,
+    scriptBrowser: tab.browser,
     stopped: 0,
     QueryInterface: () => report,
-    isReportForBrowserOrChildren: other => other === loader,
+    isReportForBrowserOrChildren: loader => loader?.childID === childID,
     terminateScript: () => report.stopped++,
   };
   report.say = (topic = "process-hang-report") => app.observers.filter(o => o.topic === topic).forEach(o => o.fn(report, topic));
@@ -207,6 +208,23 @@ test("a tab of the same process says which page holds it up", async () => {
   assert.equal(bar(win), "\u201cPage A\u201d is not responding and holds up this tab.");
   win.$("hang-stop").emit("click", {});
   assert.equal(report.stopped, 1);
+});
+
+test("closing a tab that is only held up leaves the other page's script alone", async () => {
+  let { win, app, a, c } = await three();
+  a.browser.frameLoader = { childID: 7 };
+  c.browser.frameLoader = { childID: 7 };
+  let report = hang(app, a);
+  win.run("closeTab(tabs[2])");
+  assert.equal(report.stopped, 0);
+});
+
+test("a script in another window is named as that", async () => {
+  let { win, app, c } = await three();
+  let report = hang(app, c);
+  report.scriptBrowser = {};
+  report.say();
+  assert.equal(bar(win), "A page in another window is not responding and holds up this tab.");
 });
 
 test("closing a tab whose script is stuck stops the script", async () => {

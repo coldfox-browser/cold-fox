@@ -106,25 +106,35 @@ var ColdFoxHang = {
     $("hang-wait").addEventListener("click", () => this.wait());
   },
 
-  // Is this report about the page in this tab, or a frame inside it?
-  about(report, tab) {
+  // The engine's two questions. A process is shared by the tabs of one site, so a script
+  // that runs in one of them holds up all of them.
+  runs(report, tab) {
     try {
-      return !!tab.browser && report.isReportForBrowserOrChildren(tab.browser.frameLoader);
+      return !!tab.browser && report.scriptBrowser === tab.browser;
     } catch (e) {
       return false; // the process or the page is already gone
     }
   },
 
-  // What holds up the selected tab: its own page, or another tab in the same process.
+  holds(report, tab) {
+    try {
+      return !!tab?.browser && report.isReportForBrowserOrChildren(tab.browser.frameLoader);
+    } catch (e) {
+      return false;
+    }
+  },
+
+  // What holds up the selected tab: its own script, or one of another page in its process.
   find() {
-    let childID = selected?.browser?.frameLoader?.childID;
     let other = null;
     for (let [report, until] of this.reports) {
-      if (this.about(report, selected || {})) {
-        return { report, until, tab: selected };
+      if (this.holds(report, selected)) {
+        let found = { report, until, tab: tabs.find(t => this.runs(report, t)) };
+        if (found.tab === selected) {
+          return found;
+        }
+        other ||= found;
       }
-      let tab = childID && report.childID === childID && tabs.find(t => this.about(report, t));
-      other ||= tab ? { report, until, tab } : null;
     }
     return other;
   },
@@ -143,7 +153,7 @@ var ColdFoxHang = {
     }
     let text = found.report.addonId ? "An extension on this page is not responding."
       : found.tab === selected ? "This page is not responding."
-        : "\u201c" + found.tab.title + "\u201d is not responding and holds up this tab.";
+        : (found.tab ? "\u201c" + found.tab.title + "\u201d" : "A page in another window") + " is not responding and holds up this tab.";
     let news = bar.hidden || $("hang-text").textContent !== text;
     bar.hidden = false;
     if (news) {
@@ -160,7 +170,7 @@ var ColdFoxHang = {
     this.reports.delete(report);
     try {
       report.terminateScript();
-      showToast("Script stopped. Reload the page if something no longer works.");
+      showToast("Stopping the script. It can take a few seconds.");
     } catch (e) {
       console.error(e);
     }
@@ -174,11 +184,11 @@ var ColdFoxHang = {
     }
   },
 
-  // The tab's page is about to go (closed, put to sleep): its script is stopped, or it
-  // would keep other tabs of the same process waiting with nothing left to click.
+  // The tab's page is about to go (closed, put to sleep): a script of its own is stopped, or
+  // it would keep other tabs of the same process waiting with nothing left to click.
   closing(tab) {
     for (let report of [...this.reports.keys()]) {
-      if (this.about(report, tab)) {
+      if (this.runs(report, tab)) {
         this.reports.delete(report);
         try {
           report.terminateScript();
