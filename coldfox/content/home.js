@@ -125,7 +125,8 @@ const Home = {
       SearchService.init().then(() => {
         input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
       }).catch(() => {});
-      setTimeout(() => input.focus(), 50);
+      // Unless you are already typing in the address bar, as after Ctrl+T.
+      setTimeout(() => document.activeElement === $("urlbar") || input.focus(), 50);
     }
     let grid = el("div", { class: "grid" });
     if (this.on("links")) {
