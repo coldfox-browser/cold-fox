@@ -371,7 +371,7 @@ async function buildPages() {
   };
 
   const importPage = () => {
-    let nodes = sHeading("Bring your things", "Import bookmarks and history from another browser on this PC. Passwords and cookies are not copied.");
+    let nodes = sHeading("Bring your things", "Import bookmarks and history from another browser on this PC. From Firefox-based browsers your cookies are copied too, so you stay signed in. Saved passwords are not copied.");
     if (!importSources.length) {
       return [...nodes, el("p", { class: "status", text: "No other browsers found. You can import later in Settings." })];
     }
