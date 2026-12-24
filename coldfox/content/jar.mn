@@ -31,6 +31,8 @@ coldfox.jar:
   content/coldfox/popups.js         (popups.js)
   content/coldfox/dialogs.js        (dialogs.js)
   content/coldfox/passwords.js      (passwords.js)
+  content/coldfox/pip.js            (pip.js)
+  content/coldfox/l10n/en-US/browser/browserSets.ftl (browserSets.ftl)
   content/coldfox/permissions.js    (permissions.js)
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)

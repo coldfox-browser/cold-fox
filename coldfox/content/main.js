@@ -489,7 +489,7 @@ function selectTab(tab) {
     t.node.toggleAttribute("selected", on);
     if (t.browser) {
       t.browser.hidden = !on;
-      t.browser.docShellIsActive = on;
+      t.browser.docShellIsActive = on || !!window.ColdFoxPip?.keeps(t.browser);
     }
   }
   updateHome();
@@ -680,7 +680,8 @@ function hasQuestion(browser) {
 // A tab that is playing a video or sound (YouTube, music, a call) must never fall asleep.
 function isMediaPlaying(tab) {
   // Neither may one whose page is waiting for an answer: sleeping would drop the question.
-  if (hasQuestion(tab.browser)) {
+  // Nor one whose video is in picture in picture, paused or not.
+  if (hasQuestion(tab.browser) || window.ColdFoxPip?.keeps(tab.browser)) {
     return true;
   }
   try {

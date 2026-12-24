@@ -556,6 +556,9 @@ function mediaItems(browser, d, cmd) {
     { label: muted ? "Unmute" : "Mute", action: () => cmd(muted ? "unmute" : "mute") },
     { label: "Loop", hint: loop ? "on" : "", action: () => cmd(loop ? "unloop" : "loop") },
   ];
+  if (kind === "video") {
+    items.push({ label: "Picture in picture", hint: d.media.pip ? "on" : "Ctrl+Shift+]", disabled: !d.media.ready, action: () => cmd("pip") });
+  }
   // Streams (blob:) come without an address: it would mean nothing outside the page.
   if (url) {
     let principal = d.principal;
@@ -707,6 +710,8 @@ function onKey(e) {
     ColdFoxDevTools.toggle();
   } else if (!ctrl) {
     handled = false;
+  } else if (e.shiftKey && (k === "]" || k === "}")) {
+    ColdFoxPip.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "t") {
     newTab();
     $("urlbar").focus();
