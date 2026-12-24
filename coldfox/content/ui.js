@@ -410,8 +410,8 @@ function tabMenu(tab, e) {
         sleepByHand(tab, tabs[i === tabs.length - 1 ? i - 1 : i + 1]);
       }
     } },
-    { label: ColdFoxStore.isBookmarked(tab.url) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", disabled: !canBookmark(tab.url), action: () => {
-      ColdFoxStore.toggleBookmark(tab.title, tab.url);
+    { label: ColdFoxStore.isBookmarked(ColdFoxReader.pageUrl(tab.url)) ? "Remove bookmark" : "Bookmark tab", hint: "Ctrl+D", disabled: !canBookmark(ColdFoxReader.pageUrl(tab.url)), action: () => {
+      ColdFoxStore.toggleBookmark(tab.title, ColdFoxReader.pageUrl(tab.url));
       renderStar();
       renderBookmarks();
     } },
@@ -485,6 +485,7 @@ function pageMenu(browser, d) {
       { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
       { label: "Bookmark page", hint: "Ctrl+D", action: () => $("star").click() },
       { label: "Find in page", hint: "Ctrl+F", action: openFind },
+      { label: "Reader view", hint: "F9", disabled: $("reader-btn").hidden, action: () => ColdFoxReader.toggle() },
       { label: "Save page as...", hint: "Ctrl+S", action: () => ColdFoxPageTools.save() },
       { label: "Print", hint: "Ctrl+P", action: () => ColdFoxPageTools.print() },
       { label: "View page source", hint: "Ctrl+U", disabled: !web, action: viewSource },
@@ -634,6 +635,8 @@ function onKey(e) {
     selected?.browser?.goForward();
   } else if (e.altKey && !e.ctrlKey && k === "Home") {
     load(selected, getSetting("homepage"));
+  } else if (k === "F9" && !ctrl && !e.altKey && !e.shiftKey) {
+    ColdFoxReader.toggle();
   } else if (k === "F11") {
     window.fullScreen = !window.fullScreen;
   } else if (k === "F3" || (ctrl && k.toLowerCase() === "g")) {
@@ -876,6 +879,7 @@ function initUI() {
   }, { passive: false });
   setTimeout(restorePinned); // once initChrome has made this window's tabs
   installBrowserDOMWindow();
+  ColdFoxReader.init();
   try {
     ChromeUtils.registerWindowActor("ColdFoxContext", {
       parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },

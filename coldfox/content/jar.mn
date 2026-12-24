@@ -32,6 +32,8 @@ coldfox.jar:
   content/coldfox/permissions.js    (permissions.js)
   content/coldfox/downloads.js      (downloads.js)
   content/coldfox/pagetools.js      (pagetools.js)
+  content/coldfox/reader.js         (reader.js)
+  content/coldfox/reader-process.js (reader-process.js)
   content/coldfox/devtools.js       (devtools.js)
   content/coldfox/security.js       (security.js)
   content/coldfox/fullscreen.js     (fullscreen.js)

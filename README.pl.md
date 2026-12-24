@@ -15,6 +15,7 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 ## Co potrafi dziś
 
 - Pionowe karty po lewej, wygląd lodowego szkła, motywy Ciemny / Jasny / Liquid glass.
+- Widok do czytania (F9) dla artykułów: sam tekst, krój i rozmiar czcionki, jasny i ciemny (strona czytnika z samego silnika).
 - Opcjonalne usypianie kart, żeby oszczędzać pamięć, domyślnie wyłączone (około 500 MB przy 20 prawdziwych stronach aktywnych, około 180 MB gdy śpią).
 - Wbudowana blokada reklam i śledzenia, domyślnie DuckDuckGo, bez telemetrii.
 - Własna strona startowa z widżetami, prawdziwa strona Ustawień, kreator przy pierwszym uruchomieniu.

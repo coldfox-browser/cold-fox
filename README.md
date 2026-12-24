@@ -18,6 +18,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 ## What it does today
 
 - Vertical tabs on the left, ice-glass look, Dark / Light / Liquid glass themes.
+- Reader view (F9) for articles: clean text, font and size, light and dark (the engine's own reader page).
 - Optional tab sleeping to save memory, off by default (about 500 MB for 20 real sites awake, about 180 MB asleep).
 - Built-in ad and tracker blocking, DuckDuckGo by default, no telemetry.
 - Own start page with widgets, real Settings page, first-run setup wizard.

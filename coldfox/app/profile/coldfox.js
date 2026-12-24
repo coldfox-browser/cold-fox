@@ -33,6 +33,9 @@ pref("coldfox.sleep.maxAwake", 0);
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);
 
+// Reader view (F9) takes long articles too; the engine's default stops at 3000 elements.
+pref("reader.parse-node-limit", 0);
+
 // ---- Security: what Firefox turns on in its own front end, so a toolkit app has to set it ----
 // Content process sandbox at Firefox's Windows level (the engine's own floor is 6).
 pref("security.sandbox.content.level", 9);

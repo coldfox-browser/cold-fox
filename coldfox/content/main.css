@@ -89,6 +89,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 /* ---------- toolbar extras ---------- */
 #star[on] { color: var(--accent); }
+#reader-btn[on] { color: var(--accent); }
+#reader-btn[hidden] { display: none; }
+#reader-btn .pico { font-size: 16px; }
 
 /* ---------- padlock and load errors ---------- */
 #toolbar #sitesec { width: auto; min-width: 32px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 13px; white-space: nowrap; color: var(--muted); }
