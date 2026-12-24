@@ -22,7 +22,10 @@ function load(prefs = {}) {
     URLSearchParams,
     window: { addEventListener() {} },
     Components: { isSuccessCode: status => status === 0 },
-    Ci: { nsIContentPolicy: { TYPE_DOCUMENT: 6 } },
+    Ci: {
+      nsIContentPolicy: { TYPE_DOCUMENT: 6 },
+      nsILoadInfo: { HTTPS_ONLY_UNINITIALIZED: 1, HTTPS_ONLY_UPGRADED_LISTENER_REGISTERED: 4, HTTPS_ONLY_EXEMPT: 8 },
+    },
     Services: {
       prefs: {
         getBoolPref: (name, def) => (name in prefs ? prefs[name] : def),
@@ -59,8 +62,8 @@ function page(url, { doc = url, principal } = {}) {
 }
 
 // A secure connection that failed: asked for as `asked`, tried as `tried`.
-const failed = (asked, tried) => ({
-  loadInfo: { externalContentPolicyType: 6, browsingContextID: 7 },
+const failed = (asked, tried, httpsOnlyStatus = asked.startsWith("http:") ? 4 : 1) => ({
+  loadInfo: { externalContentPolicyType: 6, browsingContextID: 7, httpsOnlyStatus },
   status: 0x805a2fe7,
   URI: uri(tried),
   originalURI: uri(asked),
@@ -84,6 +87,17 @@ test("an address asked for as https has no way past, HTTPS-Only or not", () => {
     tabs.push(t);
     security.pageArrived(failed("https://bad.example/", "https://bad.example/"));
     assert.equal(security.problem(t).title, "Secure connection failed");
+  }
+});
+
+test("an http address the engine did not upgrade still says why the secure one failed", () => {
+  // 1: your own network is never upgraded; 8: a site allowed over plain http
+  for (const status of [1, 8]) {
+    const { security, tabs } = load({ "dom.security.https_only_mode": true });
+    const t = page("https://bad.example/");
+    tabs.push(t);
+    security.pageArrived(failed("http://router.example/", "https://bad.example/", status));
+    assert.equal(security.problem(t)?.title, "Secure connection failed");
   }
 });
 
