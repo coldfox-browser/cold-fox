@@ -137,6 +137,31 @@ const Prefs = {
     return box;
   },
 
+  // One box per installed dictionary. The last ticked one cannot be unticked.
+  languageList() {
+    let box = el("div", { class: "pradios" });
+    const draw = () => {
+      let installed = SpellCheck.installed();
+      let setting = Services.prefs.getStringPref("coldfox.spell.languages", "");
+      let active = activeDictionaries(installed, setting);
+      box.replaceChildren(...installed.map(code => {
+        let input = el("input", { type: "checkbox" });
+        input.checked = active.includes(code);
+        input.disabled = active.length === 1 && active[0] === code;
+        input.addEventListener("change", () => {
+          Services.prefs.setStringPref("coldfox.spell.languages", toggledLanguages(installed, setting, code));
+          draw();
+        });
+        return el("label", {}, input, el("span", {}, el("b", { text: SpellCheck.name(code) })));
+      }));
+      if (!installed.length) {
+        box.append(el("span", { class: "pstatus", text: "No dictionaries found." }));
+      }
+    };
+    draw();
+    return box;
+  },
+
   button(label, onClick, cls = "") {
     let b = el("button", { class: "pbtn " + cls, type: "button", text: label });
     b.addEventListener("click", onClick);
@@ -202,6 +227,18 @@ const Prefs = {
               defStatus.textContent = "Could not register Cold Fox: " + e.message;
             }
           }, "primary"), defStatus))),
+      this.section("Spelling",
+        this.row("Check spelling", "Underlines misspelled words in text boxes. Right-click one for suggestions.",
+          this.toggle(() => Services.prefs.getIntPref("layout.spellcheckDefault", 1), v => Services.prefs.setIntPref("layout.spellcheckDefault", v ? 1 : 0))),
+        this.row("Languages", "A word is accepted if any ticked language knows it.", this.languageList(), true),
+        this.row("Add a language", "Put the two files of a Hunspell dictionary (for Polish: pl.aff and pl.dic) in this folder, then restart Cold Fox. Without a Polish dictionary, text that reads as Polish is not underlined.",
+          this.button("Open folder", () => {
+            let dir = SpellCheck.userFolder;
+            if (!dir.exists()) {
+              dir.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
+            }
+            dir.launch();
+          }))),
       this.section("About",
         this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", el("span", { class: "pstatus", text: "Version " + Services.appinfo.version }))),
     ];

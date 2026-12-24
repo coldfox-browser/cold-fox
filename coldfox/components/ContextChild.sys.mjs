@@ -6,14 +6,23 @@ const COMMANDS = { cmd_copy: "copy", cmd_cut: "cut", cmd_paste: "paste", cmd_sel
 // The ones a text field's menu greys out when there is nothing for them to do.
 const EDIT_COMMANDS = ["cmd_undo", "cmd_redo", "cmd_cut", "cmd_copy", "cmd_paste", "cmd_delete"];
 
-// Runs inside the page: describes what was right-clicked.
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  InlineSpellChecker: "resource://gre/modules/InlineSpellChecker.sys.mjs",
+});
+ChromeUtils.defineLazyGetter(lazy, "Spell", () => ChromeUtils.importESModule("resource:///modules/SpellCheck.sys.mjs"));
+
+// Runs inside the page: describes what was right-clicked, and looks after spell checking.
 export class ColdFoxContextChild extends JSWindowActorChild {
   // Fields the user typed into or changed, so a tab holding them is not put to sleep.
   touched = new Set();
 
   handleEvent(event) {
-    if (event.type === "input") {
-      this.touched.add(event.composedTarget);
+    if (event.type === "input" || event.type === "focusin") {
+      if (event.type === "input") {
+        this.touched.add(event.composedTarget);
+      }
+      this.queueSpelling(event.composedTarget, event.type === "input" ? 250 : 0);
       return;
     }
     // Middle click, or Ctrl / Shift + click, on a link opens it in a new tab.
@@ -48,7 +57,7 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     this.target = t;
     this.element = media || img;
     let editable = !!(t.isContentEditable || tag === "textarea" || (tag === "input" && !/^(button|checkbox|radio|submit|reset|image|range|color|file)$/.test(t.type)));
-    this.sendAsyncMessage("menu", {
+    let info = {
       frame: this.browsingContext.id,
       screenX: event.screenX,
       screenY: event.screenY,
@@ -66,7 +75,122 @@ export class ColdFoxContextChild extends JSWindowActorChild {
         loop: media.loop,
       },
       can: editable ? Object.fromEntries(EDIT_COMMANDS.map(c => [c, this.docShell.isCommandEnabled(c)])) : null,
-    });
+    };
+    let spelling = editable && this.spellingAt(t, event);
+    if (spelling) {
+      spelling.then(found => this.sendAsyncMessage("menu", { ...info, spelling: found }));
+    } else {
+      this.sendAsyncMessage("menu", info);
+    }
+  }
+
+  // The editor behind a field whose spelling can be checked, or null.
+  editorFor(field) {
+    try {
+      if (!field?.isConnected || !field.spellcheck) {
+        return null;
+      }
+      if (field.localName === "textarea" || field.localName === "input") {
+        return field.type === "password" || field.readOnly ? null : field.editor;
+      }
+      let win = this.contentWindow;
+      return field.isContentEditable ? win.docShell.editingSession.getEditorForWindow(win) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Typing does not push the check back: a fast typist gets it too.
+  queueSpelling(field, delay) {
+    this.spellField = field;
+    if (!this.spellQueued) {
+      this.spellQueued = true;
+      this.contentWindow?.setTimeout(() => {
+        this.spellQueued = false;
+        this.tendSpelling(this.spellField).catch(Cu.reportError);
+      }, delay);
+    }
+  }
+
+  // Turns checking on or off for this field, and gives it the chosen languages.
+  async tendSpelling(field, tries = 0) {
+    // In an editable page area the whole of it says which language is being written.
+    while (field?.isContentEditable && field.parentElement?.isContentEditable) {
+      field = field.parentElement;
+    }
+    let editor = this.manager && this.editorFor(field);
+    if (!editor) {
+      return;
+    }
+    // Asked of the browser: a page process is not shown string prefs the person has set.
+    let languages = await this.sendQuery("spelling");
+    if (!languages.length || !field.isConnected) {
+      return;
+    }
+    let { PREF_LEVEL, PREF_POLISH_USER } = lazy.Spell;
+    let wanted = !!Services.prefs.getIntPref(PREF_LEVEL, 1) && (lazy.Spell.hasPolish(languages) || lazy.Spell.shouldCheck({
+      text: field.value ?? field.innerText,
+      pageLang: field.closest("[lang]")?.getAttribute("lang"),
+      polishUser: Services.prefs.getBoolPref(PREF_POLISH_USER, false),
+    }));
+    // Only fields the page lets be checked get this far (see editorFor), so forcing the
+    // engine on never overrules a page's spellcheck="false".
+    if (!wanted) {
+      editor.setSpellcheckUserOverride(false);
+      return;
+    }
+    if (!editor.getInlineSpellChecker(false)?.enableRealTimeSpell) {
+      editor.setSpellcheckUserOverride(true);
+    }
+    let inline = editor.getInlineSpellChecker(true);
+    if (!inline) {
+      return;
+    }
+    let checker = inline.spellChecker;
+    if (!checker || inline.spellCheckPending) {
+      // still starting up
+      if (tries < 20) {
+        this.contentWindow.setTimeout(() => this.tendSpelling(field, tries + 1).catch(Cu.reportError), 200);
+      }
+      return;
+    }
+    let current = checker.getCurrentDictionaries();
+    if (current.length !== languages.length || !languages.every(code => current.includes(code))) {
+      await checker.setCurrentDictionaries(languages);
+      inline.spellCheckRange(null);
+    }
+  }
+
+  // What the menu needs about spelling: the wrong word under the pointer and what it
+  // could have been. null in fields that are never checked.
+  spellingAt(field, event) {
+    this.spell = null;
+    let editor = this.editorFor(field);
+    if (!editor) {
+      return null;
+    }
+    let word = "";
+    try {
+      this.spell = new lazy.InlineSpellChecker(editor);
+      // the event is only good until this handler returns
+      this.spell.initFromEvent(event.rangeParent, event.rangeOffset);
+      if (this.spell.overMisspelling) {
+        word = this.spell.mMisspelling;
+      }
+    } catch (e) {
+      Cu.reportError(e);
+    }
+    return (async () => {
+      let suggestions = [];
+      if (word) {
+        try {
+          suggestions = await this.spell.mInlineSpellChecker.spellChecker.suggest(word, 5);
+        } catch (e) {
+          Cu.reportError(e);
+        }
+      }
+      return { word, suggestions };
+    })();
   }
 
   // Does this field still hold something the user put there?
@@ -100,6 +224,22 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     }
     if (name === "scroll") {
       this.contentWindow.scrollTo({ left: data[0], top: data[1], behavior: "instant" });
+      return undefined;
+    }
+    if (name === "spell") {
+      if (data.replace !== undefined) {
+        this.spell?.replaceMisspelling(data.replace);
+      } else {
+        // a word was learned or a choice changed
+        this.tendSpelling(this.target)
+          .then(() => {
+            let inline = this.editorFor(this.target)?.getInlineSpellChecker(false);
+            if (inline?.spellChecker) {
+              inline.spellCheckRange(null);
+            }
+          })
+          .catch(Cu.reportError);
+      }
       return undefined;
     }
     if (name === "cmd" && COMMANDS[data]) {

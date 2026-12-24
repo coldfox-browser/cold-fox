@@ -227,6 +227,7 @@ function clearBrowsingData() {
   const { FormHistory } = ChromeUtils.importESModule("resource://gre/modules/FormHistory.sys.mjs");
   FormHistory.update({ op: "remove" }).catch(console.error); // what was typed into forms
   ColdFoxStore.clearHistory();
+  SpellCheck.forgetSites();
   showToast("Browsing data cleared");
 }
 
@@ -482,7 +483,8 @@ function pageMenu(browser, d) {
     items.push(...mediaItems(browser, d, cmd), { sep: true });
   }
   if (d.editable) {
-    items.push(...textItems(d, cmd), { sep: true });
+    let spell = d.spelling ? spellingItems(browser, d) : { suggestions: [], options: [] };
+    items.push(...spell.suggestions, ...textItems(d, cmd), { sep: true }, ...spell.options);
   } else if (d.selection) {
     let short = d.selection.length > 28 ? d.selection.slice(0, 28) + "..." : d.selection;
     items.push(
@@ -580,6 +582,46 @@ function textItems(d, cmd) {
     { sep: true },
     { label: "Select all", hint: "Ctrl+A", action: () => cmd("cmd_selectAll") },
   ];
+}
+
+// For a checked field: what goes above the editing commands, and what goes below them.
+function spellingItems(browser, d) {
+  let send = data => clickedFrame(browser, d)?.getActor("ColdFoxContext").sendAsyncMessage("spell", data);
+  let { word, suggestions } = d.spelling;
+  let above = [];
+  if (word) {
+    above = suggestions.length
+      ? suggestions.map(s => ({ label: String(s), action: () => send({ replace: String(s) }) }))
+      : [{ label: "No suggestions", disabled: true }];
+    above.push({ label: "Add to dictionary", action: () => {
+      SpellCheck.addWord(word);
+      send({});
+    } }, { sep: true });
+  }
+  let installed = SpellCheck.installed();
+  if (!installed.length) {
+    return { suggestions: [], options: [] };
+  }
+  let on = !!Services.prefs.getIntPref("layout.spellcheckDefault", 1);
+  let setting = Services.prefs.getStringPref("coldfox.spell.languages", "");
+  let active = activeDictionaries(installed, setting);
+  let options = [{ label: "Check spelling", hint: on ? "on" : "off", action: () => {
+    Services.prefs.setIntPref("layout.spellcheckDefault", on ? 0 : 1);
+    send({});
+  } }];
+  if (on && installed.length > 1) {
+    options.push(...installed.map(code => ({
+      label: "Check in " + SpellCheck.name(code),
+      hint: active.includes(code) ? "on" : "",
+      disabled: active.length === 1 && active[0] === code,
+      action: () => {
+        Services.prefs.setStringPref("coldfox.spell.languages", toggledLanguages(installed, setting, code));
+        send({});
+      },
+    })));
+  }
+  options.push({ sep: true });
+  return { suggestions: above, options };
 }
 
 // The new window gets the link and the clicked frame's principal as its second argument.
@@ -839,6 +881,11 @@ function initTabDrag() {
 
 // ---------- wiring ----------
 function initUI() {
+  try {
+    SpellCheck.start();
+  } catch (e) {
+    console.error(e);
+  }
   initTabDrag();
   initBookmarks();
   window.addEventListener("keydown", onKey, true);
@@ -899,7 +946,7 @@ function initUI() {
   try {
     ChromeUtils.registerWindowActor("ColdFoxContext", {
       parent: { esModuleURI: "resource:///modules/ContextParent.sys.mjs" },
-      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, input: { capture: true }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
+      child: { esModuleURI: "resource:///modules/ContextChild.sys.mjs", events: { contextmenu: {}, focusin: {}, click: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") }, input: { capture: true }, auxclick: { wantUntrusted: Services.env.exists("COLDFOX_AUTOTEST") } } },
       allFrames: true,
       remoteTypes: ["web", "file"], // "file": pages opened from disk have a right-click menu too
       safeForUntrustedWebProcess: true,

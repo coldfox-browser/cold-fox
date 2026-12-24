@@ -20,6 +20,8 @@ const { SearchService } = ChromeUtils.importESModule(
 
 const { AdBlock } = ChromeUtils.importESModule("resource:///modules/AdBlock.sys.mjs");
 
+const { SpellCheck, activeDictionaries, toggledLanguages } = ChromeUtils.importESModule("resource:///modules/SpellCheck.sys.mjs");
+
 const { ExtManager } = ChromeUtils.importESModule("resource:///modules/ExtManager.sys.mjs");
 const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
 const { ExtBridge } = ChromeUtils.importESModule("resource:///modules/ExtBridge.sys.mjs");
