@@ -39,13 +39,14 @@ test("domains open over https, in any alphabet", async () => {
 });
 
 test("full addresses are left as typed", async () => {
-  for (let text of ["http://example.com", "about:config", "file:///C:/x.html", "data:text/plain,hi"]) {
+  for (let text of ["http://example.com", "about:config", "file:///C:/x.html", "data:text/plain,hi",
+    "blob:https://example.com/6c1d0f0e-1111-2222-3333-444455556666", "blob:null/6c1d0f0e"]) {
     assert.equal(await open(text), text);
   }
 });
 
 test("everything else is a search, and nothing for empty text", async () => {
-  for (let text of ["how to tie a tie", "3.14", "192.168.1", "999.1.1.1", "and/or", "fox", "e.g.", "what is example.com"]) {
+  for (let text of ["how to tie a tie", "3.14", "192.168.1", "999.1.1.1", "and/or", "fox", "e.g.", "what is example.com", "blob: the movie", "blob:"]) {
     assert.ok(searched(await open(text)), text + " -> " + (await open(text)));
   }
   assert.equal(await open("   "), null);

@@ -107,8 +107,13 @@ export const SafeFile = {
     await put(path);
   },
 
-  // The copies put aside hold what the file held.
+  // The copies put aside hold what the file held. What the file holds now is not put
+  // aside afterwards either: the next write goes over it without a look.
   async removeCopies(path) {
+    // a first write that is under way may be making a copy: that one has to go too
+    await jobs.get(path)?.catch(() => {}); // its own caller reports the failure
+    unread.delete(path);
+    known.add(path);
     let name = PathUtils.filename(path);
     for (let file of await IOUtils.getChildren(PathUtils.profileDir)) {
       let other = PathUtils.filename(file);

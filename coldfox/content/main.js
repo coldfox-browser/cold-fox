@@ -85,7 +85,8 @@ async function resolveInput(text) {
   if (!text) {
     return null;
   }
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|file|view-source):/i.test(text)) {
+  // "blob:https://..." has no "//" after its own scheme. It never holds a space.
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || /^(about|data|file|view-source):/i.test(text) || /^blob:\S+$/i.test(text)) {
     return text;
   }
   if (!/\s/.test(text)) {
