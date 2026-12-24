@@ -92,6 +92,7 @@ function openTabSearch() {
   leaveFullScreen();
   closeMenu();
   $("bookmarks").hidden = true;
+  closeHistory();
   $("suggest").hidden = true;
   $("tabsearch").hidden = false;
   $("ts-input").value = "";

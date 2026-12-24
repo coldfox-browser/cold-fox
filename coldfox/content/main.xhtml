@@ -35,6 +35,7 @@
   <script src="chrome://coldfox/content/formpopup.js" defer="defer"></script>
   <script src="chrome://coldfox/content/prefs.js" defer="defer"></script>
   <script src="chrome://coldfox/content/bookmarks.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/history.js" defer="defer"></script>
   <script src="chrome://coldfox/content/tabsearch.js" defer="defer"></script>
   <script src="chrome://coldfox/content/zoom.js" defer="defer"></script>
   <script src="chrome://coldfox/content/ui.js" defer="defer"></script>
@@ -89,8 +90,15 @@
         <div id="ts-list" role="listbox" aria-label="Tabs"></div>
       </div>
       <div id="bookmarks" role="dialog" aria-labelledby="bm-title" hidden="hidden">
-        <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
+        <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-history" type="button" class="action" title="History (Ctrl+H)">History</button><button id="bm-new-folder" type="button" class="action">New folder</button></div>
         <div id="bookmarks-list"></div>
+      </div>
+      <div id="hist" role="dialog" aria-labelledby="hist-title" hidden="hidden">
+        <div class="bm-head"><h2 id="hist-title">History</h2><button id="hist-delete" type="button" class="action" aria-haspopup="menu">Delete...</button><button id="hist-close" type="button" class="action" title="Close (Esc)" aria-label="Close history (Esc)">&#215;</button></div>
+        <input id="hist-search" class="field" type="text" spellcheck="false" placeholder="Search history" aria-label="Search history" aria-describedby="hist-keys"/>
+        <p id="hist-keys" class="sr-only">Arrow keys move between pages. Enter opens, Ctrl+Enter opens in a new tab, Delete removes, and the menu key offers more.</p>
+        <div id="hist-status" class="status" role="status"></div>
+        <div id="hist-list"></div>
       </div>
       <div id="home" role="region" aria-label="New tab page" hidden="hidden"></div>
       <div id="prefs" hidden="hidden"></div>

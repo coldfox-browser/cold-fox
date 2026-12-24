@@ -16,8 +16,7 @@ let bmDragged = false; // the click that ends a drag must not open anything
 
 function renderBookmarks() {
   let box = $("bookmarks-list");
-  // The history list borrows the same panel.
-  if (!box || $("bookmarks").dataset.kind === "history") {
+  if (!box) {
     return;
   }
   let groups = new Map(ColdFoxStore.folderNames().map(name => [name, []]));
@@ -233,7 +232,7 @@ function bookmarkMenu(b, e) {
 function bookmarkDrop(drag, x, y) {
   let panel = $("bookmarks");
   let box = panel.getBoundingClientRect();
-  if (panel.hidden || panel.dataset.kind === "history" || x < box.left || x > box.right || y < box.top || y > box.bottom) {
+  if (panel.hidden || x < box.left || x > box.right || y < box.top || y > box.bottom) {
     return null;
   }
   let list = $("bookmarks-list");
@@ -274,6 +273,11 @@ function bookmarkDrop(drag, x, y) {
 
 function initBookmarks() {
   $("bm-new-folder").addEventListener("click", () => editFolderName(""));
+  // History has no button of its own in the toolbar.
+  $("bm-history").addEventListener("click", () => {
+    toggleHistory();
+    $("hist-search").focus();
+  });
   let drag = null;
   let marked = null;
   const mark = target => {
@@ -290,7 +294,7 @@ function initBookmarks() {
   $("bookmarks").addEventListener("mousedown", e => {
     let row = e.target.closest(".row");
     bmDragged = false;
-    if (e.button !== 0 || !row || $("bookmarks").dataset.kind === "history" || e.target.closest("button")) {
+    if (e.button !== 0 || !row || e.target.closest("button")) {
       return;
     }
     let { url, folder } = row.dataset;

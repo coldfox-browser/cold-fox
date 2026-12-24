@@ -339,51 +339,16 @@ function clearBrowsingData() {
   showToast("Browsing data cleared");
 }
 
-// ---------- history panel ----------
-function toggleHistory() {
-  leaveFullScreen();
-  let box = $("bookmarks");
-  let showing = !box.hidden && box.dataset.kind === "history";
-  if (showing) {
-    globalThis.ColdFoxA11y?.closing(box);
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  box.dataset.kind = "history";
-  box.querySelector("h2").textContent = "History";
-  let list = $("bookmarks-list");
-  let rows = ColdFoxStore.history.slice(0, 200).map(h => {
-    let title = el("span", { class: "t", role: "link", tabindex: "0", "data-press": "", "aria-description": h.url, text: h.title || h.url });
-    let row = el("div", { class: "row" }, title, el("span", { class: "u", text: h.url }));
-    row.addEventListener("click", () => {
-      if (selected) {
-        wake(selected);
-        load(selected, h.url);
-      }
-      let focused = box.contains(document.activeElement);
-      box.hidden = true;
-      if (focused) {
-        selected?.browser?.focus();
-      }
-    });
-    return row;
-  });
-  list.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty", text: "Nothing here yet." })]));
-  globalThis.ColdFoxA11y?.opened(box, list.querySelector("[data-press]"));
-}
-
 function toggleBookmarksPanel() {
   leaveFullScreen();
+  closeHistory();
   let box = $("bookmarks");
-  let showing = !box.hidden && box.dataset.kind !== "history";
+  let showing = !box.hidden;
   if (showing) {
     globalThis.ColdFoxA11y?.closing(box);
   }
   box.hidden = showing;
   if (!showing) {
-    box.dataset.kind = "bookmarks";
-    box.querySelector("h2").textContent = "Bookmarks";
     renderBookmarks();
     globalThis.ColdFoxA11y?.opened(box, box.querySelector("[data-press]"));
   }
@@ -881,6 +846,8 @@ function onKey(e) {
       handled = false; // the folder name field cancels itself
     } else if (!$("findbar").hidden) {
       closeFind();
+    } else if (!$("hist").hidden) {
+      closeHistory();
     } else if (!$("bookmarks").hidden) {
       globalThis.ColdFoxA11y?.closing($("bookmarks"));
       $("bookmarks").hidden = true;

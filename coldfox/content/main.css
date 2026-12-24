@@ -116,14 +116,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #loaderror[cert] h1 { color: var(--danger); }
 .le-url, .le-code { color: var(--muted); font-size: calc(12.5px * var(--ts)); overflow-wrap: anywhere; }
 #main { position: relative; }
-#suggest, #bookmarks, #tabsearch { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+#suggest, #bookmarks, #hist, #tabsearch { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0,0,0,.28); overflow: hidden; }
 #suggest { top: 50px; left: 150px; right: 190px; }
 #bookmarks { top: 50px; right: 10px; width: 380px; max-height: 70%; overflow-y: auto; padding: 10px; }
-#bookmarks[hidden], #suggest[hidden], #tabsearch[hidden] { display: none; }
-#bookmarks h2 { margin: 2px 6px 8px; font-size: calc(15px * var(--ts)); }
-#suggest .row, #bookmarks .row, #tabsearch .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: default; border-radius: 8px; }
-#suggest .row:hover, #suggest .row[selected], #bookmarks .row:hover, #tabsearch .row:hover, #tabsearch .row[selected] { background: var(--hover); }
+#bookmarks[hidden], #suggest[hidden], #hist[hidden], #tabsearch[hidden] { display: none; }
+#bookmarks h2, #hist h2 { margin: 2px 6px 8px; font-size: calc(15px * var(--ts)); }
+#suggest .row, #bookmarks .row, #hist .row, #tabsearch .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: default; border-radius: 8px; }
+#suggest .row:hover, #suggest .row[selected], #bookmarks .row:hover, #hist .row:hover, #hist .row:focus-within, #tabsearch .row:hover, #tabsearch .row[selected] { background: var(--hover); }
 .row .t { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: calc(12px * var(--ts)); }
 .row .k { color: var(--accent); width: 14px; }
@@ -142,7 +142,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 .bm-head { display: flex; align-items: center; gap: 8px; }
 .bm-head h2 { flex: 1; }
 .bm-head .action { margin: 0 0 8px; padding: 5px 12px; font-size: calc(13px * var(--ts)); }
-#bookmarks[data-kind="history"] #bm-new-folder { display: none; }
 #bookmarks .row { user-select: none; }
 #bookmarks .bm-group > .row:not(.folder), .bm-group > .bm-hint { padding-left: 36px; }
 #bookmarks .folder .t { max-width: 60%; }
@@ -154,6 +153,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #bookmarks [data-drop="before"] { box-shadow: 0 -2px 0 var(--accent); }
 #bookmarks [data-drop="after"] { box-shadow: 0 2px 0 var(--accent); }
 #bookmarks [data-drop="into"] { background: var(--hover); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* ---------- history (Ctrl+H) ---------- */
+#hist { top: 50px; right: 10px; width: 600px; max-width: calc(100% - 20px); max-height: calc(100% - 70px); display: flex; flex-direction: column; padding: 10px; }
+#hist-search { flex: none; margin: 0; height: 34px; }
+#hist .status { flex: none; margin: 4px 6px 0; min-height: 0; }
+#hist-list { min-height: 0; overflow-y: auto; }
+#hist-list .group { margin: 12px 12px 4px; font-weight: 600; }
+#hist .row { user-select: none; }
+#hist .when { flex: none; color: var(--muted); font-size: calc(12px * var(--ts)); }
+#hist .row .x { flex: none; padding: 0; opacity: 0; }
+#hist .row:hover .x, #hist .row:focus-within .x { opacity: 1; }
+.hs-more { display: block; margin: 8px auto 2px; }
 
 /* ---------- settings controls ---------- */
 .group { margin: 16px 0 8px; font-size: calc(12px * var(--ts)); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -317,10 +328,10 @@ button:active:not(:disabled) { transform: scale(.94); }
 @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #ctxmenu { animation: popIn .12s var(--ease); transform-origin: top left; }
-#suggest, #bookmarks { animation: popIn .16s var(--ease); }
+#suggest, #bookmarks, #hist { animation: popIn .16s var(--ease); }
 #findbar { animation: slideIn .18s var(--ease); }
 #toast { animation: toastIn .2s var(--ease); }
-#suggest .row, #bookmarks .row, #ctxmenu .item { transition: background-color .1s; }
+#suggest .row, #bookmarks .row, #hist .row, #ctxmenu .item { transition: background-color .1s; }
 
 @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes cardOut { to { opacity: 0; transform: translateY(-10px) scale(1.03); } }
@@ -410,7 +421,7 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 }
 :root[data-theme="glass"] #sidebar { background: transparent; }
 :root[data-theme="glass"] #main, :root[data-theme="glass"] #setup-card, :root[data-theme="glass"] #ctxmenu, :root[data-theme="glass"] #suggest,
-:root[data-theme="glass"] #bookmarks, :root[data-theme="glass"] #findbar, :root[data-theme="glass"] #toast, :root[data-theme="glass"] .card, :root[data-theme="glass"] #tabsearch {
+:root[data-theme="glass"] #bookmarks, :root[data-theme="glass"] #hist, :root[data-theme="glass"] #findbar, :root[data-theme="glass"] #toast, :root[data-theme="glass"] .card, :root[data-theme="glass"] #tabsearch {
   background: var(--panel);
   -moz-backdrop-filter: blur(14px) saturate(170%);
   backdrop-filter: blur(14px) saturate(170%);
@@ -420,7 +431,7 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 :root[data-theme="glass"] #main { border-radius: 26px 0 0 0; }
 :root[data-theme="glass"] #formpopup { background: linear-gradient(var(--panel), var(--panel)), var(--bg); border-radius: 18px; } /* solid: it lies over any page */
 :root[data-theme="glass"] #setup-card { border-radius: 30px; background: var(--panel); }
-:root[data-theme="glass"] #ctxmenu, :root[data-theme="glass"] #suggest, :root[data-theme="glass"] #bookmarks, :root[data-theme="glass"] #findbar, :root[data-theme="glass"] #tabsearch { border-radius: 20px; }
+:root[data-theme="glass"] #ctxmenu, :root[data-theme="glass"] #suggest, :root[data-theme="glass"] #bookmarks, :root[data-theme="glass"] #hist, :root[data-theme="glass"] #findbar, :root[data-theme="glass"] #tabsearch { border-radius: 20px; }
 :root[data-theme="glass"] #setup { background: rgba(255, 255, 255, .12); -moz-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 :root[data-theme="glass"] #setup[data-mode="setup"] { background: transparent; }
 :root[data-theme="glass"] #toolbar { border-bottom-color: transparent; }
