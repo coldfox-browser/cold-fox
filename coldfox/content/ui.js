@@ -142,7 +142,7 @@ async function restorePinned() {
   let elsewhere = (ExtBridge.restoreQueue || []).flat().map(t => t.url);
   let saved = await ExtBridge.pinnedSaved;
   for (let p of Array.isArray(saved) ? saved : []) {
-    if (p.done || typeof p.url !== "string") {
+    if (typeof p?.url !== "string" || p.done) {
       continue;
     }
     let tab = tabs.find(t => !t.pinned && t.url === p.url);

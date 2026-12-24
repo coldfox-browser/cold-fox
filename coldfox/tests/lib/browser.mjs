@@ -55,7 +55,7 @@ class Clock {
       next.fn();
       await settle();
     }
-    this.now = end;
+    this.now = Math.max(this.now, end);
   }
 }
 
@@ -149,6 +149,7 @@ export class App {
   bookmarks = new Set();
   extBridgePromise = null;
   opening = [];
+  loading = 0; // windows asked for whose page is not there yet
 
   constructor({ files = {}, prefs = {} } = {}) {
     for (let [name, value] of Object.entries(files)) {
@@ -206,7 +207,10 @@ export class App {
   // Waits until windows asked for by scripts are there too.
   async settle() {
     await this.clock.tick(0);
-    while (this.opening.length) {
+    while (this.opening.length || this.loading) {
+      if (this.loading) {
+        await this.clock.tick(50);
+      }
       await Promise.all(this.opening.splice(0));
       await this.clock.tick(0);
     }
@@ -417,8 +421,15 @@ class Window {
           getMostRecentWindow: type => app.windows.findLast(w => w.type === type)?.context.window || null,
         },
         ww: {
-          // A window the scripts ask for, such as the other windows of a session.
-          openWindow: () => void app.opening.push(app.open()),
+          // A window the scripts ask for, such as the other windows of a session. As in
+          // the browser, it is there a moment later, after timers already due.
+          openWindow: () => {
+            app.loading++;
+            app.clock.add(null, () => {
+              app.loading--;
+              app.opening.push(app.open());
+            }, 50);
+          },
         },
         scriptSecurityManager: { getSystemPrincipal: () => ({ system: true }) },
         io: { newURI: url => {
