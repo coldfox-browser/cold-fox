@@ -24,7 +24,7 @@ const MANIFEST: &str = "coldfox-files.lst";
 /// Its first line. A file without it is somebody else's and is never read as a list.
 const MANIFEST_HEADER: &str = "Cold Fox setup file list v1";
 /// What still has to run once the uninstaller is closed, see `clean_up`.
-static CLEANUP: OnceLock<String> = OnceLock::new();
+static CLEANUP: OnceLock<(PathBuf, bool)> = OnceLock::new();
 
 #[derive(Clone)]
 pub struct Options {
@@ -35,7 +35,9 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { dir: default_dir(), desktop_shortcut: true, launch: true }
+        // An update goes where Cold Fox already is, not into a second copy in the default folder.
+        let installed = registered_install().filter(|exe| exe.is_file()).and_then(|exe| exe.parent().map(Path::to_path_buf));
+        Self { dir: installed.unwrap_or_else(default_dir), desktop_shortcut: true, launch: true }
     }
 }
 
@@ -95,7 +97,8 @@ fn payload_range() -> Option<(u64, u64)> {
         return None;
     }
     let off = u64::from_le_bytes(foot[..8].try_into().ok()?);
-    Some((off, total - 16 - off))
+    // None for a footer that points past the file, not a crash.
+    Some((off, (total - 16).checked_sub(off)?))
 }
 
 fn open_zip() -> Result<zip::ZipArchive<Slice>, String> {
@@ -176,18 +179,34 @@ fn make_lnk(target: &Path, dir: &Path, lnk: &Path) -> Result<(), String> {
     sl.create_lnk(lnk).map_err(|e| format!("Shortcut: {e:?}"))
 }
 
-fn create_with_retry(path: &Path) -> Result<File, String> {
+/// Renames a file, giving whatever still holds it (a closing browser, a virus scanner) a moment.
+fn move_file(from: &Path, to: &Path) -> Result<(), String> {
     let mut last = String::new();
     for _ in 0..8 {
-        match File::create(path) {
-            Ok(f) => return Ok(f),
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
             Err(e) => {
                 last = e.to_string();
                 sleep(Duration::from_millis(300));
             }
         }
     }
-    Err(format!("Could not write {}: {last}", path.display()))
+    Err(format!("Could not write {}: {last}", to.display()))
+}
+
+/// Writes `path` next to itself first, so a full disk leaves the old file whole, not cut off.
+fn replace_file(path: &Path, content: &mut impl Read) -> Result<(), String> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".setup-tmp");
+    let tmp = PathBuf::from(tmp);
+    let written = File::create(&tmp)
+        .and_then(|mut f| io::copy(content, &mut f))
+        .map_err(|e| format!("Could not write {}: {e}", path.display()))
+        .and_then(|_| move_file(&tmp, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
 }
 
 // ---------- what setup put where ----------
@@ -212,7 +231,7 @@ fn write_manifest(dir: &Path, written: &[PathBuf]) -> Result<(), String> {
     all.extend(written.iter().cloned());
     let mut text = format!("{MANIFEST_HEADER}\n");
     text.extend(all.iter().map(|p| format!("{}\n", p.display())));
-    fs::write(dir.join(MANIFEST), text).map_err(|e| format!("Could not write the file list: {e}"))
+    replace_file(&dir.join(MANIFEST), &mut text.as_bytes())
 }
 
 /// Whether `rel`, or a folder on the way to it, is a junction or a link to somewhere else.
@@ -226,6 +245,7 @@ fn through_link(dir: &Path, rel: &Path) -> bool {
 /// stays: people can pick a folder that already holds their own things. Nothing behind a
 /// junction is touched.
 fn remove_installed(dir: &Path) {
+    remove_work_folders(dir);
     let listed = read_manifest(dir);
     let ours = listed.is_some();
     let mut files = listed.unwrap_or_default();
@@ -253,10 +273,49 @@ fn remove_installed(dir: &Path) {
     }
 }
 
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    norm(a) == norm(b)
+}
+
 /// The default folder belongs to Cold Fox alone, so it can go as a whole.
 fn is_own_folder(dir: &Path, default: &Path) -> bool {
-    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
-    norm(dir) == norm(default)
+    same_folder(dir, default)
+}
+
+/// Whether something in the registry that starts `registered` is this install's to remove:
+/// it is not when it starts another copy of Cold Fox that is still there.
+fn concerns_this_install(registered: Option<&Path>, dir: &Path) -> bool {
+    registered.is_none_or(|exe| !exe.is_file() || exe.parent().is_some_and(|folder| same_folder(folder, dir)))
+}
+
+/// The program in a command line like `"C:\x\coldfox.exe" -osint -url "%1"`.
+fn program_of(command: &str) -> Option<PathBuf> {
+    command.strip_prefix('"')?.split_once('"').map(|(program, _)| PathBuf::from(program))
+}
+
+/// The browser Windows has on record as installed.
+fn registered_install() -> Option<PathBuf> {
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(UNINSTALL_KEY).ok()?;
+    let dir: String = key.get_value("InstallLocation").ok()?;
+    Some(PathBuf::from(dir).join("coldfox.exe"))
+}
+
+/// What "make Cold Fox my default browser" registered, see coldfox/content/defaultbrowser.js.
+fn registered_default() -> Option<PathBuf> {
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Classes\ColdFoxURL\shell\open\command").ok()?;
+    program_of(&key.get_value::<String, _>("").ok()?)
+}
+
+/// The profile and cache folders under `bases`. A base that is not a full path is skipped:
+/// an empty APPDATA must not mean "the folder Cold Fox in whatever folder this is".
+fn data_folders(bases: impl IntoIterator<Item = Option<std::ffi::OsString>>) -> Vec<PathBuf> {
+    bases.into_iter().flatten().map(PathBuf::from).filter(|p| p.is_absolute()).map(|p| p.join("Cold Fox")).collect()
+}
+
+/// Whether there is anything here to uninstall, a half-finished install included.
+fn is_installed(dir: &Path) -> bool {
+    dir.join("coldfox.exe").is_file() || read_manifest(dir).is_some()
 }
 
 // ---------- where to install ----------
@@ -287,50 +346,40 @@ pub fn install_dir(chosen: &Path) -> Result<PathBuf, String> {
     resolve_dir(chosen, &default_dir())
 }
 
-/// Runs from `clean_up`, a moment after uninstall.exe has closed.
-fn cleanup_command(dir: &Path, own_folder: bool) -> String {
-    let wait = "ping 127.0.0.1 -n 3 >nul";
-    if own_folder {
-        format!("{wait} & rmdir /s /q \"{}\"", dir.display())
-    } else {
-        // Without /s: the folder goes only if nothing of the person's is left in it.
-        format!("{wait} & del /f /q \"{}\" & rmdir \"{}\"", dir.join("uninstall.exe").display(), dir.display())
+// An update is unpacked into a work folder first and only then moved over the old files, which
+// wait in the same work folder until everything is in place.
+
+/// A file in every work folder, so that only folders setup made itself are ever cleared away.
+const WORK_MARK: &str = "coldfox-setup-work";
+
+fn new_work_folder(dir: &Path) -> Result<PathBuf, String> {
+    let work = dir.join(format!("coldfox-setup-{}.tmp", std::process::id()));
+    fs::create_dir(&work)
+        .and_then(|()| fs::write(work.join(WORK_MARK), ""))
+        .map_err(|e| format!("Could not write to {}: {e}", dir.display()))?;
+    Ok(work)
+}
+
+/// What a setup that was cut short left behind.
+fn remove_work_folders(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // file_type does not follow links: a junction is not a folder here.
+        let folder = entry.file_type().is_ok_and(|t| t.is_dir());
+        if folder && name.starts_with("coldfox-setup-") && name.ends_with(".tmp") && entry.path().join(WORK_MARK).is_file() {
+            let _ = fs::remove_dir_all(entry.path());
+        }
     }
 }
 
-// ---------- install ----------
-
-/// Puts the uninstaller, the file list and then the browser into `dir`; returns the unpacked
-/// size. The uninstaller goes first: an old one removes the whole folder, so it must not
-/// outlive an update that fails halfway.
-fn put_files<R: Read + Seek>(
-    dir: &Path,
-    stub: &mut impl Read,
-    zip: &mut zip::ZipArchive<R>,
-    progress: &dyn Fn(f32, &str),
-) -> Result<u64, String> {
-    progress(0.05, "Adding the uninstaller");
-    let mut out = create_with_retry(&dir.join("uninstall.exe"))?;
-    io::copy(stub, &mut out).map_err(|e| format!("Could not write the uninstaller: {e}"))?;
-    drop(out);
-
-    // The list goes in before the files, so that a half-finished install can still be removed.
-    let listed: Vec<PathBuf> = (0..zip.len())
-        .filter_map(|i| {
-            let entry = zip.by_index_raw(i).ok()?;
-            let rel = entry.enclosed_name().filter(|_| !entry.is_dir())?;
-            safe_relative(&rel.to_string_lossy())
-        })
-        .collect();
-    write_manifest(dir, &listed)?;
-
-    let total: u64 = (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.size())).sum::<u64>().max(1);
+fn unpack<R: Read + Seek>(to: &Path, zip: &mut zip::ZipArchive<R>, total: u64, progress: &dyn Fn(f32, &str)) -> Result<(), String> {
     let mut done = 0u64;
     let mut buf = vec![0u8; 256 * 1024];
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| format!("The installer is damaged: {e}"))?;
         let Some(rel) = entry.enclosed_name() else { continue };
-        let out = dir.join(&rel);
+        let out = to.join(&rel);
         if entry.is_dir() {
             fs::create_dir_all(&out).map_err(|e| e.to_string())?;
             continue;
@@ -338,7 +387,7 @@ fn put_files<R: Read + Seek>(
         if let Some(p) = out.parent() {
             fs::create_dir_all(p).map_err(|e| e.to_string())?;
         }
-        let mut f = create_with_retry(&out)?;
+        let mut f = File::create(&out).map_err(|e| format!("Could not write {}: {e}", out.display()))?;
         loop {
             let n = entry.read(&mut buf).map_err(|e| format!("Unpacking failed: {e}"))?;
             if n == 0 {
@@ -352,7 +401,96 @@ fn put_files<R: Read + Seek>(
             progress(0.06 + 0.80 * (done as f32 / total as f32), &format!("Unpacking {name}"));
         }
     }
-    Ok(total)
+    Ok(())
+}
+
+/// Moves the unpacked files into `dir`, keeping what they replace in `old`. If one of them
+/// cannot be moved, `dir` is put back as it was; the flag says whether that fully worked.
+fn move_into_place(dir: &Path, new: &Path, old: &Path, files: &[PathBuf]) -> Result<(), (String, bool)> {
+    let mut moved = Vec::new();
+    let failed = files.iter().try_for_each(|rel| {
+        let (target, saved) = (dir.join(rel), old.join(rel));
+        for path in [&target, &saved] {
+            fs::create_dir_all(path.parent().unwrap_or(dir)).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+        }
+        if target.is_file() {
+            move_file(&target, &saved)?;
+        }
+        moved.push(rel);
+        move_file(&new.join(rel), &target)
+    });
+    let Err(why) = failed else { return Ok(()) };
+
+    let mut restored = true;
+    for rel in moved.into_iter().rev() {
+        let (target, saved) = (dir.join(rel), old.join(rel));
+        // Still in the work folder: this one never got there.
+        if !new.join(rel).exists() {
+            let _ = fs::remove_file(&target);
+        }
+        if saved.is_file() {
+            restored &= move_file(&saved, &target).is_ok();
+        }
+        for folder in rel.ancestors().skip(1).filter(|p| !p.as_os_str().is_empty()) {
+            // Only empty ones go, and those the old install had are not empty.
+            let _ = fs::remove_dir(dir.join(folder));
+        }
+    }
+    Err((why, restored))
+}
+
+/// Puts the uninstaller, the file list and then the browser into `dir`; returns the unpacked
+/// size. A failed update leaves the old browser as it was, a failed first install leaves
+/// nothing. The new uninstaller stays after a failed update: an old one removes the whole
+/// folder, so it must not outlive an update.
+fn put_files<R: Read + Seek>(
+    dir: &Path,
+    stub: &mut impl Read,
+    zip: &mut zip::ZipArchive<R>,
+    progress: &dyn Fn(f32, &str),
+) -> Result<u64, String> {
+    let fresh = !dir.join("coldfox.exe").is_file() && read_manifest(dir).is_none();
+    remove_work_folders(dir);
+
+    let result = (|| {
+        progress(0.05, "Adding the uninstaller");
+        replace_file(&dir.join("uninstall.exe"), stub)?;
+
+        // The list goes in before the files, so that an install cut short can still be removed.
+        let listed: Vec<PathBuf> = (0..zip.len())
+            .filter_map(|i| {
+                let entry = zip.by_index_raw(i).ok()?;
+                let rel = entry.enclosed_name().filter(|_| !entry.is_dir())?;
+                safe_relative(&rel.to_string_lossy())
+            })
+            .collect();
+        write_manifest(dir, &listed)?;
+
+        let total: u64 = (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|f| f.size())).sum::<u64>().max(1);
+        let work = new_work_folder(dir)?;
+        let (new, old) = (work.join("new"), work.join("old"));
+        let placed = unpack(&new, zip, total, progress)
+            .map_err(|why| (why, true))
+            .and_then(|()| move_into_place(dir, &new, &old, &listed));
+        match placed {
+            Ok(()) => {
+                let _ = fs::remove_dir_all(&work);
+                Ok(total)
+            }
+            Err((why, true)) => {
+                let _ = fs::remove_dir_all(&work);
+                Err(why)
+            }
+            // The old files that could not go back are the only copies: keep them.
+            Err((why, false)) => Err(format!("{why}. Run setup again.")),
+        }
+    })();
+
+    if result.is_err() && fresh {
+        let _ = fs::remove_file(dir.join("uninstall.exe"));
+        let _ = fs::remove_file(dir.join(MANIFEST));
+    }
+    result
 }
 
 pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), String> {
@@ -363,6 +501,7 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     kill_coldfox(&opts.dir);
 
     progress(0.04, "Preparing the folder");
+    let new_folder = !opts.dir.exists();
     fs::create_dir_all(&opts.dir).map_err(|e| format!("Could not create {}: {e}", opts.dir.display()))?;
 
     let mut zip = open_zip()?;
@@ -370,19 +509,15 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     let off = payload_range().map(|r| r.0).unwrap_or(u64::MAX);
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut stub = File::open(&me).map_err(|e| e.to_string())?.take(off);
-    let total = put_files(&opts.dir, &mut stub, &mut zip, progress)?;
+    let total = put_files(&opts.dir, &mut stub, &mut zip, progress).inspect_err(|_| {
+        if new_folder {
+            let _ = fs::remove_dir(&opts.dir); // only if nothing is left in it
+        }
+    })?;
     let uninstaller = opts.dir.join("uninstall.exe");
 
-    progress(0.92, "Creating shortcuts");
     let exe = opts.dir.join("coldfox.exe");
-    make_lnk(&exe, &opts.dir, &start_menu_lnk())?;
-    if opts.desktop_shortcut {
-        make_lnk(&exe, &opts.dir, &desktop_lnk())?;
-    } else {
-        let _ = fs::remove_file(desktop_lnk());
-    }
-
-    progress(0.97, "Registering with Windows");
+    progress(0.92, "Registering with Windows");
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let (k, _) = hkcu.create_subkey(UNINSTALL_KEY).map_err(|e| format!("Registry: {e}"))?;
     let s = |name: &str, v: &str| k.set_value(name, &v.to_string()).map_err(|e| format!("Registry: {e}"));
@@ -396,6 +531,14 @@ pub fn install(opts: &Options, progress: &dyn Fn(f32, &str)) -> Result<(), Strin
     k.set_value("EstimatedSize", &((total / 1024) as u32)).map_err(|e| format!("Registry: {e}"))?;
     k.set_value("NoModify", &1u32).map_err(|e| format!("Registry: {e}"))?;
     k.set_value("NoRepair", &1u32).map_err(|e| format!("Registry: {e}"))?;
+
+    progress(0.97, "Creating shortcuts");
+    make_lnk(&exe, &opts.dir, &start_menu_lnk())?;
+    if opts.desktop_shortcut {
+        // Windows may guard the desktop against programs it does not know. Cold Fox is
+        // installed and in the Start menu by now, so that alone is no failure.
+        let _ = make_lnk(&exe, &opts.dir, &desktop_lnk());
+    }
 
     progress(1.0, "Done");
     if opts.launch {
@@ -416,38 +559,44 @@ pub fn install_dir_of_self() -> Option<PathBuf> {
 
 pub fn uninstall(remove_data: bool, progress: &dyn Fn(f32, &str)) -> Result<(), String> {
     let dir = install_dir_of_self().ok_or("Could not tell where Cold Fox is installed.")?;
-    if !dir.join("coldfox.exe").exists() {
+    if !is_installed(&dir) {
         return Err("Cold Fox was not found next to this uninstaller.".into());
     }
 
     progress(0.10, "Closing Cold Fox");
     kill_coldfox(&dir);
 
+    // With a second copy installed elsewhere, what points at that one stays.
+    let listed_here = concerns_this_install(registered_install().as_deref(), &dir);
     progress(0.30, "Removing shortcuts");
-    let _ = fs::remove_file(start_menu_lnk());
-    let _ = fs::remove_file(desktop_lnk());
+    if listed_here {
+        let _ = fs::remove_file(start_menu_lnk());
+        let _ = fs::remove_file(desktop_lnk());
+    }
 
     progress(0.50, "Cleaning the registry");
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
-    // Entries Cold Fox writes itself when it is made the default browser.
-    for k in [
-        r"Software\Classes\ColdFoxHTML",
-        r"Software\Classes\ColdFoxURL",
-        r"Software\Clients\StartMenuInternet\ColdFox",
-    ] {
-        let _ = hkcu.delete_subkey_all(k);
+    if listed_here {
+        let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
     }
-    if let Ok(reg) = hkcu.open_subkey_with_flags(r"Software\RegisteredApplications", KEY_SET_VALUE) {
-        let _ = reg.delete_value("Cold Fox");
+    // Entries Cold Fox writes itself when it is made the default browser.
+    if concerns_this_install(registered_default().as_deref(), &dir) {
+        for k in [
+            r"Software\Classes\ColdFoxHTML",
+            r"Software\Classes\ColdFoxURL",
+            r"Software\Clients\StartMenuInternet\ColdFox",
+        ] {
+            let _ = hkcu.delete_subkey_all(k);
+        }
+        if let Ok(reg) = hkcu.open_subkey_with_flags(r"Software\RegisteredApplications", KEY_SET_VALUE) {
+            let _ = reg.delete_value("Cold Fox");
+        }
     }
 
     if remove_data {
         progress(0.65, "Removing your bookmarks, history and settings");
-        for var in ["APPDATA", "LOCALAPPDATA"] {
-            if let Ok(base) = std::env::var(var) {
-                let _ = fs::remove_dir_all(PathBuf::from(base).join("Cold Fox"));
-            }
+        for folder in data_folders(["APPDATA", "LOCALAPPDATA"].map(std::env::var_os)) {
+            let _ = fs::remove_dir_all(folder);
         }
     }
 
@@ -463,22 +612,37 @@ fn remove_files(dir: &Path, own_folder: bool) {
     if !own_folder {
         remove_installed(dir);
     }
-    let _ = CLEANUP.set(cleanup_command(dir, own_folder));
+    let _ = CLEANUP.set((dir.to_path_buf(), own_folder));
+}
+
+/// The command `clean_up` leaves running. The folder reaches cmd through a variable, so a
+/// "%name%" in a folder's name stays as written and never points somewhere else.
+fn cleanup_process(dir: &Path, own_folder: bool) -> Command {
+    let script = if own_folder {
+        r#"ping 127.0.0.1 -n 3 >nul & rmdir /s /q "%CF_DIR%""#
+    } else {
+        // Without /s: the folder goes only if nothing of the person's is left in it.
+        r#"ping 127.0.0.1 -n 3 >nul & del /f /q "%CF_DIR%\uninstall.exe" & rmdir "%CF_DIR%""#
+    };
+    let mut command = Command::new(system32("cmd.exe"));
+    command
+        // /D: no AutoRun commands from the registry first.
+        .args(["/D", "/C"])
+        .raw_arg(script)
+        .env("CF_DIR", dir)
+        // Started from the install folder, it would keep that folder from being removed. System32,
+        // because cmd looks for ping in the current folder first.
+        .current_dir(system32(""))
+        // Not DETACHED: Windows then ignores NO_WINDOW and ping opens a console window of its own.
+        .creation_flags(NO_WINDOW);
+    command
 }
 
 /// uninstall.exe cannot delete itself or its folder while it runs, so call this last, after
 /// the window has closed. Does nothing if nothing was uninstalled.
 pub fn clean_up() {
-    let Some(command) = CLEANUP.get() else { return };
-    let _ = Command::new(system32("cmd.exe"))
-        .arg("/C")
-        .raw_arg(command)
-        // Started from the install folder, it would keep that folder from being removed. System32,
-        // because cmd looks for ping in the current folder first.
-        .current_dir(system32(""))
-        // Not DETACHED: Windows then ignores NO_WINDOW and ping opens a console window of its own.
-        .creation_flags(NO_WINDOW)
-        .spawn();
+    let Some((dir, own_folder)) = CLEANUP.get() else { return };
+    let _ = cleanup_process(dir, *own_folder).spawn();
 }
 
 #[cfg(test)]
@@ -550,8 +714,7 @@ mod tests {
         let root = scratch("command");
         let dir = root.join("My Apps & things");
         let run = |dir: &Path| {
-            let status = Command::new("cmd").arg("/C").raw_arg(cleanup_command(dir, false)).creation_flags(NO_WINDOW).status();
-            status.unwrap();
+            cleanup_process(dir, false).status().unwrap();
         };
 
         put(&dir, "uninstall.exe");
@@ -573,8 +736,9 @@ mod tests {
         let chosen = Path::new(r"C:\Users\x\Documents");
         assert!(is_own_folder(Path::new(r"c:\users\x\appdata\local\programs\cold fox"), own));
         assert!(!is_own_folder(chosen, own));
-        assert!(cleanup_command(own, true).contains("rmdir /s /q"));
-        assert!(!cleanup_command(chosen, false).contains("/s"));
+        let script = |own_folder| format!("{:?}", cleanup_process(chosen, own_folder));
+        assert!(script(true).contains("rmdir /s /q"));
+        assert!(!script(false).contains("/s "));
     }
 
     fn junction(link: &Path, target: &Path) {
@@ -608,9 +772,70 @@ mod tests {
 
         assert!(result.unwrap_err().starts_with("Unpacking failed"));
         assert_eq!(fs::read_to_string(dir.join("uninstall.exe")).unwrap(), "new uninstaller");
+        assert_eq!(fs::read_to_string(dir.join("coldfox.exe")).unwrap(), "old browser", "the old browser stays whole");
+        assert!(!dir.join("browser").exists());
+        assert_eq!(names(&dir), ["coldfox-files.lst", "coldfox.exe", "thesis.docx", "uninstall.exe"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut all: Vec<String> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        all.sort();
+        all
+    }
+
+    fn run_put(dir: &Path, files: &[(&str, &str)]) -> Result<u64, String> {
+        let mut zip = zip::ZipArchive::new(io::Cursor::new(payload(files))).unwrap();
+        put_files(dir, &mut "new uninstaller".as_bytes(), &mut zip, &|_, _| {})
+    }
+
+    #[test]
+    fn an_update_that_cannot_replace_a_file_puts_the_old_ones_back() {
+        let dir = scratch("rollback");
+        put(&dir, "coldfox.exe");
+        put(&dir, "browser/omni.ja");
+        // A folder where a file has to go: the third move fails, after two have worked.
+        put(&dir, "xul.dll/in-the-way");
+        let files = [("coldfox.exe", "new"), ("browser/omni.ja", "new"), ("xul.dll", "new"), ("fonts/a.ttf", "new")];
+
+        assert!(run_put(&dir, &files).is_err());
+
+        for rel in ["coldfox.exe", "browser/omni.ja"] {
+            assert_eq!(fs::read_to_string(dir.join(rel)).unwrap(), "x", "{rel} is the old one");
+        }
+        assert_eq!(names(&dir), ["browser", "coldfox-files.lst", "coldfox.exe", "uninstall.exe", "xul.dll"]);
+
+        fs::remove_dir_all(dir.join("xul.dll")).unwrap();
+        run_put(&dir, &files).unwrap();
+        for (rel, text) in files {
+            assert_eq!(fs::read_to_string(dir.join(rel)).unwrap(), text, "{rel}");
+        }
+        assert_eq!(names(&dir), ["browser", "coldfox-files.lst", "coldfox.exe", "fonts", "uninstall.exe", "xul.dll"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_first_install_leaves_nothing() {
+        let dir = scratch("first");
+        put(&dir, "b.dll/in-the-way");
+
+        assert!(run_put(&dir, &[("coldfox.exe", "new"), ("a/a.dll", "new"), ("b.dll", "new")]).is_err());
+
+        assert_eq!(names(&dir), ["b.dll"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_work_folders_setup_made_are_cleared_away() {
+        let dir = scratch("leftovers");
+        put(&dir, "coldfox-setup-1.tmp/coldfox-setup-work");
+        put(&dir, "coldfox-setup-1.tmp/old/xul.dll");
+        put(&dir, "coldfox-setup-mine.tmp/thesis.docx");
+        put(&dir, "coldfox.exe");
+
         remove_installed(&dir);
-        assert!(!dir.join("coldfox.exe").exists() && !dir.join("browser").exists(), "the half install can be removed");
-        assert!(dir.join("thesis.docx").is_file());
+
+        assert_eq!(names(&dir), ["coldfox-setup-mine.tmp"]);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -688,10 +913,55 @@ mod tests {
         assert!(!dir.join("coldfox.exe").exists());
 
         // The default folder goes as a whole, which must not follow the junction either.
-        Command::new("cmd").arg("/C").raw_arg(cleanup_command(&dir, true)).creation_flags(NO_WINDOW).status().unwrap();
+        cleanup_process(&dir, true).status().unwrap();
         assert!(!dir.exists());
         assert!(outside.join("a.dll").is_file() && outside.join("deep/b.dll").is_file());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_percent_name_in_the_folder_is_not_expanded() {
+        let root = scratch("percent");
+        put(&root, "%CF_PROBE%/coldfox.exe");
+        put(&root, "victim/thesis.docx");
+
+        cleanup_process(&root.join("%CF_PROBE%"), true).env("CF_PROBE", "victim").status().unwrap();
+
+        assert!(!root.join("%CF_PROBE%").exists());
+        assert!(root.join("victim/thesis.docx").is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn another_installed_copy_keeps_its_shortcuts_and_registry_entries() {
+        let root = scratch("two");
+        let (a, b) = (root.join("a b"), root.join("Łódź"));
+        put(&a, "coldfox.exe");
+        put(&b, "coldfox.exe");
+        assert!(concerns_this_install(Some(&a.join("coldfox.exe")), &a));
+        assert!(concerns_this_install(None, &a));
+        assert!(concerns_this_install(Some(&root.join("gone/coldfox.exe")), &a));
+        assert!(!concerns_this_install(Some(&b.join("coldfox.exe")), &a));
+        let command = format!("\"{}\" -osint -url \"%1\"", b.join("coldfox.exe").display());
+        assert_eq!(program_of(&command), Some(b.join("coldfox.exe")));
+        assert_eq!(program_of("coldfox.exe %1"), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn data_is_only_looked_for_under_full_paths() {
+        let bases = [None, Some("".into()), Some("relative".into()), Some(r"C:\Users\x\AppData\Roaming".into())];
+        assert_eq!(data_folders(bases), [PathBuf::from(r"C:\Users\x\AppData\Roaming\Cold Fox")]);
+    }
+
+    #[test]
+    fn a_half_install_can_be_uninstalled() {
+        let dir = scratch("half");
+        put(&dir, "thesis.docx");
+        assert!(!is_installed(&dir));
+        write_manifest(&dir, &["coldfox.exe".into()]).unwrap();
+        assert!(is_installed(&dir), "no coldfox.exe yet, but the list is there");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

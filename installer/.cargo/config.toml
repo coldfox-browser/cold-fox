@@ -1,0 +1,4 @@
+# The C runtime goes into the exe. Without this setup needs VCRUNTIME140.dll, which a fresh
+# Windows does not have, and takes any file of that name lying next to it in Downloads.
+[target.'cfg(windows)']
+rustflags = ["-C", "target-feature=+crt-static"]
