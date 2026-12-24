@@ -394,6 +394,14 @@ function showStartPage(tab) {
   refresh();
 }
 
+function goBack(tab) {
+  if (ColdFoxSecurity.covers(tab)) {
+    ColdFoxSecurity.back(tab);
+  } else {
+    tab?.browser?.goBack();
+  }
+}
+
 function selectTab(tab) {
   if (tab.sleeping) {
     wake(tab);
@@ -576,7 +584,7 @@ function refresh() {
   if (document.activeElement !== $("urlbar")) {
     $("urlbar").value = pageAddress();
   }
-  $("back").disabled = !b?.canGoBack;
+  $("back").disabled = !(b?.canGoBack || ColdFoxSecurity.covers(selected));
   $("forward").disabled = !b?.canGoForward;
   $("sleep-now").disabled = !!selected.pinned;
   renderStar();
@@ -834,7 +842,7 @@ function initChrome(urls) {
     newTab();
     $("urlbar").focus();
   });
-  $("back").addEventListener("click", () => selected?.browser?.goBack());
+  $("back").addEventListener("click", () => goBack(selected));
   $("forward").addEventListener("click", () => selected?.browser?.goForward());
   $("reload").addEventListener("click", () => selected?.browser?.reload());
   $("sleep-now").addEventListener("click", () => {
