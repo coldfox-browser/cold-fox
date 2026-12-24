@@ -599,6 +599,8 @@ function onKey(e) {
   if (e.key === "Escape") {
     if (!$("ctxmenu").hidden) {
       closeMenu();
+    } else if (e.target.classList?.contains("bm-name")) {
+      handled = false; // the folder name field cancels itself
     } else if (!$("findbar").hidden) {
       closeFind();
     } else if (!$("bookmarks").hidden) {
@@ -806,6 +808,7 @@ function initTabDrag() {
 // ---------- wiring ----------
 function initUI() {
   initTabDrag();
+  initBookmarks();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", e => {
     if (!e.target.closest("#ctxmenu")) {

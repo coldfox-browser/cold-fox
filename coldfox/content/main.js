@@ -869,6 +869,7 @@ function followActiveWindow(host) {
 }
 
 // ---------- bookmarks, history, suggestions ----------
+// The bookmarks panel itself is in bookmarks.js.
 function renderShield() {
   let n = selected?.browser ? AdBlock.countFor(selected.browser) : 0;
   let cnt = n ? String(n) : "";
@@ -891,37 +892,6 @@ function renderStar() {
     $("star").textContent = glyph;
   }
   $("star").toggleAttribute("on", !!on);
-}
-
-function renderBookmarks() {
-  let box = $("bookmarks-list");
-  if (!box) {
-    return;
-  }
-  if (!ColdFoxStore.bookmarks.length) {
-    box.replaceChildren(el("p", { class: "empty", text: "No bookmarks yet. Press the star in the toolbar, or import them in Settings." }));
-    return;
-  }
-  box.replaceChildren(...ColdFoxStore.bookmarks.slice(0, 300).map(b => {
-    let row = el("div", { class: "row" },
-      el("span", { class: "t", text: b.title }),
-      el("span", { class: "u", text: b.url }),
-      el("button", { class: "x", type: "button", title: "Remove", text: "\u00d7" }));
-    row.addEventListener("click", e => {
-      if (e.target.classList.contains("x")) {
-        ColdFoxStore.removeBookmark(b.url);
-        renderBookmarks();
-        renderStar();
-      } else {
-        if (selected) {
-          wake(selected);
-          load(selected, b.url);
-        }
-        $("bookmarks").hidden = true;
-      }
-    });
-    return row;
-  }));
 }
 
 function showSuggestions() {

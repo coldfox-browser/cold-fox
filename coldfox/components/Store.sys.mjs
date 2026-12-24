@@ -17,6 +17,7 @@ const entry = it => ({ ...it });
 
 export const ColdFoxStore = {
   bookmarks: [], // { title, url, folder }
+  folders: [], // folder names in the order shown. One level: no folders inside folders.
   history: [], // { title, url, time }
   _timers: new Map(), // kind -> timer of a save that has not run yet
   _writes: new Map(), // kind -> the last write, so writes of one file never overlap
@@ -34,7 +35,7 @@ export const ColdFoxStore = {
 
   async _load() {
     AsyncShutdown.profileBeforeChange.addBlocker("Cold Fox: save bookmarks and history", () => this.flush());
-    for (let kind of ["bookmarks", "history"]) {
+    for (let kind of ["bookmarks", "history", "folders"]) {
       let saved = await this._read(kind);
       if (saved) {
         this[kind] = saved;
@@ -63,6 +64,9 @@ export const ColdFoxStore = {
       let data = JSON.parse(new TextDecoder().decode(bytes));
       if (!Array.isArray(data)) {
         throw new Error("not a list");
+      }
+      if (kind === "folders") {
+        return [...new Set(data.filter(it => typeof it === "string" && it))];
       }
       return data.filter(it => typeof it?.url === "string");
     } catch (e) {
@@ -149,6 +153,7 @@ export const ColdFoxStore = {
   toggleBookmark(title, url) {
     let i = this.bookmarks.findIndex(b => b.url === url);
     if (i >= 0) {
+      this._keepFolders();
       this.bookmarks.splice(i, 1);
     } else {
       this.bookmarks.unshift({ title: title || url, url, folder: "" });
@@ -159,8 +164,111 @@ export const ColdFoxStore = {
   },
 
   removeBookmark(url) {
+    this._keepFolders();
     this.bookmarks = this.bookmarks.filter(b => b.url !== url);
     this._save("bookmarks");
+  },
+
+  // ---- folders ----
+  // A bookmark names its folder; "" is outside any folder. folders.json only adds the
+  // order of the folders and remembers the empty ones.
+  folderOf(bookmark) {
+    return typeof bookmark.folder === "string" ? bookmark.folder : "";
+  },
+
+  // The saved order, then folders only the bookmarks know (imported ones, for example).
+  folderNames() {
+    let names = new Set(this.folders);
+    for (let b of this.bookmarks) {
+      names.add(this.folderOf(b));
+    }
+    names.delete("");
+    return [...names];
+  },
+
+  // Written down before a change, so a folder does not vanish with its last bookmark.
+  _keepFolders() {
+    let names = this.folderNames();
+    if (names.length !== this.folders.length) {
+      this.folders = names;
+      this._save("folders");
+    }
+  },
+
+  // False when the name is empty or taken.
+  createFolder(name) {
+    name = name.trim();
+    if (!name || this.folderNames().includes(name)) {
+      return false;
+    }
+    this._keepFolders();
+    this.folders.push(name);
+    this._save("folders");
+    return true;
+  },
+
+  renameFolder(from, to) {
+    to = to.trim();
+    let names = this.folderNames();
+    if (!to || !names.includes(from) || (to !== from && names.includes(to))) {
+      return false;
+    }
+    this._keepFolders();
+    this.folders[this.folders.indexOf(from)] = to;
+    for (let b of this.bookmarks) {
+      if (this.folderOf(b) === from) {
+        b.folder = to;
+      }
+    }
+    this._save("folders");
+    this._save("bookmarks");
+    return true;
+  },
+
+  // The bookmarks in it are not removed: they move out of it. Returns how many did.
+  deleteFolder(name) {
+    this._keepFolders();
+    this.folders = this.folders.filter(n => n !== name);
+    let moved = 0;
+    for (let b of this.bookmarks) {
+      if (name && this.folderOf(b) === name) {
+        b.folder = "";
+        moved++;
+      }
+    }
+    this._save("folders");
+    this._save("bookmarks");
+    return moved;
+  },
+
+  // Puts a folder in front of another one, or last when `before` is null.
+  moveFolder(name, before) {
+    this._keepFolders();
+    let from = this.folders.indexOf(name);
+    if (from < 0 || name === before) {
+      return;
+    }
+    this.folders.splice(from, 1);
+    let to = this.folders.indexOf(before);
+    this.folders.splice(to < 0 ? this.folders.length : to, 0, name);
+    this._save("folders");
+  },
+
+  // Puts a bookmark into a folder ("" for none), in front of the bookmark with the
+  // address `before`, or last when that is null.
+  moveBookmark(url, folder, before) {
+    let i = this.bookmarks.findIndex(b => b.url === url);
+    // Another window may have removed the bookmark or the folder meanwhile.
+    if (i < 0 || url === before || (folder && !this.folderNames().includes(folder))) {
+      return false;
+    }
+    this._keepFolders();
+    let [item] = this.bookmarks.splice(i, 1);
+    item.folder = folder;
+    let to = this.bookmarks.findIndex(b => b.url === before);
+    this.bookmarks.splice(to < 0 ? this.bookmarks.length : to, 0, item);
+    this._save("bookmarks");
+    return true;
   },
 
   clearHistory() {
@@ -193,6 +301,11 @@ export const ColdFoxStore = {
   },
 
   _add(kind, items) {
+    if (kind === "folders") {
+      let fresh = items.filter(name => !this.folders.includes(name));
+      this.folders.push(...fresh);
+      return fresh.length;
+    }
     let seen = new Set(this[kind].map(x => x.url));
     let added = 0;
     for (let it of items) {

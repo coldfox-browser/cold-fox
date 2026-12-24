@@ -21,6 +21,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Optional tab sleeping to save memory, off by default (about 500 MB for 20 real sites awake, about 180 MB asleep).
 - Built-in ad and tracker blocking, DuckDuckGo by default, no telemetry.
 - Own start page with widgets, real Settings page, first-run setup wizard.
+- Bookmarks in folders, reordered by dragging.
 - Import of bookmarks, history and logins from about 40 browsers.
 - Firefox WebExtensions: install from addons.mozilla.org, toolbar buttons with popups, per-extension memory limit.
 - AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default.
