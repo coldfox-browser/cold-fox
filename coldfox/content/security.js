@@ -278,9 +278,7 @@ const ColdFoxSecurity = {
       b.goBack();
     } else {
       // Nothing came before: the start page again.
-      b.remove();
-      Object.assign(tab, { browser: null, home: true, url: NEWTAB_URL, title: "New tab" });
-      updateHome();
+      showStartPage(tab);
     }
     refresh();
   },

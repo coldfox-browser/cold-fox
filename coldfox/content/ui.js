@@ -74,7 +74,6 @@ function pinTab(tab, on) {
   $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
   if (on && tab.sleeping) {
     wake(tab);
-    tab.browser.hidden = tab !== selected;
   }
   paintPin(tab);
   savePinned();
@@ -330,6 +329,22 @@ function closeFind() {
     // no finder yet
   }
   selected?.browser?.focus();
+}
+
+// The find bar stays open across tabs, but not the other tab's count and highlights. A
+// tab drawn by Cold Fox itself has nothing to search.
+function resetFind(previous, tab) {
+  try {
+    previous?.browser?.finder.removeSelection();
+    previous?.browser?.finder.highlight(false, "", false);
+  } catch (e) {
+    // no finder yet
+  }
+  $("find-count").textContent = "";
+  $("find-input").removeAttribute("bad");
+  if (!tab.browser) {
+    $("findbar").hidden = true;
+  }
 }
 
 function runFind(backwards, again) {

@@ -166,6 +166,7 @@ function load(tab, url, principal = SYSTEM_PRINCIPAL) {
       return;
     }
     tab.home = false;
+    tab.fromHome = true;
     ensureBrowser(tab);
   } else if (tab.prefs) {
     tab.prefs = false;
@@ -322,20 +323,26 @@ function makeListener(tab) {
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
         }
-        if (!PRIVATE) {
+        if (!PRIVATE && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_ERROR_PAGE)) {
           ColdFoxStore.recordVisit(shownUrl(location.spec), tab.browser.contentTitle);
         }
         refresh();
         renderStar();
       }
     },
-    onStateChange(webProgress, request, state) {
+    onStateChange(webProgress, request, state, status) {
       if (webProgress.isTopLevel && (state & Ci.nsIWebProgressListener.STATE_IS_WINDOW)) {
         if (state & Ci.nsIWebProgressListener.STATE_START) {
           tab.loading = true;
           ExtBridge.emitTab("updated", tab, { status: "loading" });
         } else if (state & Ci.nsIWebProgressListener.STATE_STOP) {
           tab.loading = false;
+          if (Components.isSuccessCode(status) && !webProgress.isLoadingDocument) {
+            let browser = tab.browser;
+            let asked = request instanceof Ci.nsIChannel ? request.originalURI.spec : "";
+            // not from inside the notification: the tab may be closed
+            setTimeout(() => dropUnshownLoad(tab, browser, asked));
+          }
           ColdFoxSecurity.render();
           // A tab in the background that finished loading may go to sleep right away.
           if (tab !== selected) {
@@ -350,6 +357,41 @@ function makeListener(tab) {
     onSecurityChange() {},
     onContentBlockingEvent() {},
   };
+}
+
+// A download or an empty answer ends a load without a new page, so the address that was
+// asked for must not stay on the tab. A tab that never had a page of its own goes back to
+// the start page, or closes if it was opened only for that address.
+function dropUnshownLoad(tab, browser, asked) {
+  let wanted = "";
+  try {
+    wanted = Services.io.newURI(tab.url).spec;
+  } catch (e) {
+    return;
+  }
+  if (!tabs.includes(tab) || tab.browser !== browser || asked !== wanted || browser.webProgress?.isLoadingDocument) {
+    return;
+  }
+  let shown = browser.currentURI.spec;
+  if (shown === wanted) {
+    return;
+  }
+  if (shown !== "about:blank" || browser.canGoBack) {
+    tab.url = shown;
+    refresh();
+  } else if (tab.fromHome) {
+    showStartPage(tab);
+  } else {
+    closeTab(tab, true);
+  }
+}
+
+// Gives up the tab's page and draws the start page in its place.
+function showStartPage(tab) {
+  tab.browser.remove();
+  Object.assign(tab, { browser: null, home: true, loading: false, url: NEWTAB_URL, title: "New tab" });
+  updateHome();
+  refresh();
 }
 
 function selectTab(tab) {
@@ -368,6 +410,7 @@ function selectTab(tab) {
   if (previous !== tab) {
     $("urlbar").blur(); // text being typed there belonged to the other tab
     $("formpopup").hidePopup(); // and so did the list under a field
+    resetFind(previous, tab);
     ExtBridge.emitTab("activated", tab, { previous });
   }
   for (let t of tabs) {
@@ -421,6 +464,10 @@ function askThenClose(tab) {
 }
 
 function closeTab(tab, asked) {
+  if (!tabs.includes(tab)) {
+    return;
+  }
+  closeMenu(); // its entries may be about this tab
   if (!asked && tab.browser?.hasBeforeUnload) {
     askThenClose(tab);
     return;
@@ -481,6 +528,7 @@ function wake(tab, principal) {
   $("content").append(tab.browser);
   applyScheme(tab.browser);
   attachListeners(tab);
+  tab.browser.hidden = tab !== selected;
   tab.sleeping = false;
   tab.node.toggleAttribute("sleeping", false);
   sfx("wake");
