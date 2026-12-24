@@ -6,7 +6,14 @@ const COMMANDS = { cmd_copy: "copy", cmd_cut: "cut", cmd_paste: "paste", cmd_sel
 
 // Runs inside the page: describes what was right-clicked.
 export class ColdFoxContextChild extends JSWindowActorChild {
+  // Fields the user typed into or changed, so a tab holding them is not put to sleep.
+  touched = new Set();
+
   handleEvent(event) {
+    if (event.type === "input") {
+      this.touched.add(event.composedTarget);
+      return;
+    }
     // Middle click, or Ctrl / Shift + click, on a link opens it in a new tab.
     if ((event.type === "auxclick" && event.button === 1) || (event.type === "click" && event.button === 0 && (event.ctrlKey || event.shiftKey || event.metaKey))) {
       if (event.defaultPrevented || (!event.isTrusted && !Services.env.exists("COLDFOX_AUTOTEST"))) {
@@ -42,7 +49,39 @@ export class ColdFoxContextChild extends JSWindowActorChild {
     });
   }
 
+  // Does this field still hold something the user put there?
+  holdsEdit(field) {
+    if (!field.isConnected) {
+      return false;
+    }
+    switch (field.localName) {
+      case "textarea":
+        return field.value !== "";
+      case "select":
+        return [...field.options].some(o => o.selected !== o.defaultSelected);
+      case "input":
+        if (field.type === "checkbox" || field.type === "radio") {
+          return field.checked !== field.defaultChecked;
+        }
+        // Sliders and colour pickers are player and page controls, not form text.
+        return !["range", "color", "button", "submit", "reset", "image"].includes(field.type) && field.value !== "";
+      default:
+        return field.textContent.trim() !== "";
+    }
+  }
+
   receiveMessage({ name, data }) {
+    if (name === "state") {
+      let win = this.contentWindow;
+      return {
+        edited: [...this.touched].some(f => this.holdsEdit(f)),
+        scroll: [win.scrollX, win.scrollY],
+      };
+    }
+    if (name === "scroll") {
+      this.contentWindow.scrollTo({ left: data[0], top: data[1], behavior: "instant" });
+      return undefined;
+    }
     if (name === "cmd" && COMMANDS[data]) {
       this.document.execCommand(COMMANDS[data]);
     } else if (name === "eval") {

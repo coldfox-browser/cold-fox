@@ -111,6 +111,11 @@ function load(tab, url) {
     updateHome();
     return;
   }
+  // a tab that has just woken up
+  if (tab.saved && resumeSaved(tab, url)) {
+    updateHome();
+    return;
+  }
   if (tab.home) {
     if (url === NEWTAB_URL) {
       updateHome();
@@ -310,6 +315,7 @@ function sleep(tab) {
   if (tab.sleeping || !tab.browser) {
     return;
   }
+  tab.saved = saveForWake(tab);
   tab.title = tab.browser.contentTitle || tab.title;
   tab.url = tab.browser.currentURI?.spec || tab.url;
   tab.browser.remove();
@@ -407,7 +413,13 @@ function scheduleSweep() {
   }
 }
 
+let sweeping = null;
 function sleepSweep() {
+  // One sweep at a time: it waits for pages to answer.
+  return (sweeping ||= runSleepSweep().finally(() => (sweeping = null)));
+}
+
+async function runSleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
@@ -415,8 +427,7 @@ function sleepSweep() {
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
-      if (canSleep(t) && t.lastActive < limit) {
-        sleep(t);
+      if (canSleep(t) && t.lastActive < limit && (await sleepUnlessEdited(t, canSleep))) {
         slept = true;
       }
     }
@@ -428,8 +439,7 @@ function sleepSweep() {
       if (extra <= 0) {
         break;
       }
-      if (canSleep(t)) {
-        sleep(t);
+      if (canSleep(t) && (await sleepUnlessEdited(t, canSleep))) {
         slept = true;
         extra--;
       }
@@ -438,6 +448,121 @@ function sleepSweep() {
   if (slept) {
     setTimeout(releaseMemory, 4000);
   }
+}
+
+// ---------- what a sleeping tab keeps ----------
+const { SessionHistory } = ChromeUtils.importESModule(
+  "resource://gre/modules/sessionstore/SessionHistory.sys.mjs"
+);
+
+// Asks every frame of the page what it would lose by sleeping. null: it did not answer.
+async function pageState(tab) {
+  let frames = tab.browser?.browsingContext?.getAllBrowsingContextsInSubtree() || [];
+  let answers = Promise.all(frames.map(async bc => {
+    try {
+      return await bc.currentWindowGlobal?.getActor("ColdFoxContext").sendQuery("state");
+    } catch (e) {
+      return null; // no actor in this kind of page, or the frame is gone
+    }
+  }));
+  let states = await Promise.race([answers, new Promise(r => setTimeout(r, 2000, null))]);
+  return states && { edited: states.some(s => s?.edited), scroll: states[0]?.scroll };
+}
+
+// Automatic sleeping never throws away what was typed into a page.
+async function sleepUnlessEdited(tab, canSleep) {
+  let since = tab.lastActive;
+  let page = await pageState(tab);
+  // The page took a moment to answer: the tab may have been used or closed meanwhile.
+  if (!page || page.edited || tab.lastActive !== since || !tabs.includes(tab) || !canSleep(tab)) {
+    return false;
+  }
+  tab.pageScroll = page.scroll;
+  sleep(tab);
+  return tab.sleeping;
+}
+
+// next is the tab to show instead when the one going to sleep is on screen.
+async function sleepByHand(tab, next) {
+  if (tab.sleeping || !tab.browser) {
+    return;
+  }
+  let page = await pageState(tab);
+  if (page?.edited) {
+    showToast("Kept awake: this page has unsaved typing");
+  } else if (tabs.includes(tab)) {
+    if (tab === selected) {
+      selectTab(next);
+    }
+    if (tab !== selected) {
+      tab.pageScroll = page?.scroll;
+      sleep(tab);
+    }
+  }
+}
+
+function saveForWake(tab) {
+  let browser = tab.browser;
+  let url = browser.currentURI?.spec;
+  let saved = { url, zoom: browser.fullZoom, scroll: tab.pageScroll, history: null };
+  tab.pageScroll = null;
+  try {
+    let history = browser.browsingContext.sessionHistory;
+    saved.history = SessionHistory.collectFromParent(url, false, history);
+  } catch (e) {
+    console.error(e);
+  }
+  return saved;
+}
+
+// Gives a woken tab its zoom, back/forward list and scroll position again. True when
+// that also loads the page; false when the caller still has to load the address.
+function resumeSaved(tab, url) {
+  let saved = tab.saved;
+  let browser = tab.browser;
+  if (!browser) {
+    return false;
+  }
+  tab.saved = null;
+  browser.fullZoom = saved.zoom;
+  if (!saved.history?.entries.length) {
+    return false;
+  }
+  let history = browser.browsingContext.sessionHistory;
+  try {
+    SessionHistory.restoreFromParent(history, saved.history);
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+  if (url !== saved.url) {
+    return false;
+  }
+  if (saved.scroll) {
+    scrollWhenLoaded(tab, saved.scroll);
+  }
+  history.reloadCurrentEntry();
+  return true;
+}
+
+function scrollWhenLoaded(tab, scroll) {
+  let browser = tab.browser;
+  // Kept on the tab: the engine holds progress listeners only weakly.
+  tab.scrollListener = {
+    QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
+    onStateChange(webProgress, request, state) {
+      let done = Ci.nsIWebProgressListener.STATE_STOP | Ci.nsIWebProgressListener.STATE_IS_WINDOW;
+      if (webProgress.isTopLevel && (state & done) === done) {
+        browser.removeProgressListener(this);
+        try {
+          browser.browsingContext.currentWindowGlobal.getActor("ColdFoxContext").sendAsyncMessage("scroll", scroll);
+        } catch (e) {
+          // no actor in this kind of page
+        }
+      }
+    },
+  };
+  browser.addProgressListener(tab.scrollListener, Ci.nsIWebProgress.NOTIFY_STATE_WINDOW);
 }
 
 // ---------- window buttons (own title bar) ----------
@@ -488,9 +613,7 @@ function initChrome(urls) {
   $("sleep-now").addEventListener("click", () => {
     let next = tabs.find(t => t !== selected);
     if (selected && next) {
-      let s = selected;
-      selectTab(next);
-      sleep(s);
+      sleepByHand(selected, next);
     }
   });
   $("urlbar").addEventListener("keydown", async e => {
@@ -950,6 +1073,7 @@ async function autotest(dir) {
     let first = tabs.find(x => x.browser);
     first.lastActive = 0;
     sleepSweep();
+    await sleepSweep(); // the same sweep: it asks pages before it lets them sleep
     await log("first tab sleeping=" + first.sleeping + " browser=" + (first.browser ? "alive" : "freed"));
     await snap("8-sleeping");
     selectTab(first);
