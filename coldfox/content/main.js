@@ -128,16 +128,22 @@ function load(tab, url) {
   updateHome();
 }
 
+let homeTab = null; // the tab whose start page is on screen
+
 function updateHome() {
   let home = !!selected?.home;
   let prefs = !!selected?.prefs;
   $("home").hidden = !home;
   $("prefs").hidden = !prefs;
   $("content").hidden = home || prefs;
-  if (home) {
-    Home.show();
-  } else {
+  if (!home) {
+    homeTab = null;
     Home.hide();
+  } else if (homeTab !== selected) {
+    // Building the page again would throw away what you typed, and background tabs
+    // call this too, so only build it when it comes into view.
+    homeTab = selected;
+    Home.show();
   }
   if (prefs && !$("prefs").firstChild) {
     Prefs.open();
@@ -269,6 +275,7 @@ function selectTab(tab) {
   selected = tab;
   tab.lastActive = Date.now();
   if (previous !== tab) {
+    $("urlbar").blur(); // text being typed there belonged to the other tab
     ExtBridge.emitTab("activated", tab, { previous });
   }
   for (let t of tabs) {
