@@ -441,9 +441,57 @@ function toggleMute(tab) {
 }
 
 // ---------- find in page ----------
+const PREF_FIND_CASE = "coldfox.find.case";
+const PREF_FIND_ALL = "findbar.highlightAll"; // the engine's highlighter reads this one itself
+
+// The two switches of the find bar, as chosen last (in any window).
+function paintFindOptions() {
+  $("find-case").setAttribute("aria-pressed", String(Services.prefs.getBoolPref(PREF_FIND_CASE, false)));
+  $("find-all").setAttribute("aria-pressed", String(Services.prefs.getBoolPref(PREF_FIND_ALL, false)));
+}
+
+function toggleFindCase() {
+  Services.prefs.setBoolPref(PREF_FIND_CASE, !Services.prefs.getBoolPref(PREF_FIND_CASE, false));
+  paintFindOptions();
+  runFind(false, false);
+}
+
+function toggleFindAll() {
+  let on = !Services.prefs.getBoolPref(PREF_FIND_ALL, false);
+  Services.prefs.setBoolPref(PREF_FIND_ALL, on);
+  paintFindOptions();
+  let text = $("find-input").value;
+  try {
+    let finder = selected?.browser?.finder;
+    finder?.onHighlightAllChange(on);
+    if (text) {
+      finder?.highlight(on, text, false);
+    }
+  } catch (e) {
+    // no finder yet
+  }
+}
+
+// What the last search said: the count and the red field.
+function clearFindStatus() {
+  $("find-count").textContent = "";
+  $("find-input").removeAttribute("bad");
+  $("find-input").removeAttribute("aria-invalid");
+}
+
+function clearFindMarks(browser) {
+  try {
+    browser?.finder.removeSelection();
+    browser?.finder.highlight(false, "", false);
+  } catch (e) {
+    // no finder yet
+  }
+}
+
 function openFind() {
   leaveFullScreen();
   let bar = $("findbar");
+  paintFindOptions();
   bar.hidden = false;
   $("find-input").focus();
   $("find-input").select();
@@ -451,27 +499,15 @@ function openFind() {
 
 function closeFind() {
   $("findbar").hidden = true;
-  try {
-    selected?.browser?.finder.removeSelection();
-    selected?.browser?.finder.highlight(false, "", false);
-  } catch (e) {
-    // no finder yet
-  }
+  clearFindMarks(selected?.browser);
   selected?.browser?.focus();
 }
 
 // The find bar stays open across tabs, but not the other tab's count and highlights. A
 // tab drawn by Cold Fox itself has nothing to search.
 function resetFind(previous, tab) {
-  try {
-    previous?.browser?.finder.removeSelection();
-    previous?.browser?.finder.highlight(false, "", false);
-  } catch (e) {
-    // no finder yet
-  }
-  $("find-count").textContent = "";
-  $("find-input").removeAttribute("bad");
-  $("find-input").removeAttribute("aria-invalid");
+  clearFindMarks(previous?.browser);
+  clearFindStatus();
   if (!tab.browser) {
     $("findbar").hidden = true;
   }
@@ -480,20 +516,35 @@ function resetFind(previous, tab) {
 function runFind(backwards, again) {
   let b = selected?.browser;
   let text = $("find-input").value;
-  if (!b || !text) {
-    $("find-count").textContent = "";
+  if (!text) {
+    clearFindStatus();
+    clearFindMarks(b); // the box was emptied: nothing is left to mark
+    return;
+  }
+  if (!b) {
     return;
   }
   let finder = b.finder;
   if (!finder._cfListener) {
+    // Answers arrive late: not for a tab that is off screen or for older text.
+    let stale = r => b !== selected?.browser || (r.searchString !== undefined && r.searchString !== $("find-input").value);
     finder._cfListener = {
       onFindResult(r) {
+        if (stale(r)) {
+          return;
+        }
         $("find-count").textContent = r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND ? "Not found" : "";
         $("find-input").toggleAttribute("bad", r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND);
         $("find-input").setAttribute("aria-invalid", String(r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND));
       },
       onMatchesCountResult(r) {
-        if (r.total > 0) {
+        if (stale(r)) {
+          return;
+        }
+        // past its limit the engine stops counting and says -1
+        if (r.total === -1) {
+          $("find-count").textContent = "More than " + r.limit;
+        } else if (r.total > 0) {
           $("find-count").textContent = r.current + " of " + r.total;
         }
       },
@@ -504,12 +555,13 @@ function runFind(backwards, again) {
     };
     finder.addResultListener(finder._cfListener);
   }
+  finder.caseSensitive = Services.prefs.getBoolPref(PREF_FIND_CASE, false);
+  // The engine counts and highlights the matches itself after each search.
   if (again) {
-    finder.findAgain(text, backwards, false, false, false);
+    finder.findAgain(text, backwards, false, false);
   } else {
     finder.fastFind(text, false, false);
   }
-  finder.requestMatchesCount(text, { linksOnly: false, matchLimit: 1000 });
 }
 
 // ---------- context menus ----------
@@ -859,6 +911,9 @@ function onKey(e) {
     window.fullScreen = !window.fullScreen;
   } else if (k === "F3" || (ctrl && k.toLowerCase() === "g")) {
     if ($("find-input").value) {
+      leaveFullScreen();
+      paintFindOptions();
+      $("findbar").hidden = false; // the search shows where it is, also after Esc
       runFind(e.shiftKey, true);
     } else {
       openFind();
@@ -1077,6 +1132,8 @@ function initUI() {
   $("find-prev").addEventListener("click", () => runFind(true, true));
   $("find-next").addEventListener("click", () => runFind(false, true));
   $("find-close").addEventListener("click", closeFind);
+  $("find-case").addEventListener("click", toggleFindCase);
+  $("find-all").addEventListener("click", toggleFindAll);
   document.addEventListener("click", e => {
     if (e.target.closest("button")) {
       sfx("tick");

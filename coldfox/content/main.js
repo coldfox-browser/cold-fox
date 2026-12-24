@@ -400,6 +400,9 @@ function makeListener(tab) {
         });
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
+          if (tab === selected) {
+            clearFindStatus(); // the count was about the page that left
+          }
         }
         if (!PRIVATE && !(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_ERROR_PAGE)) {
           ColdFoxStore.recordVisit(shownUrl(location.spec), tab.browser.contentTitle);
