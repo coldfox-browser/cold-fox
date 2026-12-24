@@ -948,7 +948,7 @@ function onKey(e) {
   } else if (k === "F6" && !ctrl && !e.altKey) {
     leaveFullScreen(); // the address bar, tabs and questions it walks to are not drawn
     cyclePanes();
-  } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
+  } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && !e.shiftKey && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && !e.shiftKey && k.toLowerCase() === "d")) {
     leaveFullScreen();
     $("urlbar").focus();
   } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {
