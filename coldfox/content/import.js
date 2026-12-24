@@ -140,9 +140,9 @@ const ColdFoxImport = {
   },
 
   // Firefox ESR, Tor Browser and older forks store cookie expiry in seconds, newer ones in
-  // milliseconds. As seconds, a time before the year 5000 is always below this line.
+  // milliseconds. This line is year 33000 as seconds and 2001 as milliseconds.
   _cookieExpiry(value) {
-    return value < 100000000000 ? value * 1000 : value;
+    return value < 1000000000000 ? value * 1000 : value;
   },
 
   // Copies login cookies (Google etc.) from Firefox-family browsers, so you stay signed in.
@@ -158,9 +158,12 @@ const ColdFoxImport = {
       })
     );
     let n = 0;
+    // The cookie service refuses a lifetime over 400 days, and SameSite=None without Secure.
+    let latest = Date.now() + 399 * 86400000;
     for (let c of rows.filter(c => c.expiry > Date.now())) {
       try {
-        let check = Services.cookies.add(c.host, c.path, c.name, c.value, c.secure, c.httpOnly, false, c.expiry, {}, c.sameSite, c.scheme || 2);
+        let sameSite = !c.secure && c.sameSite === Ci.nsICookie.SAMESITE_NONE ? Ci.nsICookie.SAMESITE_UNSET : c.sameSite;
+        let check = Services.cookies.add(c.host, c.path, c.name, c.value, c.secure, c.httpOnly, false, Math.min(c.expiry, latest), {}, sameSite, c.scheme || 2);
         // A refused cookie is reported in the result, not thrown.
         n += check?.result ? 0 : 1;
       } catch (e) {
