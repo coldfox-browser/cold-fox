@@ -11,6 +11,9 @@ pref("coldfox.theme", "auto");
 // Tab sleeping is off until the person turns it on: a few tabs going blank is more annoying than the memory.
 pref("coldfox.sleep.minutes", 0);
 pref("coldfox.adblock", true);
+// Spell checking: languages to check, as dictionary codes ("en-US,pl"); empty means every
+// installed one. The on/off switch is the engine's layout.spellcheckDefault.
+pref("coldfox.spell.languages", "");
 
 // ---- Memory: fewer content processes and smaller caches ----
 pref("dom.ipc.processCount", 2);

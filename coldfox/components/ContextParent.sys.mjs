@@ -27,6 +27,9 @@ export const ColdFoxContextHook = Object.defineProperties({}, {
 
 export class ColdFoxContextParent extends JSWindowActorParent {
   receiveMessage({ name, data }) {
+    if (name === "spelling") {
+      return ChromeUtils.importESModule("resource:///modules/SpellCheck.sys.mjs").SpellCheck.active();
+    }
     // The principal of the frame that was clicked, taken from our side of the process
     // boundary: addresses from the page are opened with it, never with ours.
     let principal = this.manager.documentPrincipal;
@@ -45,5 +48,6 @@ export class ColdFoxContextParent extends JSWindowActorParent {
         ColdFoxContextHook.onMenu?.(browser, { ...data, frame: this.browsingContext.id, principal });
       }
     }
+    return undefined;
   }
 }

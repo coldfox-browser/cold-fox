@@ -29,6 +29,7 @@ EXTRA_JS_MODULES += [
     "PermissionsParent.sys.mjs",
     "ColdFoxReaderChild.sys.mjs",
     "ColdFoxReaderParent.sys.mjs",
+    "SpellCheck.sys.mjs",
     "Store.sys.mjs",
 ]
 
