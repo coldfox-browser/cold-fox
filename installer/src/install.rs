@@ -24,7 +24,7 @@ const MANIFEST: &str = "coldfox-files.lst";
 /// Its first line. A file without it is somebody else's and is never read as a list.
 const MANIFEST_HEADER: &str = "Cold Fox setup file list v1";
 /// What still has to run once the uninstaller is closed, see `clean_up`.
-static CLEANUP: OnceLock<String> = OnceLock::new();
+static CLEANUP: OnceLock<(PathBuf, bool)> = OnceLock::new();
 
 #[derive(Clone)]
 pub struct Options {
@@ -270,10 +270,49 @@ fn remove_installed(dir: &Path) {
     }
 }
 
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    norm(a) == norm(b)
+}
+
 /// The default folder belongs to Cold Fox alone, so it can go as a whole.
 fn is_own_folder(dir: &Path, default: &Path) -> bool {
-    let norm = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
-    norm(dir) == norm(default)
+    same_folder(dir, default)
+}
+
+/// Whether something in the registry that starts `registered` is this install's to remove:
+/// it is not when it starts another copy of Cold Fox that is still there.
+fn concerns_this_install(registered: Option<&Path>, dir: &Path) -> bool {
+    registered.is_none_or(|exe| !exe.is_file() || exe.parent().is_some_and(|folder| same_folder(folder, dir)))
+}
+
+/// The program in a command line like `"C:\x\coldfox.exe" -osint -url "%1"`.
+fn program_of(command: &str) -> Option<PathBuf> {
+    command.strip_prefix('"')?.split_once('"').map(|(program, _)| PathBuf::from(program))
+}
+
+/// The browser Windows has on record as installed.
+fn registered_install() -> Option<PathBuf> {
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(UNINSTALL_KEY).ok()?;
+    let dir: String = key.get_value("InstallLocation").ok()?;
+    Some(PathBuf::from(dir).join("coldfox.exe"))
+}
+
+/// What "make Cold Fox my default browser" registered, see coldfox/content/defaultbrowser.js.
+fn registered_default() -> Option<PathBuf> {
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Classes\ColdFoxURL\shell\open\command").ok()?;
+    program_of(&key.get_value::<String, _>("").ok()?)
+}
+
+/// The profile and cache folders under `bases`. A base that is not a full path is skipped:
+/// an empty APPDATA must not mean "the folder Cold Fox in whatever folder this is".
+fn data_folders(bases: impl IntoIterator<Item = Option<std::ffi::OsString>>) -> Vec<PathBuf> {
+    bases.into_iter().flatten().map(PathBuf::from).filter(|p| p.is_absolute()).map(|p| p.join("Cold Fox")).collect()
+}
+
+/// Whether there is anything here to uninstall, a half-finished install included.
+fn is_installed(dir: &Path) -> bool {
+    dir.join("coldfox.exe").is_file() || read_manifest(dir).is_some()
 }
 
 // ---------- where to install ----------
@@ -303,19 +342,6 @@ fn resolve_dir(chosen: &Path, default: &Path) -> Result<PathBuf, String> {
 pub fn install_dir(chosen: &Path) -> Result<PathBuf, String> {
     resolve_dir(chosen, &default_dir())
 }
-
-/// Runs from `clean_up`, a moment after uninstall.exe has closed.
-fn cleanup_command(dir: &Path, own_folder: bool) -> String {
-    let wait = "ping 127.0.0.1 -n 3 >nul";
-    if own_folder {
-        format!("{wait} & rmdir /s /q \"{}\"", dir.display())
-    } else {
-        // Without /s: the folder goes only if nothing of the person's is left in it.
-        format!("{wait} & del /f /q \"{}\" & rmdir \"{}\"", dir.join("uninstall.exe").display(), dir.display())
-    }
-}
-
-// ---------- install ----------
 
 // An update is unpacked into a work folder first and only then moved over the old files, which
 // wait in the same work folder until everything is in place.
@@ -530,38 +556,44 @@ pub fn install_dir_of_self() -> Option<PathBuf> {
 
 pub fn uninstall(remove_data: bool, progress: &dyn Fn(f32, &str)) -> Result<(), String> {
     let dir = install_dir_of_self().ok_or("Could not tell where Cold Fox is installed.")?;
-    if !dir.join("coldfox.exe").exists() {
+    if !is_installed(&dir) {
         return Err("Cold Fox was not found next to this uninstaller.".into());
     }
 
     progress(0.10, "Closing Cold Fox");
     kill_coldfox(&dir);
 
+    // With a second copy installed elsewhere, what points at that one stays.
+    let listed_here = concerns_this_install(registered_install().as_deref(), &dir);
     progress(0.30, "Removing shortcuts");
-    let _ = fs::remove_file(start_menu_lnk());
-    let _ = fs::remove_file(desktop_lnk());
+    if listed_here {
+        let _ = fs::remove_file(start_menu_lnk());
+        let _ = fs::remove_file(desktop_lnk());
+    }
 
     progress(0.50, "Cleaning the registry");
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
-    // Entries Cold Fox writes itself when it is made the default browser.
-    for k in [
-        r"Software\Classes\ColdFoxHTML",
-        r"Software\Classes\ColdFoxURL",
-        r"Software\Clients\StartMenuInternet\ColdFox",
-    ] {
-        let _ = hkcu.delete_subkey_all(k);
+    if listed_here {
+        let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
     }
-    if let Ok(reg) = hkcu.open_subkey_with_flags(r"Software\RegisteredApplications", KEY_SET_VALUE) {
-        let _ = reg.delete_value("Cold Fox");
+    // Entries Cold Fox writes itself when it is made the default browser.
+    if concerns_this_install(registered_default().as_deref(), &dir) {
+        for k in [
+            r"Software\Classes\ColdFoxHTML",
+            r"Software\Classes\ColdFoxURL",
+            r"Software\Clients\StartMenuInternet\ColdFox",
+        ] {
+            let _ = hkcu.delete_subkey_all(k);
+        }
+        if let Ok(reg) = hkcu.open_subkey_with_flags(r"Software\RegisteredApplications", KEY_SET_VALUE) {
+            let _ = reg.delete_value("Cold Fox");
+        }
     }
 
     if remove_data {
         progress(0.65, "Removing your bookmarks, history and settings");
-        for var in ["APPDATA", "LOCALAPPDATA"] {
-            if let Ok(base) = std::env::var(var) {
-                let _ = fs::remove_dir_all(PathBuf::from(base).join("Cold Fox"));
-            }
+        for folder in data_folders(["APPDATA", "LOCALAPPDATA"].map(std::env::var_os)) {
+            let _ = fs::remove_dir_all(folder);
         }
     }
 
@@ -577,22 +609,37 @@ fn remove_files(dir: &Path, own_folder: bool) {
     if !own_folder {
         remove_installed(dir);
     }
-    let _ = CLEANUP.set(cleanup_command(dir, own_folder));
+    let _ = CLEANUP.set((dir.to_path_buf(), own_folder));
+}
+
+/// The command `clean_up` leaves running. The folder reaches cmd through a variable, so a
+/// "%name%" in a folder's name stays as written and never points somewhere else.
+fn cleanup_process(dir: &Path, own_folder: bool) -> Command {
+    let script = if own_folder {
+        r#"ping 127.0.0.1 -n 3 >nul & rmdir /s /q "%CF_DIR%""#
+    } else {
+        // Without /s: the folder goes only if nothing of the person's is left in it.
+        r#"ping 127.0.0.1 -n 3 >nul & del /f /q "%CF_DIR%\uninstall.exe" & rmdir "%CF_DIR%""#
+    };
+    let mut command = Command::new(system32("cmd.exe"));
+    command
+        // /D: no AutoRun commands from the registry first.
+        .args(["/D", "/C"])
+        .raw_arg(script)
+        .env("CF_DIR", dir)
+        // Started from the install folder, it would keep that folder from being removed. System32,
+        // because cmd looks for ping in the current folder first.
+        .current_dir(system32(""))
+        // Not DETACHED: Windows then ignores NO_WINDOW and ping opens a console window of its own.
+        .creation_flags(NO_WINDOW);
+    command
 }
 
 /// uninstall.exe cannot delete itself or its folder while it runs, so call this last, after
 /// the window has closed. Does nothing if nothing was uninstalled.
 pub fn clean_up() {
-    let Some(command) = CLEANUP.get() else { return };
-    let _ = Command::new(system32("cmd.exe"))
-        .arg("/C")
-        .raw_arg(command)
-        // Started from the install folder, it would keep that folder from being removed. System32,
-        // because cmd looks for ping in the current folder first.
-        .current_dir(system32(""))
-        // Not DETACHED: Windows then ignores NO_WINDOW and ping opens a console window of its own.
-        .creation_flags(NO_WINDOW)
-        .spawn();
+    let Some((dir, own_folder)) = CLEANUP.get() else { return };
+    let _ = cleanup_process(dir, *own_folder).spawn();
 }
 
 #[cfg(test)]
@@ -664,8 +711,7 @@ mod tests {
         let root = scratch("command");
         let dir = root.join("My Apps & things");
         let run = |dir: &Path| {
-            let status = Command::new("cmd").arg("/C").raw_arg(cleanup_command(dir, false)).creation_flags(NO_WINDOW).status();
-            status.unwrap();
+            cleanup_process(dir, false).status().unwrap();
         };
 
         put(&dir, "uninstall.exe");
@@ -687,8 +733,9 @@ mod tests {
         let chosen = Path::new(r"C:\Users\x\Documents");
         assert!(is_own_folder(Path::new(r"c:\users\x\appdata\local\programs\cold fox"), own));
         assert!(!is_own_folder(chosen, own));
-        assert!(cleanup_command(own, true).contains("rmdir /s /q"));
-        assert!(!cleanup_command(chosen, false).contains("/s"));
+        let script = |own_folder| format!("{:?}", cleanup_process(chosen, own_folder));
+        assert!(script(true).contains("rmdir /s /q"));
+        assert!(!script(false).contains("/s "));
     }
 
     fn junction(link: &Path, target: &Path) {
@@ -863,10 +910,55 @@ mod tests {
         assert!(!dir.join("coldfox.exe").exists());
 
         // The default folder goes as a whole, which must not follow the junction either.
-        Command::new("cmd").arg("/C").raw_arg(cleanup_command(&dir, true)).creation_flags(NO_WINDOW).status().unwrap();
+        cleanup_process(&dir, true).status().unwrap();
         assert!(!dir.exists());
         assert!(outside.join("a.dll").is_file() && outside.join("deep/b.dll").is_file());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_percent_name_in_the_folder_is_not_expanded() {
+        let root = scratch("percent");
+        put(&root, "%CF_PROBE%/coldfox.exe");
+        put(&root, "victim/thesis.docx");
+
+        cleanup_process(&root.join("%CF_PROBE%"), true).env("CF_PROBE", "victim").status().unwrap();
+
+        assert!(!root.join("%CF_PROBE%").exists());
+        assert!(root.join("victim/thesis.docx").is_file());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn another_installed_copy_keeps_its_shortcuts_and_registry_entries() {
+        let root = scratch("two");
+        let (a, b) = (root.join("a b"), root.join("Łódź"));
+        put(&a, "coldfox.exe");
+        put(&b, "coldfox.exe");
+        assert!(concerns_this_install(Some(&a.join("coldfox.exe")), &a));
+        assert!(concerns_this_install(None, &a));
+        assert!(concerns_this_install(Some(&root.join("gone/coldfox.exe")), &a));
+        assert!(!concerns_this_install(Some(&b.join("coldfox.exe")), &a));
+        let command = format!("\"{}\" -osint -url \"%1\"", b.join("coldfox.exe").display());
+        assert_eq!(program_of(&command), Some(b.join("coldfox.exe")));
+        assert_eq!(program_of("coldfox.exe %1"), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn data_is_only_looked_for_under_full_paths() {
+        let bases = [None, Some("".into()), Some("relative".into()), Some(r"C:\Users\x\AppData\Roaming".into())];
+        assert_eq!(data_folders(bases), [PathBuf::from(r"C:\Users\x\AppData\Roaming\Cold Fox")]);
+    }
+
+    #[test]
+    fn a_half_install_can_be_uninstalled() {
+        let dir = scratch("half");
+        put(&dir, "thesis.docx");
+        assert!(!is_installed(&dir));
+        write_manifest(&dir, &["coldfox.exe".into()]).unwrap();
+        assert!(is_installed(&dir), "no coldfox.exe yet, but the list is there");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
