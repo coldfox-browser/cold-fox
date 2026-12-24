@@ -48,8 +48,18 @@ const ColdFoxReader = {
     try {
       if (spec.startsWith("about:reader?")) {
         ColdFoxReaderParent.leave(browser);
-      } else if (!/^(https?|file):/.test(spec) || !(await ColdFoxReaderParent.enter(browser))) {
+      } else if (!/^(https?|file):/.test(spec)) {
         showToast("No article to read on this page");
+      } else {
+        // what the padlock says of the page now; reader view goes on saying it
+        browser.coldfoxReaderFrom = {
+          url: spec.replace(/#.*/, ""),
+          level: ColdFoxSecurity.level(selected),
+          cert: browser.securityUI?.secInfo?.serverCert,
+        };
+        if (!(await ColdFoxReaderParent.enter(browser))) {
+          showToast("No article to read on this page");
+        }
       }
     } catch (e) {
       console.error(e);

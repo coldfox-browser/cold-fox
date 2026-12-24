@@ -156,6 +156,9 @@ const ColdFoxSecurity = {
     if (!uri || uri.spec !== tab.url) {
       return null;
     }
+    if (uri.spec.startsWith("about:reader?")) {
+      return this.readerLevel(b);
+    }
     if (uri.schemeIs("http")) {
       return { level: "insecure", label: "Not secure" };
     }
@@ -171,6 +174,16 @@ const ColdFoxSecurity = {
       return { level: "secure", label: "" };
     }
     return state & W.STATE_IS_BROKEN ? { level: "insecure", label: "Not fully secure" } : null;
+  },
+
+  // Reader view shows what came over the original page's connection, so it keeps that
+  // page's mark. A reader page brought back later has none for https: nothing is known.
+  readerLevel(b) {
+    let url = ColdFoxReader.pageUrl(b.currentURI.spec).replace(/#.*/, "");
+    if (/^http:/i.test(url)) {
+      return { level: "insecure", label: "Not secure" };
+    }
+    return b.coldfoxReaderFrom?.url === url ? b.coldfoxReaderFrom.level : null;
   },
 
   render() {
@@ -202,8 +215,11 @@ const ColdFoxSecurity = {
     if (!now) {
       return;
     }
-    let cert = this.problem(selected)?.info?.serverCert || selected.browser.securityUI?.secInfo?.serverCert;
-    let uri = Services.io.newURI(selected.url);
+    let page = ColdFoxReader.pageUrl(selected.url);
+    let cert = page === selected.url
+      ? this.problem(selected)?.info?.serverCert || selected.browser.securityUI?.secInfo?.serverCert
+      : selected.browser.coldfoxReaderFrom?.cert;
+    let uri = Services.io.newURI(page);
     let title = now.level === "secure" ? "Connection is secure" : now.label;
     let text = {
       secure: "What you send to this site and get from it is encrypted.",
