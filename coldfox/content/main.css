@@ -118,6 +118,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #shield-count { font-size: 12px; font-weight: 600; }
 #shield[off] { color: var(--muted); opacity: .6; }
 
+/* ---------- private window: dark violet whatever the theme, and it says so ---------- */
+:root[private][data-theme] { --bg:#1B1130; --panel:#2A1D47; --field:#1B1130; --line:#47356E;
+  --text:#F0E9FF; --muted:#C2B2E6; --accent:#C4A1FF; --on-accent:#1B1130; --hover:rgba(196,161,255,.16); }
+:root[private][data-theme] body { background: var(--bg); }
+:root[private] #brand-name::after { content: "Private"; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; vertical-align: 2px; }
+:root[private] #home .home-inner::before { content: "Private window. Cold Fox keeps no history, tabs or new passwords from here, and cookies are forgotten when the last private window closes. Downloads and bookmarks you make stay. Sites and your network can still see you."; display: block; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; line-height: 1.5; text-align: center; }
+/* extensions stay out of private windows */
+:root[private] #ext-btn, :root[private] #ext-actions { display: none; }
+
 /* ---------- own title bar ---------- */
 #winctl { position: fixed; top: 0; right: 0; z-index: 20; display: flex; height: 40px; -moz-window-dragging: no-drag; }
 #winctl button { width: 46px; height: 40px; border-radius: 0; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; font-size: 10px; color: var(--text); }

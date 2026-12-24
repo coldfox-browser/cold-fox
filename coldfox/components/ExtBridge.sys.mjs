@@ -6,7 +6,16 @@
 // (ext-coldfox*.js), which runs in the extension machinery's own global.
 export const ExtBridge = {
   // Set by main.js: { window, tabs, getSelected(), newTab(), closeTab(), selectTab(), load() }
-  host: null,
+  _host: null,
+  get host() {
+    return this._host;
+  },
+  // A private window is never handed to extensions.
+  set host(host) {
+    if (!host?.window?.browsingContext?.usePrivateBrowsing) {
+      this._host = host;
+    }
+  },
   // Extension id -> browserAction API instance (see ext-coldfox-action.js).
   actions: new Map(),
   _tabListeners: new Set(),
@@ -28,7 +37,10 @@ export const ExtBridge = {
   emitTab(type, tab, info = {}) {
     for (let fn of [...this._tabListeners]) {
       try {
-        fn(type, tab, info);
+        // nor do they hear about its tabs
+        if (!tab.node?.ownerDocument.documentElement.hasAttribute("private")) {
+          fn(type, tab, info);
+        }
       } catch (e) {
         console.error(e);
       }

@@ -63,6 +63,9 @@ const ColdFoxAgent = {
 
   init() {
     this.registerActor();
+    if (PRIVATE) {
+      return; // no button, and the running server stays on the normal window
+    }
     $("agent-btn").addEventListener("click", () => this.setEnabled(false));
     if (this.enabled) {
       this.start();
@@ -101,6 +104,10 @@ const ColdFoxAgent = {
   },
 
   setEnabled(on) {
+    if (PRIVATE) {
+      showToast("Change the AI agent link in a normal window.");
+      return;
+    }
     Services.prefs.setBoolPref(PREF_AGENT, on);
     if (on) {
       this.start();
@@ -122,6 +129,10 @@ const ColdFoxAgent = {
   },
 
   host() {
+    // an agent is never shown a private window
+    if (PRIVATE) {
+      return this.server.host;
+    }
     const tabInfo = t => ({
       id: t.id,
       title: t.browser?.contentTitle || t.title,

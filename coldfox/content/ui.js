@@ -88,6 +88,10 @@ function viewSource() {
 }
 
 function openNewWindow() {
+  if (PRIVATE) {
+    openPrivateWindow(); // Ctrl+N in a private window stays private
+    return;
+  }
   Services.ww.openWindow(null, "chrome://coldfox/content/main.xhtml", "_blank", "chrome,dialog=no,all,resizable,width=1280,height=820", null);
 }
 
@@ -236,6 +240,7 @@ function tabMenu(tab, e) {
   let i = tabs.indexOf(tab);
   showMenu([
     { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
+    { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
     { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
     { label: "Duplicate tab", action: () => duplicateTab(tab) },
@@ -383,6 +388,8 @@ function onKey(e) {
     ColdFoxDevTools.toggle();
   } else if (!e.shiftKey && k.toLowerCase() === "p") {
     ColdFoxPageTools.print();
+  } else if (e.shiftKey && k.toLowerCase() === "p") {
+    openPrivateWindow();
   } else if (!e.shiftKey && k.toLowerCase() === "s") {
     ColdFoxPageTools.save();
   } else if (!e.shiftKey && k.toLowerCase() === "u") {
@@ -516,13 +523,9 @@ function initUI() {
     // already registered by another window
   }
   ColdFoxContextHook.onOpenLink = (browser, data) => {
-    newTab(data.url, !!data.foreground);
+    windowOfPage(browser).newTab(data.url, !!data.foreground);
   };
-  ColdFoxContextHook.onMenu = (browser, data) => {
-    if (selected?.browser === browser) {
-      pageMenu(browser, data);
-    }
-  };
+  ColdFoxContextHook.onMenu = (browser, data) => windowOfPage(browser).onPageMenu(browser, data);
 }
 
 // ---------- sounds (small synthesized sounds, no audio files) ----------

@@ -234,7 +234,9 @@ function makeListener(tab) {
         if (!(flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT)) {
           AdBlock.resetFor(tab.browser);
         }
-        ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+        if (!PRIVATE) {
+          ColdFoxStore.recordVisit(location.spec, tab.browser.contentTitle);
+        }
         refresh();
         renderStar();
       }
@@ -370,7 +372,7 @@ function refresh() {
   $("forward").disabled = !b?.canGoForward;
   renderStar();
   renderShield();
-  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox";
+  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? " (Private)" : "");
   if (document.title !== winTitle) {
     document.title = winTitle;
   }
@@ -633,13 +635,16 @@ let lastSession = "";
 function saveSession() {
   let urls = tabs.map(t => t.browser?.currentURI?.spec || t.url).filter(u => u && !u.startsWith("chrome://"));
   let json = JSON.stringify(urls);
-  if (json !== lastSession) {
+  if (json !== lastSession && !PRIVATE) {
     lastSession = json;
     IOUtils.writeJSON(PathUtils.join(PathUtils.profileDir, "session.json"), urls).catch(() => {});
   }
 }
 
 async function startupUrls() {
+  if (PRIVATE) {
+    return []; // no saved tabs and no home page: the start page
+  }
   switch (getSetting("startup")) {
     case "restore":
       try {
@@ -661,7 +666,10 @@ async function startupUrls() {
 function clearDataIfAsked() {
   if (getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
-    Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+    // opening a private window is not the browser starting: keep the cookies in use
+    if (!PRIVATE) {
+      Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+    }
   }
 }
 
