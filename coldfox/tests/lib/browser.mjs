@@ -238,13 +238,6 @@ export class App {
   async open({ urls = [], private: isPrivate = false, argument } = {}) {
     this.extBridgePromise ||= import("../../components/ExtBridge.sys.mjs?app" + copies++);
     let { ExtBridge } = await this.extBridgePromise;
-    // The module reads files itself and Node gives it no IOUtils: hand it this profile's.
-    let readPinned = (this.readPinned ||= ExtBridge.readPinned);
-    ExtBridge.readPinned = () => {
-      globalThis.IOUtils = this.io();
-      globalThis.PathUtils = { profileDir: "profile", join: (...parts) => parts.join("/") };
-      return readPinned.call(ExtBridge);
-    };
     let win = new Window(this, ExtBridge, isPrivate, argument ?? (urls.join("\n") || undefined));
     this.windows.push(win);
     await win.start();
