@@ -449,8 +449,79 @@ function installBrowserDOMWindow() {
   };
 }
 
+// ---------- drag tabs to reorder them ----------
+function moveTab(tab, to) {
+  let from = tabs.indexOf(tab);
+  if (from < 0 || to === from) {
+    return;
+  }
+  tabs.splice(from, 1);
+  tabs.splice(to, 0, tab);
+  // Putting a node back into the page would replay its entrance animation.
+  tab.node.classList.add("moved");
+  $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
+}
+
+// Where the dragged tab belongs for this pointer position. Pinned tabs stay in front.
+function dropIndex(tab, x, y) {
+  let top = document.documentElement.dataset.layout === "top";
+  let others = tabs.filter(t => t !== tab);
+  let to = others.findIndex(t => {
+    let r = t.node.getBoundingClientRect();
+    if (top) {
+      return x < r.left + r.width / 2;
+    }
+    // compact pinned tabs of the sidebar sit side by side
+    if (t.pinned) {
+      return y < r.top || (y <= r.bottom && x < r.left + r.width / 2);
+    }
+    return y < r.top + r.height / 2;
+  });
+  let pinned = others.filter(t => t.pinned).length;
+  to = to < 0 ? others.length : to;
+  return tab.pinned ? Math.min(to, pinned) : Math.max(to, pinned);
+}
+
+function initTabDrag() {
+  let drag = null;
+  const drop = () => {
+    drag?.tab.node.classList.remove("dragging");
+    drag = null;
+  };
+  $("tabs").addEventListener("mousedown", e => {
+    let node = e.target.closest(".tab");
+    let tab = tabs.find(t => t.node === node);
+    if (e.button === 0 && tab && !e.target.closest("button")) {
+      drag = { tab, x: e.clientX, y: e.clientY, moved: false };
+    }
+  });
+  window.addEventListener("mousemove", e => {
+    if (!drag) {
+      return;
+    }
+    // the button may have been released where we could not see it, or the tab closed
+    if (!(e.buttons & 1) || !tabs.includes(drag.tab)) {
+      drop();
+      return;
+    }
+    if (!drag.moved) {
+      // a click with a shaky hand is not a drag
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) {
+        return;
+      }
+      drag.moved = true;
+      drag.tab.node.classList.add("dragging");
+      selectTab(drag.tab);
+    }
+    moveTab(drag.tab, dropIndex(drag.tab, e.clientX, e.clientY));
+    drag.tab.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  window.addEventListener("mouseup", drop);
+}
+
 // ---------- wiring ----------
 function initUI() {
+  initTabDrag();
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", e => {
     if (!e.target.closest("#ctxmenu")) {
