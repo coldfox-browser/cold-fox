@@ -11,6 +11,8 @@ EXTRA_JS_MODULES += [
     "AgentParent.sys.mjs",
     "AgentServer.sys.mjs",
     "ColdFoxGlue.sys.mjs",
+    "ColdFoxIconChild.sys.mjs",
+    "ColdFoxIconParent.sys.mjs",
     "ContextChild.sys.mjs",
     "ContextParent.sys.mjs",
     "DownloadDialog.sys.mjs",

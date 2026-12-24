@@ -111,6 +111,9 @@ function clearBrowsingData() {
   if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, cookies and cached files?")) {
     return;
   }
+  // Saved site icons tell which sites were visited, so they go with the history.
+  const { IconStore } = ChromeUtils.importESModule("resource:///modules/ColdFoxIconParent.sys.mjs");
+  IconStore.clear().catch(console.error);
   const C = Ci.nsIClearDataService;
   Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
   ColdFoxStore.clearHistory();

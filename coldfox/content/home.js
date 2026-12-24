@@ -78,56 +78,24 @@ const Home = {
     return out;
   },
 
-  // Real site icon: the site's own /favicon.ico, fetched once and kept in memory.
-  iconCache: new Map(),
-  favicon(site, ico) {
-    let origin = new URL(site.url).origin;
-    const use = src => {
-      ico.textContent = "";
-      ico.style.background = "rgba(255,255,255,.92)";
-      ico.append(el("img", { src, alt: "", class: "fav" }));
-    };
-    if (this.iconCache.has(origin)) {
-      if (this.iconCache.get(origin)) {
-        use(this.iconCache.get(origin));
-      }
+  // Real site icon, only from what was saved while the page was open (see
+  // ColdFoxIconChild.sys.mjs). The start page itself never asks a site for it.
+  async favicon(site, ico) {
+    const { IconStore } = ChromeUtils.importESModule("resource:///modules/ColdFoxIconParent.sys.mjs");
+    let src = await IconStore.get(site.url);
+    if (!src) {
       return;
     }
-    const tryImg = src => new Promise(res => {
-      let img = new Image();
-      img.onload = () => res(img.naturalWidth >= 16 ? src : null);
-      img.onerror = () => res(null);
-      img.src = src;
+    // The letter stays unless the saved bytes really are a usable image.
+    let img = el("img", { alt: "", class: "fav" });
+    img.addEventListener("load", () => {
+      if (img.naturalWidth >= 16) {
+        ico.textContent = "";
+        ico.style.background = "rgba(255,255,255,.92)";
+        ico.append(img);
+      }
     });
-    (async () => {
-      let found = await tryImg(origin + "/favicon.ico");
-      if (!found) {
-        // No icon at the usual place: read the icon the page itself declares.
-        try {
-          let res = await fetch(site.url, { credentials: "omit", signal: AbortSignal.timeout(6000) });
-          let doc = new DOMParser().parseFromString((await res.text()).slice(0, 300000), "text/html");
-          let links = [...doc.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="shortcut icon"]')];
-          let size = l => parseInt((l.getAttribute("sizes") || "0").split("x")[0], 10) || 0;
-          links.sort((x, y) => size(y) - size(x));
-          for (let l of links) {
-            let href = l.getAttribute("href");
-            if (!href) {
-              continue;
-            }
-            let abs = new URL(href, res.url || site.url).href;
-            if (/^https?:|^data:image/.test(abs) && (found = await tryImg(abs))) {
-              break;
-            }
-          }
-        } catch (e) {
-          // offline or blocked: keep the letter
-        }
-      }
-      this.iconCache.set(origin, found);
-      if (found && ico.isConnected) {
-        use(found);
-      }
-    })();
+    img.src = src;
   },
 
   card(title, cls, ...kids) {
@@ -169,7 +137,7 @@ const Home = {
           ico,
           el("span", { class: "lbl", text: s.host }));
         t.addEventListener("click", () => load(selected, s.url));
-        this.favicon(s, ico);
+        this.favicon(s, ico).catch(console.error);
         return t;
       })) : el("p", { class: "empty", text: "Sites you visit and bookmark will show up here." });
       let links = this.card("Quick links", "w-links", tiles);
@@ -357,3 +325,16 @@ const Home = {
 };
 
 window.addEventListener("unload", () => Home.flushStats());
+
+try {
+  ChromeUtils.registerWindowActor("ColdFoxIcon", {
+    parent: { esModuleURI: "resource:///modules/ColdFoxIconParent.sys.mjs" },
+    child: { esModuleURI: "resource:///modules/ColdFoxIconChild.sys.mjs", events: { pageshow: {} } },
+    matches: ["http://*/*", "https://*/*"],
+    messageManagerGroups: ["browsers"],
+    remoteTypes: ["web"],
+    safeForUntrustedWebProcess: true,
+  });
+} catch (e) {
+  // already registered by another window
+}
