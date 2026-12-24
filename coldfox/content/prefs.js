@@ -272,7 +272,9 @@ const Prefs = {
     ];
 
     // Privacy & security
-    let adStatus = el("span", { class: "pstatus", text: AdBlock.ruleCount + " filter rules active." });
+    const adSummary = () => AdBlock.ruleCount + " filter rules active." +
+      (AdBlock.updated ? " Lists updated " + new Date(AdBlock.updated).toLocaleDateString("en-US", { dateStyle: "medium" }) + "." : "");
+    let adStatus = el("span", { class: "pstatus", text: adSummary() });
     cats.privacy = [
       this.section("Tracking protection",
         this.row("Protection level", "", this.radios("tracking", [
@@ -287,7 +289,8 @@ const Prefs = {
         this.row("Filter lists", "EasyList and EasyPrivacy.", el("div", { class: "pstack" }, this.button("Update filter lists", async () => {
           adStatus.textContent = "Downloading lists...";
           try {
-            adStatus.textContent = "Done. " + (await AdBlock.update()) + " filter rules active.";
+            await AdBlock.update();
+            adStatus.textContent = "Done. " + adSummary();
           } catch (e) {
             adStatus.textContent = "Update failed: " + e.message;
           }
