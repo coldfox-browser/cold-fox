@@ -4,7 +4,8 @@
 
 :root {
   --bg: #E2EBF3; --panel: #F7FAFC; --field: #FFFFFF; --line: #C5D4E3;
-  --text: #0F2A44; --muted: #4A6580; --accent: #2E75B6; --on-accent: #FFFFFF;
+  --text: #0F2A44; --muted: #415C77; --accent: #27659E; --on-accent: #FFFFFF;
+  --warn: #8A5200; --danger: #B4232A;
   --hover: rgba(46,117,182,.12); --radius: 10px;
   --ts: 1; /* Settings > Text size */
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -12,10 +13,10 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] { --bg:#0B1B33; --panel:#12294A; --field:#0B1B33; --line:#1E3A5F;
-    --text:#E0F2FE; --muted:#9CC3DE; --accent:#7DD3FC; --on-accent:#0B1B33; --hover:rgba(125,211,252,.14); }
+    --text:#E0F2FE; --muted:#9CC3DE; --accent:#7DD3FC; --on-accent:#0B1B33; --hover:rgba(125,211,252,.14); --warn:#F0A94A; --danger:#FF8A8F; }
 }
 :root[data-theme="dark"] { --bg:#0B1B33; --panel:#12294A; --field:#0B1B33; --line:#1E3A5F;
-  --text:#E0F2FE; --muted:#9CC3DE; --accent:#7DD3FC; --on-accent:#0B1B33; --hover:rgba(125,211,252,.14); }
+  --text:#E0F2FE; --muted:#9CC3DE; --accent:#7DD3FC; --on-accent:#0B1B33; --hover:rgba(125,211,252,.14); --warn:#F0A94A; --danger:#FF8A8F; }
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -25,7 +26,7 @@ html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text);
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
 button:hover { background: var(--hover); }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 #app { display: flex; height: 100%; }
 #sidebar { width: 232px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px; background: var(--bg); }
@@ -100,8 +101,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 /* ---------- padlock and load errors ---------- */
 #toolbar #sitesec { width: auto; min-width: 32px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px; font-size: calc(13px * var(--ts)); white-space: nowrap; color: var(--muted); }
 #toolbar #sitesec[hidden], #secpanel[hidden], #loaderror[hidden] { display: none; }
-#toolbar #sitesec[level="insecure"], #secpanel[level="insecure"] b { color: #B86E00; }
-#toolbar #sitesec[level="danger"], #secpanel[level="danger"] b { color: #D93036; }
+#toolbar #sitesec[level="insecure"], #secpanel[level="insecure"] b { color: var(--warn); }
+#toolbar #sitesec[level="danger"], #secpanel[level="danger"] b { color: var(--danger); }
 #secpanel { position: fixed; z-index: 30; width: 340px; max-width: calc(100vw - 16px); padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.28); }
 #secpanel p { margin: 6px 0 10px; color: var(--muted); line-height: 1.45; }
 #secpanel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: calc(13px * var(--ts)); }
@@ -110,7 +111,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #loaderror { position: absolute; inset: 0; z-index: 2; display: flex; overflow: auto; padding: 24px; background: var(--panel); }
 .le-card { width: 520px; max-width: 100%; margin: auto; line-height: 1.5; }
 .le-card h1 { margin: 0 0 8px; font-size: calc(26px * var(--ts)); letter-spacing: -.02em; }
-#loaderror[cert] h1 { color: #D93036; }
+#loaderror[cert] h1 { color: var(--danger); }
 .le-url, .le-code { color: var(--muted); font-size: calc(12.5px * var(--ts)); overflow-wrap: anywhere; }
 #main { position: relative; }
 #suggest, #bookmarks { position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -174,7 +175,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 
 /* ---------- private window: dark violet whatever the theme, and it says so ---------- */
 :root[private][data-theme] { --bg:#1B1130; --panel:#2A1D47; --field:#1B1130; --line:#47356E;
-  --text:#F0E9FF; --muted:#C2B2E6; --accent:#C4A1FF; --on-accent:#1B1130; --hover:rgba(196,161,255,.16); }
+  --text:#F0E9FF; --muted:#C2B2E6; --accent:#C4A1FF; --on-accent:#1B1130; --hover:rgba(196,161,255,.16); --warn:#F0A94A; --danger:#FF8A8F; }
 :root[private][data-theme] body { background: var(--bg); }
 :root[private] #brand-name::after { content: "Private"; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: calc(11px * var(--ts)); font-weight: 700; vertical-align: 2px; }
 :root[private] #home .home-inner::before { content: "Private window. Cold Fox keeps no history, tabs or new passwords from here, and cookies are forgotten when the last private window closes. Downloads and bookmarks you make stay. Sites and your network can still see you."; display: block; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; line-height: 1.5; text-align: center; }
@@ -256,7 +257,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 #pwbar[hidden] { display: none; }
 #pwbar .pw-text { flex: 1 1 100%; }
 #pwbar button { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
-#pwbar button.primary { background: var(--accent); color: #0B1B33; border-color: transparent; font-weight: 600; }
+#pwbar button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 #pwbar button[hidden] { display: none; }
 #permbar { position: fixed; z-index: 32; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; width: 380px; max-width: calc(100vw - 24px); padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: calc(13px * var(--ts)); animation: popIn .16s var(--ease); }
 #permbar[hidden], #permbar [hidden] { display: none; }
@@ -329,10 +330,6 @@ button:active:not(:disabled) { transform: scale(.94); }
 #shield.bump #shield-icon { animation: bump .3s var(--ease); }
 #star[on] { animation: bump .3s var(--ease); }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
-
 /* ---------- start page ---------- */
 #home { flex: 1; min-height: 0; overflow-y: auto; }
 #home[hidden], #content[hidden] { display: none; }
@@ -369,14 +366,16 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 /* ---------- Liquid glass (Apple style, one theme, follows system light/dark) ---------- */
 :root[data-theme="glass"] {
   --bg: #E8EDF8; --panel: rgba(255, 255, 255, .40); --field: rgba(255, 255, 255, .55); --line: rgba(255, 255, 255, .72);
-  --text: #1C1C1E; --muted: rgba(60, 60, 67, .62); --accent: #0A84FF; --on-accent: #FFFFFF; --hover: rgba(120, 120, 128, .15);
+  --text: #1C1C1E; --muted: rgba(60, 60, 67, .86); --accent: #0058B8; --on-accent: #FFFFFF; --hover: rgba(120, 120, 128, .15);
+  --warn: #7A4800; --danger: #9E1B22;
   --glass-edge: rgba(255, 255, 255, .95); --glass-shadow: rgba(40, 50, 110, .18); --radius: 14px;
   font-family: -apple-system, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="glass"] {
     --bg: #0A0A12; --panel: rgba(58, 58, 84, .36); --field: rgba(255, 255, 255, .09); --line: rgba(255, 255, 255, .16);
-    --text: #F5F5F7; --muted: rgba(235, 235, 245, .62); --hover: rgba(255, 255, 255, .12);
+    --text: #F5F5F7; --muted: rgba(235, 235, 245, .86); --hover: rgba(255, 255, 255, .12);
+    --accent: #8AC4FF; --on-accent: #001B36; --warn: #FFCB8A; --danger: #FFC0C4;
     --glass-edge: rgba(255, 255, 255, .34); --glass-shadow: rgba(0, 0, 0, .45);
   }
 }
@@ -479,11 +478,11 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 :root[data-theme="glass"] .stat span { font-size: calc(12px * var(--ts)); }
 :root[data-theme="glass"] .card.w-notes #home-notes { color: var(--text); border: 0; padding: 0; min-height: 0; height: 100%; resize: none; }
 /* calendar widget */
-.cal-head { color: #FF3B30; font-weight: 700; font-size: calc(13px * var(--ts)); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.cal-head { color: var(--danger); font-weight: 700; font-size: calc(13px * var(--ts)); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; font-size: calc(11.5px * var(--ts)); line-height: 1; flex: 1; align-content: space-between; }
 .cal-grid .dn { color: var(--muted); font-weight: 600; font-size: calc(10px * var(--ts)); }
 .cal-grid .d { display: grid; place-items: center; height: 19px; }
-.cal-grid .today { background: #FF3B30; color: #fff; border-radius: 50%; font-weight: 700; width: 19px; margin: 0 auto; }
+.cal-grid .today { background: #D9251C; color: #fff; border-radius: 50%; font-weight: 700; width: 19px; margin: 0 auto; }
 .cal-grid .off { opacity: .35; }
 /* dock of quick links */
 :root[data-theme="glass"] .card.w-links { order: 10; grid-column: 1 / -1; grid-row: auto; height: auto; justify-self: center; padding: 10px 14px; border-radius: 30px; }
@@ -539,6 +538,7 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 .pstatus { color: var(--muted); font-size: calc(12.5px * var(--ts)); max-width: 320px; text-align: right; }
 .pswitch { width: 42px; height: 24px; border-radius: 12px; background: var(--line); position: relative; padding: 0; transition: background-color .2s var(--ease); }
 .pswitch i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.pswitch:not([on]), .choice.toggle:not([selected]) .switch { box-shadow: inset 0 0 0 1px var(--muted); }
 .pswitch[on] { background: var(--accent); }
 .pswitch[on] i { transform: translateX(18px); }
 .pinput { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: calc(13.5px * var(--ts)); box-sizing: border-box; max-width: 100%; }
@@ -595,7 +595,7 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 .dlmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dlname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dlstat { font-size: calc(12px * var(--ts)); color: var(--muted); }
-.dlrow.err .dlstat { color: #ff8a8a; }
+.dlrow.err .dlstat { color: var(--danger); }
 .dlbar { height: 4px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .dlbar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 .dlact { display: flex; gap: 4px; }
@@ -624,9 +624,27 @@ button.link { color: var(--accent); padding: 4px 0; font-size: calc(13px * var(-
 #dev-out { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; font: calc(12.5px * var(--ts))/1.5 Consolas, monospace; user-select: text; }
 .devline { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
 .devline.in { color: var(--muted); }
-.devline.err, .devline.error { color: #E5484D; }
-.devline.warn { color: #D9A100; }
+.devline.err, .devline.error { color: var(--danger); }
+.devline.warn { color: var(--warn); }
 .devtree { margin: 0; font: inherit; }
-.devmark { background: var(--accent); color: #0B1B33; }
+.devmark { background: var(--accent); color: var(--on-accent); }
 #dev-input { margin: 6px 8px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--text); font: calc(12.5px * var(--ts)) Consolas, monospace; }
 #dev-input[hidden] { display: none; }
+
+/* Last, so the rules above cannot take the ring or the stillness away. */
+/* ---------- keyboard focus ---------- */
+/* inside lists that clip their edges the ring is drawn inwards */
+.tab:focus-visible, .tab button:focus-visible, #ctxmenu .item:focus-visible, .pdd .pdmenu button:focus-visible, .pnavitem:focus-visible { outline-offset: -2px; }
+/* fields that replace the ring with a coloured border keep the ring for the keyboard */
+#urlbar:focus-visible, #find-input:focus-visible, .field:focus-visible, .psearch:focus-visible, .pinput:focus-visible, #home-notes:focus-visible,
+:root[data-theme="glass"] .card.w-notes #home-notes:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#ctxmenu .item:focus-visible, .pdd .pdmenu button:focus-visible { background: var(--hover); }
+.tab:focus-visible .close, .tab:focus-within .close { opacity: .8; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+  /* no lifting or growing under the pointer */
+  .choice:hover, .tile:hover, :root[data-theme="glass"] .tile:hover, button:active:not(:disabled), .choice:active { transform: none; }
+}

@@ -300,10 +300,11 @@ function newTab(url = NEWTAB_URL, select = true, opts = {}) {
     $("content").append(tab.browser);
   applyScheme(tab.browser);
   }
-  tab.node = el("div", { class: "tab", role: "tab" },
+  tab.node = el("div", { class: "tab", role: "tab", tabindex: "-1", "aria-selected": "false", "aria-label": tab.title },
     el("span", { class: "dot" }),
     el("span", { class: "title", text: tab.title }),
-    el("button", { class: "close", type: "button", title: "Close tab", text: "\u00d7" }));
+    el("button", { class: "close", type: "button", tabindex: "-1", title: "Close tab", "aria-label": "Close tab", text: "\u00d7" }));
+  tab.node.addEventListener("keydown", e => tabKey(tab, e));
   tab.node.addEventListener("click", e => {
     if (e.target.classList.contains("close")) {
       closeTab(tab);
@@ -487,6 +488,8 @@ function selectTab(tab) {
   for (let t of tabs) {
     let on = t === tab;
     t.node.toggleAttribute("selected", on);
+    t.node.setAttribute("aria-selected", String(on));
+    t.node.tabIndex = on ? 0 : -1;
     if (t.browser) {
       t.browser.hidden = !on;
       t.browser.docShellIsActive = on || !!window.ColdFoxPip?.keeps(t.browser);
@@ -545,6 +548,7 @@ function closeTab(tab, asked) {
   }
   let i = tabs.indexOf(tab);
   let closedUrl = tabAddress(tab);
+  let focused = tab.node.contains(document.activeElement);
   if (closedUrl && !tab.prefs && !closedUrl.startsWith("chrome:") && closedUrl !== "about:blank") {
     closedTabs.push({ url: closedUrl, title: tab.title });
     closedTabs.splice(0, Math.max(0, closedTabs.length - 25));
@@ -557,6 +561,8 @@ function closeTab(tab, asked) {
   tab.browser?.remove();
   sfx("close");
   tab.node.classList.add("closing");
+  tab.node.removeAttribute("tabindex");
+  tab.node.setAttribute("aria-hidden", "true");
   setTimeout(() => tab.node.remove(), 170);
   if (!tabs.length) {
     // Closing the last tab never quits: you get the start page back.
@@ -565,6 +571,10 @@ function closeTab(tab, asked) {
   }
   if (selected === tab) {
     selectTab(tabs[Math.min(i, tabs.length - 1)]);
+  }
+  // closed from the tab strip with the keyboard: stay there
+  if (focused && globalThis.ColdFoxA11y?.byKeyboard) {
+    tabs[Math.min(i, tabs.length - 1)].node.focus();
   }
 }
 
@@ -639,6 +649,7 @@ function refresh() {
     if (t.pinned) {
       paintPin(t);
     }
+    paintTabLabel(t);
   }
   if (!selected) {
     return;
@@ -1061,9 +1072,11 @@ function showSuggestions() {
     box.hidden = true;
     return;
   }
-  box.replaceChildren(...items.map(it => {
-    let row = el("div", { class: "row", "data-url": it.url },
-      el("span", { class: "k", text: it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
+  $("urlbar").removeAttribute("aria-activedescendant");
+  box.replaceChildren(...items.map((it, i) => {
+    let name = it.title + ", " + it.url + (it.kind === "bookmark" ? ", bookmark" : "");
+    let row = el("div", { class: "row", id: "suggestion-" + i, role: "option", "aria-selected": "false", "aria-label": name, "data-url": it.url },
+      el("span", { class: "k", "aria-hidden": "true", text: it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
       el("span", { class: "t", text: it.title }),
       el("span", { class: "u", text: it.url }));
     row.addEventListener("mousedown", e => {
@@ -1086,9 +1099,16 @@ function moveSuggestion(step) {
   let rows = [...box.children];
   let i = rows.findIndex(r => r.hasAttribute("selected"));
   rows[i]?.removeAttribute("selected");
+  rows[i]?.setAttribute("aria-selected", "false");
   let n = rows.length + 1; // the extra place is your own text
   i = ((i + 1 + step + n) % n) - 1;
   rows[i]?.setAttribute("selected", "");
+  rows[i]?.setAttribute("aria-selected", "true");
+  if (rows[i]) {
+    $("urlbar").setAttribute("aria-activedescendant", rows[i].id);
+  } else {
+    $("urlbar").removeAttribute("aria-activedescendant");
+  }
   $("urlbar").value = rows[i]?.dataset.url ?? box.dataset.typed;
 }
 

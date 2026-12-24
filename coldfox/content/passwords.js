@@ -19,6 +19,7 @@ const ColdFoxPasswords = {
   },
 
   hide() {
+    globalThis.ColdFoxA11y?.closing(this.bar);
     this.bar.hidden = true;
     this.pending = null;
     this.clearAccounts();
@@ -83,6 +84,7 @@ const ColdFoxPasswords = {
     };
     this.pending = browser;
     this.bar.hidden = false;
+    globalThis.ColdFoxA11y?.announce(this.bar.querySelector(".pw-text").textContent + " Press F6 to answer.");
     return { dismiss: () => this.hide() };
   },
 

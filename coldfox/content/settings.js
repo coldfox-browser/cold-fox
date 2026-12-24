@@ -120,7 +120,10 @@ function sChoices(items, current, onPick) {
   // Remember the pick right away: some settings (like the search engine) are
   // saved asynchronously, and reading them back would still show the old one.
   let chosen = current();
-  const paint = () => box.querySelectorAll(".choice").forEach((c, i) => c.toggleAttribute("selected", items[i].value === chosen));
+  const paint = () => box.querySelectorAll(".choice").forEach((c, i) => {
+    c.toggleAttribute("selected", items[i].value === chosen);
+    c.setAttribute("aria-pressed", String(items[i].value === chosen));
+  });
   for (let it of items) {
     let b = el("button", { class: "choice", type: "button" },
       el("div", {}, el("b", { text: it.label }), el("span", { text: it.hint || "" })));
@@ -158,7 +161,7 @@ function sButton(label, onClick, cls = "") {
 }
 
 function sInput(placeholder, value = "") {
-  let i = el("input", { type: "text", class: "field", placeholder, spellcheck: "false" });
+  let i = el("input", { type: "text", class: "field", placeholder, "aria-label": placeholder, spellcheck: "false" });
   i.value = value;
   return i;
 }
@@ -464,7 +467,10 @@ async function showSettings(mode) {
   const root = $("setup");
   root.setAttribute("data-mode", mode);
   root.hidden = false;
+  // The setup covers the window: Tab and screen readers stay in it.
+  $("app").inert = true;
   const close = () => {
+    $("app").inert = false;
     // The setup card fades away and the browser underneath is revealed.
     root.classList.add("leaving");
     setTimeout(() => {
@@ -476,6 +482,20 @@ async function showSettings(mode) {
   const render = async () => {
     let nodes = pages[step]();
     $("setup-pages").replaceChildren(...nodes);
+    let heading = $("setup-pages").querySelector("h1")?.textContent || "";
+    // each group of choices is named by the line above it
+    let title = heading;
+    for (let node of $("setup-pages").children) {
+      if (node.matches(".group")) {
+        title = node.textContent;
+      } else if (node.matches(".choices")) {
+        node.setAttribute("role", "group");
+        node.setAttribute("aria-label", title);
+      } else if (node.matches(".status")) {
+        node.setAttribute("role", "status");
+      }
+    }
+    globalThis.ColdFoxA11y?.announce("Step " + (step + 1) + " of " + pages.length + ": " + heading + ". " + ($("setup-pages").querySelector("p")?.textContent || ""));
     $("setup-pages").classList.remove("swap");
     void $("setup-pages").offsetWidth;
     $("setup-pages").classList.add("swap");
@@ -490,10 +510,17 @@ async function showSettings(mode) {
     }));
     $("setup-card").scrollTop = 0;
   };
+  // Back is hidden on the first page: the focus moves on to Next then.
+  const keepInCard = async () => {
+    await render();
+    if (!$("setup-card").contains(document.activeElement) || !document.activeElement.getClientRects().length || getComputedStyle(document.activeElement).visibility === "hidden") {
+      $("setup-next").focus();
+    }
+  };
   $("setup-back").onclick = () => {
     if (step) {
       step--;
-      render();
+      keepInCard();
     } else if (mode === "settings") {
       close();
     }
@@ -501,7 +528,7 @@ async function showSettings(mode) {
   $("setup-next").onclick = () => {
     if (step < pages.length - 1) {
       step++;
-      render();
+      keepInCard();
       return;
     }
     if (mode === "setup") {
@@ -514,4 +541,5 @@ async function showSettings(mode) {
     close();
   };
   await render();
+  $("setup-next").focus();
 }

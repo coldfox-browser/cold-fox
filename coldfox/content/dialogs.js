@@ -9,6 +9,7 @@
 
 var ColdFoxDialogs = {
   items: new Map(), // overlay -> { browser, actor, finish, focus }
+  asked: 0,
 
   ask(browser, actor, args) {
     let host = "";
@@ -27,9 +28,11 @@ var ColdFoxDialogs = {
     }
     let ok = el("button", { type: "button", class: "primary", text: "OK" });
     let cancel = args.promptType.startsWith("alert") ? null : el("button", { type: "button", text: "Cancel" });
-    let card = el("div", { class: "pagedialog-card", role: "dialog" },
-      el("h2", { text: (host || "This page") + " says" }),
-      el("p", { text: String(args.text ?? "").slice(0, 10000) }),
+    let id = "pagedialog-" + ++this.asked;
+    input?.setAttribute("aria-labelledby", id + "-text");
+    let card = el("div", { class: "pagedialog-card", role: "dialog", "aria-modal": "true", "aria-labelledby": id + "-title", "aria-describedby": id + "-text" },
+      el("h2", { id: id + "-title", text: (host || "This page") + " says" }),
+      el("p", { id: id + "-text", text: String(args.text ?? "").slice(0, 10000) }),
       ...(input ? [input] : []),
       ...(check ? [el("label", {}, check, " " + args.checkLabel)] : []),
       el("div", { class: "buttons" }, ...(cancel ? [cancel] : []), ok));
@@ -79,6 +82,17 @@ var ColdFoxDialogs = {
           e.preventDefault();
           finish(true);
         }
+      });
+      // Tab stays in the question: behind it is the page, which is waiting. Ctrl+L and
+      // the other shortcuts still lead out.
+      card.addEventListener("keydown", e => {
+        if (e.key !== "Tab" || e.ctrlKey || e.altKey) {
+          return;
+        }
+        let stops = [...card.querySelectorAll("input, button")];
+        let i = stops.indexOf(document.activeElement);
+        stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+        e.preventDefault();
       });
       // "listener" is held here too: the browser itself keeps only a weak reference.
       this.items.set(node, { browser, actor, finish, listener, focus: input || ok });

@@ -71,13 +71,96 @@ function pinTab(tab, on) {
   tab.node.toggleAttribute("pinned", on);
   tabs.splice(tabs.indexOf(tab), 1);
   tabs.splice(to, 0, tab);
-  $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
+  placeTabNode(tab, to);
   if (on && tab.sleeping) {
     wake(tab);
   }
   paintPin(tab);
   savePinned();
   refresh();
+}
+
+// Moving a node drops its focus: a tab worked with the keyboard keeps it.
+function placeTabNode(tab, to) {
+  let focused = document.activeElement === tab.node;
+  $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
+  if (focused) {
+    tab.node.focus();
+  }
+}
+
+// What a screen reader calls a tab: its title and the states that only show as icons.
+function paintTabLabel(tab) {
+  let state = [tab.pinned && "pinned", tab.sleeping && "asleep", tab.muted ? "muted" : tab.node.querySelector(".audio") && "playing sound"];
+  let label = [tab.title || tab.url, ...state.filter(Boolean)].join(", ");
+  if (tab.node.getAttribute("aria-label") !== label) {
+    tab.node.setAttribute("aria-label", label);
+  }
+}
+
+// ---------- the tab strip from the keyboard ----------
+// Arrows move along the tabs, Enter or Space shows one, Delete closes it. The menu key
+// and Shift+F10 open the tab menu, Ctrl+Shift+PageUp and PageDown move the tab.
+function tabKey(tab, e) {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target !== tab.node) {
+    return;
+  }
+  let i = tabs.indexOf(tab);
+  let to = {
+    ArrowUp: i - 1,
+    ArrowLeft: i - 1,
+    ArrowDown: i + 1,
+    ArrowRight: i + 1,
+    Home: 0,
+    End: tabs.length - 1,
+  }[e.key];
+  if (to !== undefined) {
+    let next = tabs[(to + tabs.length) % tabs.length];
+    next.node.focus();
+    next.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  } else if (e.key === "Enter" || e.key === " ") {
+    selectTab(tab);
+  } else if (e.key === "Delete") {
+    closeTab(tab);
+  } else {
+    return;
+  }
+  e.preventDefault();
+}
+
+function shiftTab(delta) {
+  if (!selected) {
+    return;
+  }
+  let pinned = tabs.filter(t => t.pinned).length;
+  let min = selected.pinned ? 0 : pinned;
+  let max = selected.pinned ? pinned - 1 : tabs.length - 1;
+  moveTab(selected, Math.max(min, Math.min(max, tabs.indexOf(selected) + delta)));
+  selected.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (selected.pinned) {
+    savePinned();
+  }
+}
+
+// F6 walks the window: a waiting question first, then address bar, tabs, page.
+function cyclePanes() {
+  let active = document.activeElement;
+  let bar = [$("permbar"), $("pwbar")].find(b => b && !b.hidden);
+  if (bar && !bar.contains(active)) {
+    // never onto Allow or Save: one more key press must not answer yes
+    globalThis.ColdFoxA11y.from.set(bar, active);
+    bar.querySelector(".perm-block, .pw-no").focus();
+  } else if (active === $("urlbar") && selected) {
+    selected.node.focus();
+  } else if (selected && active?.closest?.("#sidebar")) {
+    if (selected.browser && !$("content").hidden) {
+      selected.browser.focus();
+    } else {
+      $(selected.prefs ? "prefs" : "home").querySelector("input, button")?.focus();
+    }
+  } else {
+    $("urlbar").focus();
+  }
 }
 
 // A pinned tab shows only the first letter of its site.
@@ -180,8 +263,8 @@ function zoomBy(dir) {
 let toastTimer = null;
 function showToast(text) {
   let t = $("toast");
+  t.hidden = false; // first: a hidden live region is not read out
   t.textContent = text;
-  t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 1200);
 }
@@ -232,35 +315,47 @@ function clearBrowsingData() {
 function toggleHistory() {
   let box = $("bookmarks");
   let showing = !box.hidden && box.dataset.kind === "history";
-  box.hidden = showing;
   if (showing) {
+    globalThis.ColdFoxA11y?.closing(box);
+    box.hidden = true;
     return;
   }
+  box.hidden = false;
   box.dataset.kind = "history";
   box.querySelector("h2").textContent = "History";
   let list = $("bookmarks-list");
   let rows = ColdFoxStore.history.slice(0, 200).map(h => {
-    let row = el("div", { class: "row" }, el("span", { class: "t", text: h.title }), el("span", { class: "u", text: h.url }));
+    let title = el("span", { class: "t", role: "link", tabindex: "0", "data-press": "", "aria-description": h.url, text: h.title || h.url });
+    let row = el("div", { class: "row" }, title, el("span", { class: "u", text: h.url }));
     row.addEventListener("click", () => {
       if (selected) {
         wake(selected);
         load(selected, h.url);
       }
+      let focused = box.contains(document.activeElement);
       box.hidden = true;
+      if (focused) {
+        selected?.browser?.focus();
+      }
     });
     return row;
   });
   list.replaceChildren(...(rows.length ? rows : [el("p", { class: "empty", text: "Nothing here yet." })]));
+  globalThis.ColdFoxA11y?.opened(box, list.querySelector("[data-press]"));
 }
 
 function toggleBookmarksPanel() {
   let box = $("bookmarks");
   let showing = !box.hidden && box.dataset.kind !== "history";
+  if (showing) {
+    globalThis.ColdFoxA11y?.closing(box);
+  }
   box.hidden = showing;
   if (!showing) {
     box.dataset.kind = "bookmarks";
     box.querySelector("h2").textContent = "Bookmarks";
     renderBookmarks();
+    globalThis.ColdFoxA11y?.opened(box, box.querySelector("[data-press]"));
   }
 }
 
@@ -280,11 +375,14 @@ function paintAudio(tab) {
   let state = tab.muted ? "muted" : media?.isAudible ? "playing" : "";
   let button = tab.node.querySelector(".audio");
   if (!state) {
-    button?.remove();
+    if (button) {
+      button.remove();
+      paintTabLabel(tab);
+    }
     return;
   }
   if (!button) {
-    button = el("button", { class: "audio", type: "button" });
+    button = el("button", { class: "audio", type: "button", tabindex: "-1" });
     button.addEventListener("click", e => {
       e.stopPropagation(); // muting a tab does not switch to it
       closeMenu();
@@ -296,6 +394,8 @@ function paintAudio(tab) {
     button.dataset.state = state;
     button.textContent = state === "muted" ? "\uE74F" : "\uE767";
     button.title = state === "muted" ? "Unmute tab" : "Mute tab";
+    button.setAttribute("aria-label", button.title);
+    paintTabLabel(tab);
   }
 }
 
@@ -340,6 +440,7 @@ function resetFind(previous, tab) {
   }
   $("find-count").textContent = "";
   $("find-input").removeAttribute("bad");
+  $("find-input").removeAttribute("aria-invalid");
   if (!tab.browser) {
     $("findbar").hidden = true;
   }
@@ -358,6 +459,7 @@ function runFind(backwards, again) {
       onFindResult(r) {
         $("find-count").textContent = r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND ? "Not found" : "";
         $("find-input").toggleAttribute("bad", r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND);
+        $("find-input").setAttribute("aria-invalid", String(r.result === Ci.nsITypeAheadFind.FIND_NOTFOUND));
       },
       onMatchesCountResult(r) {
         if (r.total > 0) {
@@ -381,18 +483,23 @@ function runFind(backwards, again) {
 
 // ---------- context menus ----------
 function closeMenu() {
-  $("ctxmenu").hidden = true;
+  let menu = $("ctxmenu");
+  if (!menu.hidden) {
+    globalThis.ColdFoxA11y?.closing(menu);
+    menu.hidden = true;
+  }
 }
 
 function showMenu(items, x, y) {
   let menu = $("ctxmenu");
   menu.replaceChildren(...items.map(it => {
     if (it.sep) {
-      return el("div", { class: "sep" });
+      return el("div", { class: "sep", role: "separator" });
     }
-    let b = el("button", { type: "button", class: "item", text: it.label });
+    let b = el("button", { type: "button", class: "item", role: "menuitem", tabindex: "-1", text: it.label });
     if (it.hint) {
       b.append(el("span", { class: "hint", text: it.hint }));
+      b.setAttribute("aria-label", it.label + ", " + it.hint); // or the two run together
     }
     b.disabled = !!it.disabled;
     b.addEventListener("click", () => {
@@ -406,6 +513,7 @@ function showMenu(items, x, y) {
   let w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
   menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
+  globalThis.ColdFoxA11y?.opened(menu, menu.querySelector(".item:not(:disabled)"));
 }
 
 function tabMenu(tab, e) {
@@ -651,7 +759,7 @@ function pageComesFirst(e) {
   }
   // Ctrl with Alt is how AltGr types letters on some keyboards, not a shortcut.
   let shortcut = e.ctrlKey !== e.altKey || /^F\d+$/.test(e.key);
-  let ours = /^(F4|F11|F12)$/.test(e.key) ||
+  let ours = /^(F4|F6|F11|F12)$/.test(e.key) ||
     (e.ctrlKey && /^([twn]|Tab|PageUp|PageDown)$/i.test(e.key)) ||
     (e.ctrlKey && e.shiftKey && /^(i|p|Delete)$/i.test(e.key));
   if (!shortcut || ours || !e.target.isRemoteBrowser) {
@@ -668,6 +776,17 @@ function onKey(e) {
   let ctrl = e.ctrlKey && !e.altKey;
   let k = e.key;
   let handled = true;
+  // An open menu takes the arrows, also when the pointer opened it and the focus stayed.
+  if (!$("ctxmenu").hidden && !e.ctrlKey && !e.altKey) {
+    if (k === "Tab" || globalThis.ColdFoxA11y?.arrows($("ctxmenu"), k)) {
+      if (k === "Tab") {
+        closeMenu();
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+  }
   if (e.key === "Escape") {
     if (!$("ctxmenu").hidden) {
       closeMenu();
@@ -676,6 +795,7 @@ function onKey(e) {
     } else if (!$("findbar").hidden) {
       closeFind();
     } else if (!$("bookmarks").hidden) {
+      globalThis.ColdFoxA11y?.closing($("bookmarks"));
       $("bookmarks").hidden = true;
     } else {
       handled = false;
@@ -685,7 +805,9 @@ function onKey(e) {
     selected?.browser?.reload();
   } else if ((ctrl && e.shiftKey && k.toLowerCase() === "r") || (ctrl && k === "F5")) {
     selected?.browser?.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
-  } else if (k === "F6" || (k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
+  } else if (k === "F6" && !ctrl && !e.altKey) {
+    cyclePanes();
+  } else if ((k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
     $("urlbar").focus();
   } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {
     goBack(selected);
@@ -723,6 +845,8 @@ function onKey(e) {
     }
   } else if (e.shiftKey && k.toLowerCase() === "w") {
     window.close();
+  } else if (e.shiftKey && (k === "PageDown" || k === "PageUp")) {
+    shiftTab(k === "PageUp" ? -1 : 1);
   } else if (k === "Tab" || k === "PageDown" || k === "PageUp") {
     selectOffset(k === "PageUp" || (k === "Tab" && e.shiftKey) ? -1 : 1);
   } else if (/^[1-9]$/.test(k) && !e.shiftKey) {
@@ -822,7 +946,7 @@ function moveTab(tab, to) {
   tabs.splice(to, 0, tab);
   // Putting a node back into the page would replay its entrance animation.
   tab.node.classList.add("moved");
-  $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
+  placeTabNode(tab, to);
 }
 
 // Where the dragged tab belongs for this pointer position. Pinned tabs stay in front.
@@ -853,6 +977,12 @@ function initTabDrag() {
   };
   $("tabs").addEventListener("mousedown", e => {
     let node = e.target.closest(".tab");
+    // A click shows a tab but must not leave the focus on it, or the arrow keys would
+    // walk the tabs instead of scrolling the page.
+    if (node && !e.target.closest("button")) {
+      e.preventDefault();
+      document.activeElement?.blur?.();
+    }
     let tab = tabs.find(t => t.node === node);
     if (e.button === 0 && tab && !e.target.closest("button")) {
       drag = { tab, x: e.clientX, y: e.clientY, moved: false };
@@ -1075,8 +1205,10 @@ function renderExtActions() {
     return;
   }
   extActionsSig = sig;
+  let restore = globalThis.ColdFoxA11y?.keepFocus(box);
   box.replaceChildren(...list.map(({ api, d }) => {
-    let b = el("button", { type: "button", class: "extact", title: d.title, "data-ext": d.id });
+    let name = d.title + (d.badge ? ", " + d.badge : "");
+    let b = el("button", { type: "button", class: "extact", title: d.title, "aria-label": name, "data-ext": d.id, "data-key": d.id });
     b.disabled = !d.enabled;
     if (d.iconUrl) {
       b.append(el("img", { src: d.iconUrl, alt: "" }));
@@ -1092,6 +1224,7 @@ function renderExtActions() {
     b.addEventListener("click", () => clickExtAction(api, b));
     return b;
   }));
+  restore?.();
 }
 
 function clickExtAction(api, anchor) {
@@ -1132,6 +1265,7 @@ function closeExtPopup() {
   }
   let p = extPopup;
   extPopup = null;
+  globalThis.ColdFoxA11y?.closing(p.panel);
   try {
     p.browser.remove();
   } catch (e) {}
@@ -1148,7 +1282,7 @@ async function openExtPopup(extension, url, anchor) {
 }
 
 async function openExtPopupInner(extension, url, anchor) {
-  let panel = el("div", { id: "extpopup" });
+  let panel = el("div", { id: "extpopup", role: "dialog", "aria-label": extension.name });
   let browser = document.createXULElement("browser");
   browser.setAttribute("type", "content");
   browser.setAttribute("disableglobalhistory", "true");
@@ -1202,6 +1336,7 @@ async function openExtPopupInner(extension, url, anchor) {
   window.__popupErr = "loading " + url + " remote=" + extension.remote + " ready=" + browser.isConnectedAndReady;
   browser.fixupAndLoadURIString(url, { triggeringPrincipal: extension.principal });
   browser.addEventListener("DOMWindowClose", closeExtPopup);
+  globalThis.ColdFoxA11y?.opened(panel, browser);
 }
 
 window.addEventListener("DOMContentLoaded", () => {

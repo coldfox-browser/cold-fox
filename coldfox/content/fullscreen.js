@@ -62,6 +62,7 @@ var ColdFoxFullscreen = {
     this.hint = hint;
     document.documentElement.append(hint);
     hint.showPopover();
+    globalThis.ColdFoxA11y?.announce(hint.textContent);
     setTimeout(() => hint.remove(), 3000);
 
     this.next(this.origin);

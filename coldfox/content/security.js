@@ -43,7 +43,7 @@ const ColdFoxSecurity = {
     Services.obs.addObserver(observer, "http-on-stop-request");
     window.addEventListener("unload", () => Services.obs.removeObserver(observer, "http-on-stop-request"), { once: true });
 
-    this.card = el("div", { id: "secpanel", hidden: "hidden" });
+    this.card = el("div", { id: "secpanel", role: "dialog", "aria-label": "Connection security", tabindex: "-1", hidden: "hidden" });
     document.body.append(this.card);
     $("sitesec").addEventListener("click", () => (this.card.hidden ? this.openCard() : this.closeCard()));
     window.addEventListener("mousedown", e => {
@@ -183,7 +183,7 @@ const ColdFoxSecurity = {
         button.dataset.key = key;
         button.setAttribute("level", now.level);
         button.title = now.label || "Connection is secure";
-        button.replaceChildren(el("span", { class: "pico", text: now.level === "secure" ? "\uE72E" : "\uE7BA" }),
+        button.replaceChildren(el("span", { class: "pico", "aria-hidden": "true", text: now.level === "secure" ? "\uE72E" : "\uE7BA" }),
           ...(now.label ? [el("span", { text: now.label })] : []));
       }
     }
@@ -230,9 +230,13 @@ const ColdFoxSecurity = {
     this.card.style.top = r.bottom + 8 + "px";
     this.card.style.left = r.left + "px";
     this.card.hidden = false;
+    ColdFoxA11y.opened(this.card, this.card);
   },
 
   closeCard() {
+    if (!this.card.hidden) {
+      globalThis.ColdFoxA11y?.closing(this.card);
+    }
     this.card.hidden = true;
   },
 
@@ -255,7 +259,7 @@ const ColdFoxSecurity = {
     let again = el("button", { type: "button", class: "action", id: "loaderror-retry", text: "Try again" });
     again.addEventListener("click", () => this.retry(tab));
     box.toggleAttribute("cert", problem.cert);
-    box.replaceChildren(el("div", { class: "le-card" },
+    box.replaceChildren(el("div", { class: "le-card", role: "alert" },
       el("h1", { text: problem.title }),
       el("p", { class: "le-url", text: shownUrl(problem.url) }),
       el("p", { text: problem.text }),
