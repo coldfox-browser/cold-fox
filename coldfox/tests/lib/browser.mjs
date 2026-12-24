@@ -27,6 +27,11 @@ const settle = async () => {
 
 let copies = 0;
 
+// The preferences Cold Fox ships with (the plain ones: text, numbers and switches).
+const DEFAULT_PREFS = [...fs.readFileSync(new URL("../../app/profile/coldfox.js", import.meta.url), "utf8")
+  .matchAll(/^pref\("(coldfox\.[^"]+)", (".*"|-?\d+|true|false)\);/gm)]
+  .map(([, name, value]) => [name, JSON.parse(value)]);
+
 class Clock {
   now = 1_000_000;
   timers = new Map();
@@ -71,18 +76,13 @@ class FakeBrowser extends Element {
     this.canGoForward = false;
     this.progress = [];
     this.loads = [];
-    // What the page answers when asked about typed text and scroll; null: no answer.
+    // What the page answers when asked about typed text and scroll; null: it never does.
     this.page = { edited: false, scroll: { x: 0, y: 0 } };
     this.messages = [];
     this.permitUnload = true;
     this.history = { entries: [] };
     let actor = {
-      sendQuery: async () => {
-        if (!this.page) {
-          throw new Error("the page does not answer");
-        }
-        return this.page;
-      },
+      sendQuery: () => (this.page ? Promise.resolve(this.page) : new Promise(() => {})),
       sendAsyncMessage: (name, data) => this.messages.push([name, data]),
     };
     let frame = { currentWindowGlobal: { getActor: () => actor } };
@@ -137,7 +137,7 @@ export class App {
   // The profile folder.
   files = new Map();
   locked = new Set();
-  prefs = new Map([["coldfox.setup.done", true]]);
+  prefs = new Map([...DEFAULT_PREFS, ["coldfox.setup.done", true]]);
   // Titles the pages at these addresses have.
   titles = {};
   // false: a page asked for stays on its way until a test calls arrive().

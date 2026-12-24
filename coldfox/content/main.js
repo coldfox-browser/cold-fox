@@ -726,7 +726,8 @@ async function runSleepSweep() {
     }
   }
   if (maxAwake > 0) {
-    let awake = tabs.filter(t => !t.sleeping && !t.pending);
+    // those with a page: the start page, Settings and tabs not opened yet use no process
+    let awake = tabs.filter(t => t.browser);
     let extra = awake.length - maxAwake;
     for (let t of awake.sort((a, b) => !!b.pinned - !!a.pinned || a.lastActive - b.lastActive)) {
       if (t.pinned) {
