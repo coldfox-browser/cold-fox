@@ -238,7 +238,7 @@ const Home = {
     }
   },
 
-  // Looks the city up (only the name is sent) and stores it. Returns a message for the user.
+  // Looks the city up by name and stores it with its coordinates. Returns a message for the user.
   async setCity(name) {
     name = name.trim();
     if (!name) {
@@ -284,7 +284,7 @@ const Home = {
       };
       btn.addEventListener("click", go);
       input.addEventListener("keydown", e => e.key === "Enter" && go());
-      box.replaceChildren(el("p", { class: "empty", text: "Type your city to see the weather. Only the city name is sent to open-meteo.com." }), input, btn, msg);
+      box.replaceChildren(el("p", { class: "empty", text: "Type your city to see the weather. open-meteo.com gets the city name you type, then the coordinates of that city." }), input, btn, msg);
       return;
     }
     if (!data) {

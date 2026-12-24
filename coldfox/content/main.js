@@ -976,7 +976,7 @@ function renderShield() {
     $("shield-count").textContent = cnt;
   }
   $("shield").toggleAttribute("off", !AdBlock.enabled);
-  $("shield").title = AdBlock.enabled ? n + " ads and trackers blocked on this page" : "Ad blocking is off";
+  $("shield").title = AdBlock.enabled ? (n === 1 ? "1 ad or tracker" : n + " ads and trackers") + " blocked on this page" : "Ad blocking is off";
 }
 
 // The browser's own pages cannot be bookmarked. One saved earlier can still be removed.

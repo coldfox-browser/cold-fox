@@ -306,7 +306,7 @@ impl App {
 
         ui.add_space(12.0);
         ui.label(
-            egui::RichText::new(tr(self.lang, "Next, Cold Fox opens a short setup of its own: look, search engine, sleeping tabs, and importing your bookmarks, history and logins from other browsers."))
+            egui::RichText::new(tr(self.lang, "The first time it runs, Cold Fox opens a short setup of its own: look, search engine, sleeping tabs, and importing bookmarks and history from other browsers."))
                 .font(body(13.0))
                 .color(MUTED),
         );
@@ -405,7 +405,7 @@ impl App {
         ui.painter().line_segment([pos2(c.x + 17.0, c.y + 33.0), pos2(c.x + 28.0, c.y + 44.0)], Stroke::new(5.0, BG));
         ui.painter().line_segment([pos2(c.x + 28.0, c.y + 44.0), pos2(c.x + 47.0, c.y + 20.0)], Stroke::new(5.0, BG));
         let (title, sub) = if self.mode == Mode::Install {
-            (tr(self.lang, "Cold Fox is ready"), tr(self.lang, "Open it to finish a quick setup."))
+            (tr(self.lang, "Cold Fox is ready"), tr(self.lang, "You can open it from the Start menu."))
         } else {
             (tr(self.lang, "Cold Fox was removed"), tr(self.lang, "Thanks for trying it."))
         };
@@ -429,7 +429,7 @@ impl App {
     }
 
     fn failed(&mut self, ui: &mut Ui, ctx: &egui::Context) {
-        self.header(ui, &tr(self.lang, "Something went wrong"), &tr(self.lang, "Nothing was broken. You can try again."));
+        self.header(ui, &tr(self.lang, "Something went wrong"), &tr(self.lang, "It did not finish. You can try again."));
         ui.add_space(16.0);
         Frame::new()
             .fill(SURFACE)
