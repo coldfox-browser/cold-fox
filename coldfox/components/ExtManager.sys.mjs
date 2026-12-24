@@ -108,6 +108,11 @@ export const ExtManager = {
     if (limit <= 0) {
       return [];
     }
+    // Measuring walks the memory of every process, so it only runs when an extension is on.
+    let addons = await AddonManager.getAddonsByTypes(["extension"]);
+    if (!addons.some(a => a.isActive && this._isUserExtension(a))) {
+      return [];
+    }
     let usage = await this.measure();
     let stopped = [];
     for (let [id, bytes] of usage) {
