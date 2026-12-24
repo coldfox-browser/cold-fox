@@ -65,6 +65,7 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       linkText: (link?.textContent || "").trim().slice(0, 120),
       imageURL: img?.currentSrc || img?.src || "",
       editable,
+      password: tag === "input" && t.type === "password",
       selection: (win.getSelection()?.toString() || "").trim().slice(0, 500),
       imageReady: !!(img?.complete && img.naturalWidth),
       media: media && {

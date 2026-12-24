@@ -538,37 +538,80 @@ function closeMenu() {
     globalThis.ColdFoxA11y?.closing(menu);
     menu.hidden = true;
   }
+  globalThis.ColdFoxExt?.closed();
 }
 
-function showMenu(items, x, y) {
+// again: the same menu drawn anew (a submenu, or an extension changed its entries).
+// Extensions' entries (see extmenus.js) may have an icon or letter, a check mark and
+// a submenu (sub); their texts only ever go in as text.
+function showMenu(items, x, y, again) {
   let menu = $("ctxmenu");
+  let from = again && globalThis.ColdFoxA11y?.from.get(menu);
+  if (!again) {
+    globalThis.ColdFoxExt?.closed();
+  }
   menu.replaceChildren(...items.map(it => {
     if (it.sep) {
       return el("div", { class: "sep", role: "separator" });
     }
-    let b = el("button", { type: "button", class: "item", role: "menuitem", tabindex: "-1", text: it.label });
-    if (it.hint) {
-      b.append(el("span", { class: "hint", text: it.hint }));
-      b.setAttribute("aria-label", it.label + ", " + it.hint); // or the two run together
+    let b = el("button", { type: "button", class: "item", role: it.role || "menuitem", tabindex: "-1", text: it.label });
+    let hint = it.sub ? "\u203a" : it.checked ? "\u2713" : it.hint;
+    if (hint) {
+      b.append(el("span", { class: "hint", text: hint }));
+      // or the two run together
+      b.setAttribute("aria-label", it.label + (it.sub ? ", submenu" : it.checked ? "" : ", " + hint));
+    }
+    if (it.role) {
+      b.setAttribute("aria-checked", String(!!it.checked));
+    }
+    if (it.icon) {
+      b.append(el("img", { class: "mico", src: it.icon, alt: "" }));
+    } else if (it.letter) {
+      b.append(el("span", { class: "mico", "aria-hidden": "true", text: it.letter }));
+    }
+    if (it.title) {
+      b.title = it.title;
+    }
+    if (it.sub) {
+      b.classList.add("sub");
+      b.setAttribute("aria-haspopup", "menu");
+    }
+    if (it.back) {
+      b.classList.add("back");
     }
     b.disabled = !!it.disabled;
-    b.addEventListener("click", () => {
+    b.addEventListener("click", e => {
+      let next = it.back || (it.sub && [{ label: "\u2039 Back", back: items }, { sep: true }, ...it.sub]);
+      if (next) {
+        e.stopPropagation(); // this button is gone before the click reaches the document
+        showMenu(next, x, y, true);
+        return;
+      }
       closeMenu();
-      it.action();
+      if (it.extension) {
+        it.action(e);
+      } else {
+        it.action();
+      }
     });
     return b;
   }));
   menu.hidden = false;
-  sfx("menu");
+  if (!again) {
+    sfx("menu");
+  }
   let w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
   menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
   globalThis.ColdFoxA11y?.opened(menu, menu.querySelector(".item:not(:disabled)"));
+  if (from) {
+    globalThis.ColdFoxA11y.from.set(menu, from); // closing still goes back to where it was
+  }
 }
 
 function tabMenu(tab, e) {
   let i = tabs.indexOf(tab);
-  showMenu([
+  let own = [
     { label: "New tab", hint: "Ctrl+T", action: () => newTab() },
     { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
@@ -593,7 +636,13 @@ function tabMenu(tab, e) {
     { label: "Close other tabs", disabled: !tabs.some(t => t !== tab && !t.pinned), action: () => closeOthers(tab) },
     { label: "Close tabs to the right", disabled: !tabs.slice(i + 1).some(t => !t.pinned), action: () => closeToTheRight(tab) },
     { label: "Reopen closed tab", hint: "Ctrl+Shift+T", disabled: !closedTabs.length, action: reopenClosedTab },
-  ].filter(it => !(tab.pinned && it.label === "Put tab to sleep")), e.clientX, e.clientY);
+  ].filter(it => !(tab.pinned && it.label === "Put tab to sleep"));
+  if (globalThis.ColdFoxExt) {
+    let ctx = { tab, onTab: true, viewType: "tab", pageUrl: tabAddress(tab) || tab.url };
+    ColdFoxExt.show(ctx, entries => (entries.length ? [...own, { sep: true }, ...entries] : own), e.clientX, e.clientY);
+  } else {
+    showMenu(own, e.clientX, e.clientY);
+  }
 }
 
 // A link or picture address comes from the page, so it may only lead where the page itself
@@ -666,7 +715,13 @@ function pageMenu(browser, d) {
   }
   items.push({ label: "Inspect element", action: () => ColdFoxDevTools.inspect(clickedFrame(browser, d)?.getActor("ColdFoxContext")) });
   addLinkAndImageItems(items, browser, d, cmd);
-  showMenu(items, x, y);
+  let ctx = globalThis.ColdFoxExt?.pageContext(browser, d);
+  if (ctx) {
+    // extensions' entries go before "Inspect element", which stays last
+    ColdFoxExt.show(ctx, entries => (entries.length ? [...items.slice(0, -1), ...entries, { sep: true }, items.at(-1)] : items), x, y);
+  } else {
+    showMenu(items, x, y);
+  }
 }
 
 // The frame that was clicked (an iframe has its own), as long as it is still part of this tab.
@@ -828,6 +883,14 @@ function onKey(e) {
   let handled = true;
   // An open menu takes the arrows, also when the pointer opened it and the focus stayed.
   if (!$("ctxmenu").hidden && !e.ctrlKey && !e.altKey) {
+    // Right and Left go into a submenu and back out of it.
+    let step = k === "ArrowRight" ? document.activeElement?.closest?.("#ctxmenu .item.sub") : k === "ArrowLeft" ? $("ctxmenu").querySelector(".item.back") : null;
+    if (step) {
+      step.click();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (k === "Tab" || globalThis.ColdFoxA11y?.arrows($("ctxmenu"), k)) {
       if (k === "Tab") {
         closeMenu();
@@ -950,6 +1013,10 @@ function onKey(e) {
     zoomBy(0);
   } else {
     handled = false;
+  }
+  // Only what Cold Fox leaves free can be an extension's shortcut.
+  if (!handled && globalThis.ColdFoxExt?.key(e)) {
+    handled = true;
   }
   if (handled) {
     e.preventDefault();

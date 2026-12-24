@@ -401,7 +401,7 @@ async function buildPages() {
         Services.prefs.setIntPref("coldfox.ext.limitMB", v);
         ExtManager.enforce().catch(console.error); // not only at the next minute's check
       }),
-      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as right-click menu entries, sidebars or keyboard shortcuts) and will only partly work." })];
+      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as sidebars) and will only partly work." })];
   };
 
   const importPage = () => {
