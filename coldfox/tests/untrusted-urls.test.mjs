@@ -151,10 +151,31 @@ globalThis.Services = { catMan: { addCategoryEntry() {} } };
 globalThis.Ci = {};
 globalThis.dump = () => {};
 
-async function openFromOutside(args) {
-  let sent = [];
+// The windows that are open; "got" is what each was sent.
+function fakeWindow(isPrivate, type = isPrivate ? "coldfox:private" : "coldfox:main") {
+  let win = {
+    type, got: [], browsingContext: { usePrivateBrowsing: isPrivate },
+    focus() {},
+    postMessage: m => win.got.push(...m.coldfoxOpenUrls),
+  };
+  return win;
+}
+
+async function openFromOutside(args, windows = [fakeWindow(false)]) {
+  let opened = [];
   globalThis.Services.wm = {
-    getMostRecentWindow: () => ({ focus() {}, postMessage: m => sent.push(...m.coldfoxOpenUrls) }),
+    getMostRecentWindow: type => windows.find(w => w.type === type) || null,
+  };
+  globalThis.Ci = { nsIMutableArray: "array", nsISupportsString: "string" };
+  globalThis.Cc = {
+    "@mozilla.org/array;1": { createInstance: () => Object.assign([], { appendElement(x) { this.push(x); } }) },
+    "@mozilla.org/supports-string;1": { createInstance: () => ({}) },
+  };
+  globalThis.Services.ww = {
+    openWindow: (parent, url, name, features, list) => {
+      opened.push({ private: features.split(",").includes("private"), urls: list[0].data });
+      return { closed: false };
+    },
   };
   globalThis.Services.uriFixup = { getFixupURIInfo: a => ({ preferredURI: uriFor("https://" + a) }) };
   // The module registers the app's localization as it loads.
@@ -165,12 +186,14 @@ async function openFromOutside(args) {
   new ColdFoxCommandLineHandler().handle({
     length: args.length,
     getArgument: i => args[i],
+    // as the engine: "--x", "/x" and "--x=value" have become "-x" (and "value") by now
+    findFlag: flag => args.indexOf("-" + flag),
     resolveFile: name => ({ name, isFile: () => name === "my #1 100%.html" }),
     // As the engine on Windows: only a backslash path is a path, "C:/x" is the scheme "c:".
     resolveURI: a => uriFor(/^[a-z]:\\/i.test(a) ? "file:///" + a.replaceAll("\\", "/")
       : /^[a-z][a-z0-9+.-]*:/i.test(a) ? a : "file:///C:/cwd/" + a),
   });
-  return sent;
+  return Object.assign(windows.flatMap(w => w.got), { opened });
 }
 
 function uriFor(spec) {
@@ -183,21 +206,39 @@ function uriFor(spec) {
 
 test("other programs cannot open browser pages or scripts", async () => {
   let sent = await openFromOutside(["-osint", "-url", "chrome://coldfox/content/main.xhtml", "javascript:alert(1)", "about:config"]);
-  assert.deepEqual(sent, []);
+  assert.deepEqual([...sent], []);
 });
 
 test("other programs can open web addresses and files", async () => {
   let sent = await openFromOutside(["-osint", "-url", "https://example.com/", "page.html", "example.org"]);
-  assert.deepEqual(sent, ["https://example.com/", "file:///C:/cwd/page.html", "https://example.org"]);
+  assert.deepEqual([...sent], ["https://example.com/", "file:///C:/cwd/page.html", "https://example.org"]);
 });
 
 test("a path written with forward slashes opens the file", async () => {
   let sent = await openFromOutside(["-osint", "-url", "C:/dir/page.html"]);
-  assert.deepEqual(sent, ["file:///C:/dir/page.html"]);
+  assert.deepEqual([...sent], ["file:///C:/dir/page.html"]);
 });
 
 test("a file name with # and % given without its folder opens that file", async () => {
-  assert.deepEqual(await openFromOutside(["my #1 100%.html"]), ["file:///C:/cwd/my%20%231%20100%25.html"]);
+  assert.deepEqual([...await openFromOutside(["my #1 100%.html"])], ["file:///C:/cwd/my%20%231%20100%25.html"]);
+});
+
+test("-private-window never reaches a normal window", async () => {
+  let normal = fakeWindow(false), hidden = fakeWindow(true);
+  await openFromOutside(["-osint", "-private-window", "https://p.example/"], [normal, hidden]);
+  assert.deepEqual([normal.got, hidden.got], [[], ["https://p.example/"]]);
+  // none open: a private one is asked for, with or without an address
+  for (let [args, urls] of [[["-private-window", "https://p.example/"], "https://p.example/"], [["-private-window"], ""]]) {
+    normal = fakeWindow(false);
+    let { opened } = await openFromOutside(args, [normal]);
+    assert.deepEqual([normal.got, opened], [[], [{ private: true, urls }]]);
+  }
+});
+
+test("a normal link does not land in a private window that is still loading", async () => {
+  let loading = fakeWindow(true, "coldfox:main");
+  let { opened } = await openFromOutside(["-url", "https://n.example/"], [loading]);
+  assert.deepEqual([loading.got, opened], [[], [{ private: false, urls: "https://n.example/" }]]);
 });
 
 // ---------- the first window ----------
@@ -271,4 +312,15 @@ test("startup writes nothing for a missing, current or other install's registrat
     let entries = command ? { [commandKey("ColdFoxHTML")]: command, [commandKey("ColdFoxURL")]: command } : {};
     assert.deepEqual(upgradeWith(entries).writes, [], String(command));
   }
+});
+
+test("a private window that started Cold Fox does not count as the start", () => {
+  let ExtBridge = {};
+  let open = PRIVATE => {
+    let window = {};
+    let ctx = vm.createContext({ window, PRIVATE, ExtBridge, getSetting: () => false });
+    vm.runInContext(mainFunction("clearDataIfAsked") + "\nclearDataIfAsked();", ctx);
+    return !!window.coldfoxLaterWindow;
+  };
+  assert.deepEqual([open(true), open(false), open(false), open(true)], [false, false, true, true]);
 });

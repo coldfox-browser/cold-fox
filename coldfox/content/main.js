@@ -1328,7 +1328,11 @@ function clearDataIfAsked() {
   // This is the first thing every window does, so here it learns whether the browser was
   // already running. A second window must not wipe the cookies you are using.
   window.coldfoxLaterWindow = !!ExtBridge.browserStarted;
-  ExtBridge.browserStarted = true;
+  // A private window opened from another program does not count as the start: the first
+  // normal window after it still brings the tabs back.
+  if (!PRIVATE) {
+    ExtBridge.browserStarted = true;
+  }
   if (!window.coldfoxLaterWindow && getSetting("clearOnExit")) {
     const C = Ci.nsIClearDataService;
     // opening a private window is not the browser starting: keep the cookies in use
@@ -1394,7 +1398,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     } catch (e) {
       console.error(e);
     }
-    showSettings("setup");
+    if (!PRIVATE) {
+      showSettings("setup"); // the first normal window shows it
+    }
   }
 }, { once: true });
 

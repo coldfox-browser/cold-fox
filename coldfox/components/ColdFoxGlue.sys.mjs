@@ -45,6 +45,13 @@ function externalUrl(cmdLine, arg) {
   return allowed ? uri.spec : null;
 }
 
+// The last used Cold Fox window of the asked kind, or null.
+function lastWindow(isPrivate) {
+  let win = Services.wm.getMostRecentWindow(isPrivate ? "coldfox:private" : "coldfox:main");
+  // a private window calls itself "coldfox:main" until its scripts have run
+  return win && !!win.browsingContext?.usePrivateBrowsing === isPrivate ? win : null;
+}
+
 // Opens the Cold Fox window on startup and for later launches.
 export class ColdFoxCommandLineHandler {
   QueryInterface = ChromeUtils.generateQI(["nsICommandLineHandler"]);
@@ -59,7 +66,10 @@ export class ColdFoxCommandLineHandler {
   }
 
   _handle(cmdLine) {
-    let existing = Services.wm.getMostRecentWindow("coldfox:main");
+    // "-private-window <url>" (Windows may send it after -osint too): nothing of it may land
+    // in a normal window, where it would be recorded.
+    let isPrivate = cmdLine.findFlag("private-window", false) >= 0;
+    let existing = lastWindow(isPrivate);
     let urls = [];
     for (let i = 0; i < cmdLine.length; i++) {
       let arg = cmdLine.getArgument(i);
@@ -88,7 +98,7 @@ export class ColdFoxCommandLineHandler {
         null,
         MAIN_WINDOW_URL,
         "_blank",
-        "chrome,dialog=no,all,resizable,width=1280,height=820",
+        "chrome," + (isPrivate ? "private," : "") + "dialog=no,all,resizable,width=1280,height=820",
         args
       );
     }
@@ -96,6 +106,7 @@ export class ColdFoxCommandLineHandler {
   }
 
   get helpInfo() {
-    return "  <url>              Open a page in Cold Fox\n";
+    return "  <url>              Open a page in Cold Fox\n" +
+      "  --private-window [<url>] Open it in a private window\n";
   }
 }
