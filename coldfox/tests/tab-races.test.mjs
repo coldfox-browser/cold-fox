@@ -62,7 +62,7 @@ test("an alert() from a tab that is already gone opens no window", async () => {
   vm.runInContext(source, ctx);
   for (let browser of [null, { isConnected: false }]) {
     let actor = new ctx.PromptParent();
-    actor.browsingContext = { top: { embedderElement: browser } };
+    actor.browsingContext = { isContent: true, top: { embedderElement: browser } };
     await actor.receiveMessage({ name: "Prompt:Open", data: { promptType: "alert" } });
   }
   assert.equal(opened, 0);
