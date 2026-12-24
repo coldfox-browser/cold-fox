@@ -463,6 +463,7 @@ function refresh() {
   renderExtActions();
   renderPopups();
   for (let t of tabs) {
+    paintAudio(t);
     if (t.prefs) {
       t.title = "Settings";
     } else if (t.home) {
@@ -512,7 +513,8 @@ function isMediaPlaying(tab) {
     return true;
   }
   try {
-    return !!tab.browser?.browsingContext?.mediaController?.isPlaying;
+    // a muted page reports that it is not playing: a muted tab stays awake too
+    return !!(tab.muted || tab.browser?.browsingContext?.mediaController?.isPlaying);
   } catch (e) {
     return false;
   }
