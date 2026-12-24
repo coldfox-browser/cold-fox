@@ -835,6 +835,8 @@ function onKey(e) {
       closeMenu();
     } else if (!$("tabsearch").hidden) {
       closeTabSearch();
+    } else if (!$("formpopup").hidden) {
+      handled = false; // the list under a field goes first: the page closes it
     } else if (e.target.classList?.contains("bm-name")) {
       handled = false; // the folder name field cancels itself
     } else if (!$("findbar").hidden) {
