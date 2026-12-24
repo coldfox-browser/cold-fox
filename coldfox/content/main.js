@@ -551,7 +551,7 @@ function initChrome(urls) {
     setSetting("adblock", !AdBlock.enabled);
     renderShield();
   });
-  AdBlock.onBlock = browser => {
+  window.coldfoxAdBlocked = browser => {
     if (selected?.browser === browser) {
       renderShield();
       $("shield").classList.remove("bump");
@@ -805,12 +805,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
   };
   ExtManager.start();
-  ExtManager.watchWebInstalls({
+  window.coldfoxInstallUI = {
     confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
       lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions.")),
     added: name => showToast(name + " added"),
     failed: text => showToast(text),
-  });
+  };
+  ExtManager.watchWebInstalls();
   await ColdFoxStore.load();
   clearDataIfAsked();
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);

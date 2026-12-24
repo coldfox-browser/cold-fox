@@ -152,29 +152,33 @@ export const ExtManager = {
   },
 
   // Installs started from a web page (the "Add to Firefox" button on addons.mozilla.org).
-  // ui = { confirm(name, lines) -> Promise<boolean>, added(name), failed(text) }
-  watchWebInstalls(ui) {
+  // Every window sets window.coldfoxInstallUI = { confirm(name, lines) -> Promise<boolean>,
+  // added(name), failed(text) }; the window the page is in answers, else the one used last.
+  watchWebInstalls() {
     if (this._watching) {
       return;
     }
     this._watching = true;
-    Services.obs.addObserver({
+    const uiFor = browser =>
+      browser?.documentGlobal?.coldfoxInstallUI || Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxInstallUI;
+    const observer = {
       observe: (subject, topic) => {
         if (topic === "webextension-permission-prompt") {
-          let { info } = subject.wrappedJSObject;
+          let { target, info } = subject.wrappedJSObject;
           let name = info.addon?.name || "this extension";
           let lines = this.permissionLinesFrom(info.permissions || info.addon?.installPermissions || {});
-          Promise.resolve(ui.confirm(name, lines)).then(ok => (ok ? info.resolve() : info.reject()), () => info.reject());
+          Promise.resolve(uiFor(target)?.confirm(name, lines)).then(ok => (ok ? info.resolve() : info.reject()), () => info.reject());
         } else if (topic === "addon-install-failed") {
-          ui.failed("The extension could not be installed.");
+          uiFor(subject.wrappedJSObject.browser)?.failed("The extension could not be installed.");
         }
       },
-    }, "webextension-permission-prompt");
-    Services.obs.addObserver({ observe: () => ui.failed("The extension could not be installed.") }, "addon-install-failed");
+    };
+    Services.obs.addObserver(observer, "webextension-permission-prompt");
+    Services.obs.addObserver(observer, "addon-install-failed");
     AddonManager.addInstallListener({
       onInstallEnded: (install, addon) => {
         if (addon && addon.type === "extension") {
-          ui.added(addon.name);
+          uiFor()?.added(addon.name);
         }
       },
     });

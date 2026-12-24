@@ -599,3 +599,6 @@ export const AdBlock = {
     return this._rules;
   },
 };
+
+// Told to the window the tab is in, so the counter reacts in every window.
+AdBlock.onBlock = browser => browser.documentGlobal?.coldfoxAdBlocked?.(browser);
