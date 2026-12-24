@@ -563,11 +563,30 @@ function initChrome(urls) {
   document.addEventListener("visibilitychange", () => refresh());
   setInterval(saveSession, 5000);
   setInterval(sleepSweep, 10000);
+  followActiveWindow(ExtBridge.host);
   if (urls.length) {
     urls.forEach((u, i) => newTab(u, i === urls.length - 1));
   } else {
     newTab();
   }
+}
+
+// Extensions and the AI agent work on the window you used last, and move to another one
+// when it closes.
+function followActiveWindow(host) {
+  window.coldfoxTakeOver = () => {
+    ExtBridge.host = host;
+    if (ColdFoxAgent.server.running) {
+      ColdFoxAgent.server.host = ColdFoxAgent.host();
+    }
+  };
+  window.addEventListener("activate", window.coldfoxTakeOver);
+  window.addEventListener("unload", () => {
+    if (ExtBridge.host === host) {
+      let other = [...Services.wm.getEnumerator("coldfox:main")].find(w => w !== window && w.coldfoxTakeOver);
+      other?.coldfoxTakeOver();
+    }
+  });
 }
 
 // ---------- bookmarks, history, suggestions ----------

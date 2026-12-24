@@ -12,19 +12,22 @@ const ColdFoxPasswords = {
 
   init() {
     this.bar = document.getElementById("pwbar");
+    window.coldfoxPasswords = this;
     const self = this;
+    // The prompter is registered once, by the first window: ask in the window of the page.
+    const barOf = browser => browser.ownerDocument.defaultView.coldfoxPasswords || self;
     const prompter = {
       QueryInterface: ChromeUtils.generateQI([Ci.nsILoginManagerPrompter]),
       init() {},
       promptToSavePassword(browser, login, dismissed) {
-        return self.ask(browser, login, null, dismissed);
+        return barOf(browser).ask(browser, login, null, dismissed);
       },
       promptToChangePassword(browser, oldLogin, newLogin, dismissed) {
-        return self.ask(browser, newLogin, oldLogin, dismissed);
+        return barOf(browser).ask(browser, newLogin, oldLogin, dismissed);
       },
       async promptToChangePasswordWithUsernames(browser, logins, newLogin) {
         let old = logins.find(l => l.username == newLogin.username) || logins[0];
-        return self.ask(browser, newLogin, old, false);
+        return barOf(browser).ask(browser, newLogin, old, false);
       },
     };
     try {
