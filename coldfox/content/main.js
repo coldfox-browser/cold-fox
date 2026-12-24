@@ -156,6 +156,11 @@ function ensureBrowser(tab, opts = {}) {
 // anything; an address coming from a page or an extension carries theirs, so the
 // engine refuses what they could not open themselves.
 function load(tab, url, principal = SYSTEM_PRINCIPAL) {
+  // Settings is drawn by Cold Fox: no page can show that address
+  if (url === SETTINGS_URL && principal === SYSTEM_PRINCIPAL && !tab.prefs) {
+    openSettings();
+    return;
+  }
   tab.url = url;
   if (tab.sleeping) {
     wake(tab, principal);
@@ -807,7 +812,11 @@ async function sleepByHand(tab, next) {
     showToast("Kept awake: this page has unsaved typing");
   } else if (tabs.includes(tab)) {
     if (tab === selected) {
-      selectTab(next);
+      // the neighbour may have been closed while the page was answering
+      let to = tabs.includes(next) ? next : tabs.find(t => t !== tab);
+      if (to) {
+        selectTab(to);
+      }
     }
     if (tab !== selected) {
       tab.pageScroll = page?.scroll;
@@ -867,7 +876,8 @@ function scrollWhenLoaded(tab, scroll) {
     QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
     onStateChange(webProgress, request, state) {
       let done = Ci.nsIWebProgressListener.STATE_STOP | Ci.nsIWebProgressListener.STATE_IS_WINDOW;
-      if (webProgress.isTopLevel && (state & done) === done) {
+      // closing the tab or putting it to sleep stops the load too: the listener goes with it
+      if (webProgress.isTopLevel && (state & done) === done && browser.webProgress) {
         browser.removeProgressListener(this);
         try {
           browser.browsingContext.currentWindowGlobal.getActor("ColdFoxContext").sendAsyncMessage("scroll", scroll);
