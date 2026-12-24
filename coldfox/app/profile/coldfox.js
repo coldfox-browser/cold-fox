@@ -30,6 +30,14 @@ pref("media.utility-process.enabled", true);
 pref("general.useragent.compatMode.firefox", true);
 pref("coldfox.sleep.maxAwake", 0);
 
+// Saved logins: nothing is filled until the person picks one from the list under the field,
+// and only logins saved for that very origin are listed (no other subdomain, no http login on
+// https). The engine's password generator stays off: it saves without asking.
+pref("signon.autofillForms", false);
+pref("signon.includeOtherSubdomainsInLookup", false);
+pref("signon.schemeUpgrades", false);
+pref("signon.generation.enabled", false);
+
 // Block pop-ups that a page opens by itself (the toolbar icon lets the person allow them).
 pref("dom.disable_open_during_load", true);
 

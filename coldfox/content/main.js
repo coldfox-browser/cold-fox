@@ -126,6 +126,7 @@ function createBrowser(opts = {}) {
   b.setAttribute("remoteType", E10SUtils.DEFAULT_REMOTE_TYPE);
   b.setAttribute("messagemanagergroup", "browsers");
   b.setAttribute("nodefaultsrc", "true");
+  b.setAttribute("autocompletepopup", "formpopup"); // see formpopup.js
   return b;
 }
 
@@ -367,6 +368,7 @@ function selectTab(tab) {
   }
   if (previous !== tab) {
     $("urlbar").blur(); // text being typed there belonged to the other tab
+    $("formpopup").hidePopup(); // and so did the list under a field
     ExtBridge.emitTab("activated", tab, { previous });
   }
   for (let t of tabs) {
