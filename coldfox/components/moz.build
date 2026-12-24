@@ -9,6 +9,7 @@ EXTRA_JS_MODULES += [
 ]
 
 XPCOM_MANIFESTS += ["components.conf"]
+EXTRA_COMPONENTS += ["extensions-coldfox.manifest"]
 EXTRA_JS_MODULES += [
     "AdBlock.sys.mjs",
     "AdBlockChild.sys.mjs",

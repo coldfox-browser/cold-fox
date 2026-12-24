@@ -1046,6 +1046,12 @@ function initChrome(urls) {
   let saved = urls.filter(u => typeof u !== "string");
   let links = [...urls.filter(u => typeof u === "string"), ...takeLinks()];
   chromeReady = true;
+  // The engine's extension code starts background pages (after a restart) and wakes
+  // suspended ones only once the application has said its windows are up.
+  setTimeout(() => {
+    Services.obs.notifyObservers(window, "browser-delayed-startup-finished");
+    Services.obs.notifyObservers(null, "extensions-late-startup");
+  });
   let restored = saved.map(t => newTab(t.url, false, { lazy: true, title: t.title, prefs: t.url === SETTINGS_URL }));
   links.forEach((u, i) => newTab(u, i === links.length - 1));
   if (!saved.length && !links.length) {
