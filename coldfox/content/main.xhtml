@@ -14,6 +14,7 @@
   <link rel="localization" href="toolkit/pictureinpicture/pictureinpicture.ftl"/>
   <script src="chrome://global/content/customElements.js"></script>
   <script src="chrome://coldfox/content/private.js" defer="defer"></script>
+  <script src="chrome://coldfox/content/a11y.js" defer="defer"></script>
   <script src="chrome://coldfox/content/store.js" defer="defer"></script>
   <script src="chrome://coldfox/content/import.js" defer="defer"></script>
   <script src="chrome://coldfox/content/defaultbrowser.js" defer="defer"></script>
@@ -39,81 +40,82 @@
 </head>
 <body>
   <div id="app">
-    <aside id="sidebar">
+    <aside id="sidebar" aria-label="Tabs and windows">
       <div id="brand">
         <img id="logo" src="chrome://branding/content/about-logo.svg" alt=""/>
         <span id="brand-name">Cold Fox</span>
       </div>
-      <div id="tabs" role="tablist">
-        <button id="new-tab" type="button" title="New tab (Ctrl+T)"><span class="plus">+</span><span class="lbl"> New tab</span></button>
+      <div id="tabs" role="tablist" aria-label="Tabs">
+        <button id="new-tab" type="button" title="New tab (Ctrl+T)" aria-label="New tab (Ctrl+T)"><span class="plus" aria-hidden="true">+</span><span class="lbl"> New tab</span></button>
       </div>
     </aside>
     <main id="main">
       <div id="toolbar">
-        <button id="back" type="button" title="Back">&#8592;</button>
-        <button id="forward" type="button" title="Forward">&#8594;</button>
-        <button id="reload" type="button" title="Reload">&#8635;</button>
-        <button id="sitesec" type="button" hidden="hidden"></button>
-        <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address"/>
-        <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
-        <button id="shield" type="button" title="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
+        <button id="back" type="button" title="Back" aria-label="Back">&#8592;</button>
+        <button id="forward" type="button" title="Forward" aria-label="Forward">&#8594;</button>
+        <button id="reload" type="button" title="Reload" aria-label="Reload">&#8635;</button>
+        <button id="sitesec" type="button" hidden="hidden" aria-haspopup="dialog"></button>
+        <input id="urlbar" type="text" spellcheck="false" placeholder="Search or enter address" aria-label="Search or enter address" role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false"/>
+        <button id="popup-btn" type="button" hidden="hidden" title="Pop-up blocked" aria-label="Pop-up blocked" aria-haspopup="menu"><span class="pico">&#xE8A7;</span><span id="popup-count"></span></button>
+        <button id="shield" type="button" title="Ads blocked on this page" aria-label="Ads blocked on this page"><span id="shield-icon">&#9960;</span><span id="shield-count"></span></button>
         <span id="ext-actions"></span>
         <!-- never shown: the picture-in-picture player writes to these, see pip.js -->
         <span id="picture-in-picture-button" hidden="hidden"></span>
         <span id="key_togglePictureInPicture" hidden="hidden"></span>
-        <button id="agent-btn" type="button" hidden="hidden" title="AI agent link"><span class="pico">&#xE99A;</span></button>
-        <button id="ext-btn" type="button" title="Extensions"><span class="pico">&#xEA86;</span></button>
-        <button id="dl-btn" type="button" hidden="hidden" title="Downloads (Ctrl+J)"><span class="pico">&#xE896;</span><span id="dl-pct"></span></button>
-        <button id="reader-btn" type="button" hidden="hidden" title="Reader view (F9)"><span class="pico">&#xE736;</span></button>
-        <button id="star" type="button" title="Bookmark this page (Ctrl+D)">&#9734;</button>
-        <button id="bookmarks-btn" type="button" title="Bookmarks">&#9776;</button>
-        <button id="settings-btn" type="button" title="Settings (Ctrl+,)">&#9881;</button>
-        <button id="sleep-now" type="button" title="Put this tab to sleep">&#10052;</button>
+        <button id="agent-btn" type="button" hidden="hidden" title="AI agent link" aria-label="AI agent link"><span class="pico">&#xE99A;</span></button>
+        <button id="ext-btn" type="button" title="Extensions" aria-label="Extensions" aria-haspopup="menu"><span class="pico">&#xEA86;</span></button>
+        <button id="dl-btn" type="button" hidden="hidden" title="Downloads (Ctrl+J)" aria-label="Downloads (Ctrl+J)" aria-haspopup="dialog"><span class="pico">&#xE896;</span><span id="dl-pct"></span></button>
+        <button id="reader-btn" type="button" hidden="hidden" title="Reader view (F9)" aria-label="Reader view (F9)"><span class="pico">&#xE736;</span></button>
+        <button id="star" type="button" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page (Ctrl+D)" aria-pressed="false">&#9734;</button>
+        <button id="bookmarks-btn" type="button" title="Bookmarks" aria-label="Bookmarks">&#9776;</button>
+        <button id="settings-btn" type="button" title="Settings (Ctrl+,)" aria-label="Settings (Ctrl+,)">&#9881;</button>
+        <button id="sleep-now" type="button" title="Put this tab to sleep" aria-label="Put this tab to sleep">&#10052;</button>
       </div>
-      <div id="findbar" hidden="hidden">
-        <input id="find-input" type="text" spellcheck="false" placeholder="Find in page"/>
-        <span id="find-count"></span>
-        <button id="find-prev" type="button" title="Previous (Shift+Enter)">&#8593;</button>
-        <button id="find-next" type="button" title="Next (Enter)">&#8595;</button>
-        <button id="find-close" type="button" title="Close (Esc)">&#215;</button>
+      <div id="findbar" role="search" hidden="hidden">
+        <input id="find-input" type="text" spellcheck="false" placeholder="Find in page" aria-label="Find in page"/>
+        <span id="find-count" role="status"></span>
+        <button id="find-prev" type="button" title="Previous (Shift+Enter)" aria-label="Previous match (Shift+Enter)">&#8593;</button>
+        <button id="find-next" type="button" title="Next (Enter)" aria-label="Next match (Enter)">&#8595;</button>
+        <button id="find-close" type="button" title="Close (Esc)" aria-label="Close find bar (Esc)">&#215;</button>
       </div>
-      <div id="suggest" hidden="hidden"></div>
-      <div id="bookmarks" hidden="hidden">
-        <div class="bm-head"><h2>Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
+      <div id="suggest" role="listbox" aria-label="Suggestions" hidden="hidden"></div>
+      <div id="bookmarks" role="dialog" aria-labelledby="bm-title" hidden="hidden">
+        <div class="bm-head"><h2 id="bm-title">Bookmarks</h2><button id="bm-new-folder" type="button" class="action">New folder</button></div>
         <div id="bookmarks-list"></div>
       </div>
       <div id="home" hidden="hidden"></div>
       <div id="prefs" hidden="hidden"></div>
       <div id="content"><div id="loaderror" hidden="hidden"></div></div>
-      <div id="devpanel" hidden="hidden"></div>
-      <div id="dlpanel" hidden="hidden"></div>
+      <div id="devpanel" role="region" aria-label="Developer tools" hidden="hidden"></div>
+      <div id="dlpanel" role="dialog" aria-label="Downloads" hidden="hidden"></div>
     </main>
   </div>
 
-  <div id="ctxmenu" hidden="hidden"></div>
-  <div id="formpopup" role="listbox" hidden="hidden"></div>
-  <div id="pwbar" hidden="hidden"><span class="pw-text"></span><button type="button" class="pw-yes primary">Save</button><button type="button" class="pw-never">Never for this site</button><button type="button" class="pw-no">Not now</button></div>
-  <div id="permbar" hidden="hidden" role="alertdialog" aria-labelledby="perm-text">
+  <div id="ctxmenu" role="menu" hidden="hidden"></div>
+  <div id="formpopup" role="listbox" aria-label="Suggestions" hidden="hidden"></div>
+  <div id="pwbar" role="alertdialog" aria-labelledby="pw-text" hidden="hidden"><span class="pw-text" id="pw-text"></span><button type="button" class="pw-yes primary">Save</button><button type="button" class="pw-never">Never for this site</button><button type="button" class="pw-no">Not now</button></div>
+  <div id="permbar" hidden="hidden" role="alertdialog" aria-labelledby="perm-text" aria-describedby="perm-note">
     <span id="perm-text"><b class="perm-origin"></b><span class="perm-what"></span></span>
-    <span class="perm-note" hidden="hidden"></span>
+    <span class="perm-note" id="perm-note" hidden="hidden"></span>
     <label class="perm-remember"><input type="checkbox"/> Remember for this site</label>
     <button type="button" class="perm-block">Block</button><button type="button" class="perm-allow primary">Allow</button>
   </div>
-  <div id="toast" hidden="hidden"></div>
+  <div id="toast" role="status" hidden="hidden"></div>
+  <div id="a11y-live" class="sr-only" role="status" aria-live="polite"></div>
 
   <div id="winctl">
-    <button id="win-min" type="button" title="Minimize" tabindex="-1">&#xE921;</button>
-    <button id="win-max" type="button" title="Maximize" tabindex="-1">&#xE922;</button>
-    <button id="win-close" type="button" title="Close" tabindex="-1">&#xE8BB;</button>
+    <button id="win-min" type="button" title="Minimize" aria-label="Minimize" tabindex="-1">&#xE921;</button>
+    <button id="win-max" type="button" title="Maximize" aria-label="Maximize" tabindex="-1">&#xE922;</button>
+    <button id="win-close" type="button" title="Close" aria-label="Close window" tabindex="-1">&#xE8BB;</button>
   </div>
 
-  <div id="setup" hidden="hidden">
+  <div id="setup" role="dialog" aria-modal="true" aria-label="Cold Fox setup" hidden="hidden">
     <div id="setup-card">
       <img id="setup-logo" src="chrome://branding/content/about-logo.svg" alt=""/>
       <div id="setup-pages"></div>
       <div id="setup-nav">
         <button id="setup-back" type="button">Back</button>
-        <div id="setup-dots"></div>
+        <div id="setup-dots" aria-hidden="true"></div>
         <button id="setup-next" type="button" class="primary">Next</button>
       </div>
     </div>

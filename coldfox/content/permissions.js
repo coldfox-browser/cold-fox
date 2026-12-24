@@ -61,10 +61,13 @@ var ColdFoxPermissionBar = {
 
   paint() {
     clearTimeout(this.armTimer);
-    this.bar.hidden = !this.shown;
     if (!this.shown) {
+      // before hiding it, so the focus can leave it
+      globalThis.ColdFoxA11y?.permissionBar(this.bar, false);
+      this.bar.hidden = true;
       return;
     }
+    this.bar.hidden = false;
     // In full screen the page draws everything, and the bar belongs under the address bar.
     if (document.fullscreenElement) {
       ColdFoxFullscreen.leave();
@@ -86,6 +89,7 @@ var ColdFoxPermissionBar = {
     let anchor = document.getElementById("urlbar").getBoundingClientRect();
     this.bar.style.left = Math.max(12, anchor.left) + "px";
     this.bar.style.top = Math.max(12, anchor.bottom - 4) + "px";
+    globalThis.ColdFoxA11y?.permissionBar(this.bar, true);
   },
 
   answer(allow) {

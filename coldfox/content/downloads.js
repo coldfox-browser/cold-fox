@@ -129,7 +129,13 @@ const ColdFoxDownloads = {
   },
 
   toggle() {
-    this.panel.hidden ? this.open() : this.close();
+    if (this.panel.hidden) {
+      this.open();
+      // only when asked for: a download that starts must not take the focus
+      ColdFoxA11y.opened(this.panel);
+    } else {
+      this.close();
+    }
   },
 
   open() {
@@ -138,6 +144,7 @@ const ColdFoxDownloads = {
   },
 
   close() {
+    ColdFoxA11y.closing(this.panel);
     this.panel.hidden = true;
   },
 
@@ -170,9 +177,9 @@ const ColdFoxDownloads = {
   render() {
     let box = this.panel;
     let head = el("div", { class: "dlhead" }, el("b", { text: "Downloads" }));
-    let clear = el("button", { type: "button", class: "dlbtn", text: "Clear finished" });
+    let clear = el("button", { type: "button", class: "dlbtn", "data-key": "clear", text: "Clear finished" });
     clear.addEventListener("click", () => this.list.removeFinished());
-    let folder = el("button", { type: "button", class: "dlbtn", text: "Open folder" });
+    let folder = el("button", { type: "button", class: "dlbtn", "data-key": "folder", text: "Open folder" });
     folder.addEventListener("click", async () => {
       try {
         let dir = await Downloads.getPreferredDownloadsDirectory();
@@ -186,7 +193,10 @@ const ColdFoxDownloads = {
     if (!rows.length) {
       rows = [el("div", { class: "dlempty", text: "No downloads yet." })];
     }
+    // redrawn while a download runs: the focus stays on the same button
+    let restore = ColdFoxA11y.keepFocus(box);
     box.replaceChildren(head, el("div", { class: "dllist" }, ...rows));
+    restore();
   },
 
   row(d) {
@@ -195,11 +205,12 @@ const ColdFoxDownloads = {
       el("div", { class: "dlmain" },
         el("b", { class: "dlname", text: this.name(d), title: d.source?.url || "" }),
         el("span", { class: "dlstat", text: this.status(d) }),
-        d.stopped ? "" : el("span", { class: "dlbar" }, bar)),
+        d.stopped ? "" : el("span", { class: "dlbar", role: "progressbar", "aria-label": this.name(d), "aria-valuemin": "0", "aria-valuemax": "100", ...(d.hasProgress ? { "aria-valuenow": d.progress } : {}) }, bar)),
       el("div", { class: "dlact" }));
     let act = r.querySelector(".dlact");
-    const btn = (label, fn) => {
-      let b = el("button", { type: "button", class: "dlbtn", text: label });
+    d._cfKey ||= (this._keys = (this._keys || 0) + 1);
+    const btn = (label, fn, spoken = label) => {
+      let b = el("button", { type: "button", class: "dlbtn", "aria-label": spoken + " " + this.name(d), "data-key": d._cfKey + label, text: label });
       b.addEventListener("click", e => {
         e.stopPropagation();
         Promise.resolve(fn()).catch(console.error);
@@ -214,7 +225,7 @@ const ColdFoxDownloads = {
     } else {
       btn("Retry", () => d.start());
     }
-    btn("\u00d7", () => this.list.remove(d));
+    btn("\u00d7", () => this.list.remove(d), "Remove from list:");
     return r;
   },
 

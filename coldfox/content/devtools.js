@@ -18,6 +18,7 @@ const ColdFoxDevTools = {
     if (p.hidden) {
       this.open();
     } else {
+      globalThis.ColdFoxA11y?.closing(p);
       p.hidden = true;
     }
   },
@@ -25,6 +26,10 @@ const ColdFoxDevTools = {
   open(tab = this.tab) {
     let p = $("devpanel");
     this.tab = tab;
+    let was = document.activeElement;
+    if (!p.contains(was)) {
+      globalThis.ColdFoxA11y?.from.set(p, was);
+    }
     p.hidden = false;
     this.build();
     if (tab === "elements") {
@@ -52,9 +57,10 @@ const ColdFoxDevTools = {
         head.append(b);
       }
       let close = el("button", { type: "button", class: "devclose", title: "Close (F12)", text: "\u00d7" });
-      close.addEventListener("click", () => { p.hidden = true; });
+      close.setAttribute("aria-label", "Close developer tools (F12)");
+      close.addEventListener("click", () => this.toggle());
       head.append(el("span", { class: "dlspace" }), close);
-      let input = el("input", { type: "text", id: "dev-input", spellcheck: "false", placeholder: "Run JavaScript in this page" });
+      let input = el("input", { type: "text", id: "dev-input", spellcheck: "false", placeholder: "Run JavaScript in this page", "aria-label": "Run JavaScript in this page" });
       input.addEventListener("keydown", e => {
         if (e.key === "Enter" && input.value.trim()) {
           let code = input.value;
@@ -62,13 +68,14 @@ const ColdFoxDevTools = {
           input.value = "";
           this.run(code);
         } else if (e.key === "Escape") {
-          p.hidden = true;
+          this.toggle();
         }
       });
-      p.append(head, el("div", { id: "dev-out" }), input);
+      p.append(head, el("div", { id: "dev-out", role: "log", "aria-label": "Output" }), input);
     }
     for (let id of ["console", "elements"]) {
       $("dev-tab-" + id).toggleAttribute("selected", id === this.tab);
+      $("dev-tab-" + id).setAttribute("aria-pressed", String(id === this.tab));
     }
     $("dev-input").hidden = this.tab !== "console";
   },

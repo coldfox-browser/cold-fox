@@ -33,6 +33,8 @@ const Prefs = {
     this.sync();
   },
 
+  rows: 0, // for the ids of row titles
+
   CATEGORIES: [
     { id: "general", label: "General", icon: "\uE713" },
     { id: "appearance", label: "Appearance", icon: "\uE790" },
@@ -67,7 +69,7 @@ const Prefs = {
     let list = typeof items === "function" ? items : () => items;
     let box = el("div", { class: "pdd" });
     let current = get();
-    let btn = el("button", { type: "button" });
+    let btn = el("button", { type: "button", "aria-haspopup": "listbox", "aria-expanded": "false" });
     const label = () => (list().find(x => String(x.value) === String(current)) || list()[0])?.label || "";
     btn.textContent = label();
     let menu = null;
@@ -75,6 +77,7 @@ const Prefs = {
       menu?.remove();
       menu = null;
       box.removeAttribute("open");
+      btn.setAttribute("aria-expanded", "false");
       document.removeEventListener("mousedown", outside, true);
     };
     const outside = e => {
@@ -82,25 +85,53 @@ const Prefs = {
         close();
       }
     };
+    // Arrows walk the list; Esc and Tab close it and leave the focus on the button.
+    box.addEventListener("keydown", e => {
+      if (!menu || e.ctrlKey || e.altKey) {
+        return;
+      }
+      if (e.key === "Escape" || e.key === "Tab") {
+        close();
+        btn.focus();
+      } else if (!ColdFoxA11y.arrows(menu, e.key)) {
+        return;
+      }
+      if (e.key !== "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+    btn.addEventListener("keydown", e => {
+      if (!menu && !e.ctrlKey && !e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        btn.click();
+      }
+    });
     btn.addEventListener("click", () => {
       if (menu) {
         close();
         return;
       }
-      menu = el("div", { class: "pdmenu" }, ...list().map(it => {
-        let o = el("button", { type: "button", text: it.label });
-        o.toggleAttribute("on", String(it.value) === String(current));
+      menu = el("div", { class: "pdmenu", role: "listbox" }, ...list().map(it => {
+        let on = String(it.value) === String(current);
+        let o = el("button", { type: "button", role: "option", tabindex: "-1", "aria-selected": String(on), text: it.label });
+        o.toggleAttribute("on", on);
         o.addEventListener("click", () => {
           current = it.value;
           btn.textContent = label();
           close();
+          btn.focus();
           Promise.resolve(set(it.value)).catch(console.error);
         });
         return o;
       }));
       box.append(menu);
       box.setAttribute("open", "");
+      btn.setAttribute("aria-expanded", "true");
       document.addEventListener("mousedown", outside, true);
+      if (ColdFoxA11y.byKeyboard) {
+        (menu.querySelector("[on]") || menu.firstChild).focus();
+      }
     });
     box.append(btn);
     this.syncers.push(() => {
@@ -128,12 +159,18 @@ const Prefs = {
     let box = el("div", { class: "pstack" });
     const draw = async () => {
       let logins = await ColdFoxPasswords.list();
-      box.replaceChildren(...(logins.length ? logins : []).map(l => el("div", { class: "pwrow" },
-        el("span", { text: l.origin.replace(/^https?:\/\//, "") + (l.username ? "  \u2022  " + l.username : "") }),
-        this.button("Remove", async () => { await Services.logins.removeLoginAsync(l); draw(); }))));
+      let restore = ColdFoxA11y.keepFocus(box);
+      box.replaceChildren(...(logins.length ? logins : []).map(l => {
+        let remove = this.button("Remove", async () => { await Services.logins.removeLoginAsync(l); draw(); });
+        remove.setAttribute("aria-label", "Remove the password for " + (l.username || "no username") + " on " + l.origin);
+        return el("div", { class: "pwrow" },
+          el("span", { text: l.origin.replace(/^https?:\/\//, "") + (l.username ? "  \u2022  " + l.username : "") }),
+          remove);
+      }));
       if (!logins.length) {
         box.append(el("span", { class: "pstatus", text: "No saved passwords yet." }));
       }
+      restore();
     };
     this.syncers.push(() => draw().catch(console.error));
     draw();
@@ -144,14 +181,20 @@ const Prefs = {
     let box = el("div", { class: "pstack" });
     const draw = () => {
       let items = ColdFoxPermissions.list();
-      box.replaceChildren(...items.map(p => el("div", { class: "pwrow" },
-        el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
-          (p.capability === Services.perms.ALLOW_ACTION ? "allowed" : "blocked") +
-          (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
-        this.button("Remove", () => Services.perms.removePermission(p)))));
+      let restore = ColdFoxA11y.keepFocus(box);
+      box.replaceChildren(...items.map(p => {
+        let remove = this.button("Remove", () => Services.perms.removePermission(p));
+        remove.setAttribute("aria-label", "Remove " + ColdFoxPermissions.LABELS[p.type] + " answer for " + p.principal.originNoSuffix);
+        return el("div", { class: "pwrow" },
+          el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
+            (p.capability === Services.perms.ALLOW_ACTION ? "allowed" : "blocked") +
+            (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
+          remove);
+      }));
       if (!items.length) {
         box.append(el("span", { class: "pstatus", text: "No site has a remembered permission." }));
       }
+      restore();
     };
     draw();
     // Redraw when a site is answered or an entry is removed while Settings is open.
@@ -171,8 +214,9 @@ const Prefs = {
       let installed = SpellCheck.installed();
       let setting = Services.prefs.getStringPref("coldfox.spell.languages", "");
       let active = activeDictionaries(installed, setting);
+      let restore = ColdFoxA11y.keepFocus(box);
       box.replaceChildren(...installed.map(code => {
-        let input = el("input", { type: "checkbox" });
+        let input = el("input", { type: "checkbox", "data-key": code });
         input.checked = active.includes(code);
         input.disabled = active.length === 1 && active[0] === code;
         input.addEventListener("change", () => {
@@ -184,6 +228,7 @@ const Prefs = {
       if (!installed.length) {
         box.append(el("span", { class: "pstatus", text: "No dictionaries found." }));
       }
+      restore();
     };
     draw();
     return box;
@@ -197,6 +242,9 @@ const Prefs = {
 
   input(placeholder, value = "", width = 260) {
     let i = el("input", { type: "text", class: "pinput", placeholder, spellcheck: "false", style: "width:" + width + "px" });
+    if (placeholder) {
+      i.setAttribute("aria-label", placeholder);
+    }
     i.value = value;
     return i;
   },
@@ -204,11 +252,46 @@ const Prefs = {
   // A row: title and description on the left, the control on the right. A row with
   // `wide` puts the control underneath (lists, long forms).
   row(title, desc, control, wide = false) {
+    let id = "pref-" + ++this.rows;
     let r = el("div", { class: "prow" + (wide ? " wide" : "") },
-      el("div", { class: "ptext" }, el("b", { text: title }), desc ? el("span", { text: desc }) : ""),
+      el("div", { class: "ptext" }, el("b", { id: id + "-title", text: title }), desc ? el("span", { id: id + "-desc", text: desc }) : ""),
       el("div", { class: "pctl" }, control || ""));
+    this.name(control, id, title, desc);
     r.dataset.text = (title + " " + (desc || "")).toLowerCase();
     return r;
+  },
+
+  // Screen readers name each control after its row; the text next to it is not a label.
+  name(control, id, title, desc) {
+    if (!control?.querySelectorAll) {
+      return;
+    }
+    let all = [control, ...control.querySelectorAll("*")];
+    for (let node of all) {
+      let kind = node.getAttribute("role") === "switch" ? "switch"
+        : node.matches(".pdd > button") ? "drop"
+        : node.matches(".pradios") ? "group"
+        : node.matches("input[type=text], button.pbtn") ? "other"
+        : "";
+      if (!kind || !title) {
+        continue;
+      }
+      if (kind === "switch" || kind === "group") {
+        node.setAttribute("aria-labelledby", id + "-title");
+      } else if (kind === "drop") {
+        // its own text is the value: "Theme, Dark"
+        node.id = id + "-value";
+        node.setAttribute("aria-labelledby", id + "-title " + node.id);
+      } else if (node.localName === "input") {
+        node.setAttribute("aria-label", title === "Make Cold Fox your default browser" ? title : node.getAttribute("aria-label") || node.placeholder || title);
+      }
+      if (kind === "group") {
+        node.setAttribute("role", "group");
+      }
+      if (desc) {
+        node.setAttribute("aria-describedby", id + "-desc");
+      }
+    }
   },
 
   section(title, ...rows) {
@@ -448,21 +531,28 @@ const Prefs = {
       } catch (e) {
         extStatus.textContent = "Could not read extensions: " + e.message;
       }
+      let restore = ColdFoxA11y.keepFocus(extList);
       extList.replaceChildren(...(items.length ? items.map(x => {
         let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let toggle = this.button(x.enabled ? "Turn off" : "Turn on", async () => {
+          await ExtManager.setEnabled(x.id, !x.enabled);
+          refreshExt();
+        });
+        let remove = this.button("Remove", async () => {
+          if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
+            await ExtManager.remove(x.id);
+            refreshExt();
+          }
+        });
+        for (let b of [toggle, remove]) {
+          b.dataset.key = b.textContent + x.id;
+          b.setAttribute("aria-label", b.textContent + " " + x.name);
+        }
         return el("div", { class: "pext" },
           el("div", { class: "ptext" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })),
-          this.button(x.enabled ? "Turn off" : "Turn on", async () => {
-            await ExtManager.setEnabled(x.id, !x.enabled);
-            refreshExt();
-          }),
-          this.button("Remove", async () => {
-            if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
-              await ExtManager.remove(x.id);
-              refreshExt();
-            }
-          }));
+          toggle, remove);
       }) : [el("p", { class: "pstatus", text: "No extensions yet." })]));
+      restore();
     };
     this.syncers.push(() => refreshExt().catch(console.error));
     refreshExt();
@@ -509,7 +599,7 @@ const Prefs = {
     cats.import = [
       this.section("Import from another browser",
         ...(this.importSources.length ? this.importSources.map(src => this.row(src.label, src.kind === "firefox" ? "Bookmarks, history and cookies, so you stay signed in. Saved passwords are not copied." : "Bookmarks and history. Sign-ins and passwords are not copied.",
-          this.button("Import", async () => {
+          Object.assign(this.button("Import", async () => {
             importStatus.textContent = "Importing from " + src.label + "...";
             try {
               let r = await ColdFoxImport.run(src);
@@ -518,7 +608,7 @@ const Prefs = {
             } catch (e) {
               importStatus.textContent = "Import failed: " + e.message;
             }
-          }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
+          }), { ariaLabel: "Import from " + src.label }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
         this.row("", "", importStatus)),
     ];
     // About
@@ -582,9 +672,10 @@ const Prefs = {
   render() {
     let root = $("prefs");
     let cats = this.build();
-    let nav = el("nav", { class: "pnav" }, ...this.CATEGORIES.map(c => {
-      let b = el("button", { type: "button", class: "pnavitem" }, el("span", { class: "pico", text: c.icon }), el("span", { text: c.label }));
+    let nav = el("nav", { class: "pnav", "aria-label": "Settings categories" }, ...this.CATEGORIES.map(c => {
+      let b = el("button", { type: "button", class: "pnavitem", "data-key": c.id }, el("span", { class: "pico", "aria-hidden": "true", text: c.icon }), el("span", { text: c.label }));
       b.toggleAttribute("on", !this.query && c.id === this.category);
+      b.toggleAttribute("aria-current", !this.query && c.id === this.category);
       b.addEventListener("click", () => {
         this.query = "";
         this.category = c.id;
@@ -592,18 +683,25 @@ const Prefs = {
       });
       return b;
     }));
-    let search = el("input", { type: "search", class: "psearch", placeholder: "Find in Settings", spellcheck: "false", id: "prefs-search" });
+    let search = el("input", { type: "search", class: "psearch", placeholder: "Find in Settings", "aria-label": "Find in Settings", spellcheck: "false", id: "prefs-search" });
     search.value = this.query;
     search.addEventListener("input", () => {
       this.query = search.value.trim().toLowerCase();
       this.paintBody(cats, body);
-      nav.querySelectorAll(".pnavitem").forEach((b, i) => b.toggleAttribute("on", !this.query && this.CATEGORIES[i].id === this.category));
+      nav.querySelectorAll(".pnavitem").forEach((b, i) => {
+        let on = !this.query && this.CATEGORIES[i].id === this.category;
+        b.toggleAttribute("on", on);
+        b.toggleAttribute("aria-current", on);
+      });
     });
     let body = el("div", { class: "pbody" });
     this.paintBody(cats, body);
+    // picking a category rebuilds the page: the focus stays on its button
+    let restore = ColdFoxA11y.keepFocus(root);
     root.replaceChildren(el("div", { class: "pwrap" },
       el("aside", { class: "pside" }, el("h1", { text: "Settings" }), nav),
       el("main", { class: "pmain" }, el("div", { class: "ptop" }, search), body)));
+    restore();
     if (this.query) {
       search.focus();
       search.setSelectionRange(search.value.length, search.value.length);
@@ -612,6 +710,7 @@ const Prefs = {
 
   paintBody(cats, body) {
     body.replaceChildren();
+    queueMicrotask(() => body.querySelectorAll(".pstatus").forEach(s => s.setAttribute("role", "status")));
     let q = this.query;
     if (!q) {
       let c = this.CATEGORIES.find(x => x.id === this.category);

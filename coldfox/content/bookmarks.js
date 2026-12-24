@@ -33,17 +33,20 @@ function renderBookmarks() {
   if (!parts.length) {
     parts.push(el("p", { class: "empty", text: "No bookmarks yet. Press the star in the toolbar, or import them in Settings." }));
   }
+  let restore = globalThis.ColdFoxA11y?.keepFocus(box);
   bmDrawing = true;
   box.replaceChildren(...parts);
   bmDrawing = false;
+  restore?.();
   box.querySelector(".bm-name")?.focus();
 }
 
 function bookmarkRow(b) {
+  // The title is the part that can be tabbed to; its click reaches the row.
   let row = el("div", { class: "row" },
-    el("span", { class: "t", text: b.title }),
+    el("span", { class: "t", role: "link", tabindex: "0", "data-press": "", "data-key": b.url, "aria-description": b.url, text: b.title || b.url }),
     el("span", { class: "u", text: b.url }),
-    el("button", { class: "x", type: "button", title: "Remove", text: "\u00d7" }));
+    el("button", { class: "x", type: "button", title: "Remove", "aria-label": "Remove bookmark " + b.title, "data-key": "remove:" + b.url, text: "\u00d7" }));
   row.dataset.url = b.url;
   row.dataset.folder = ColdFoxStore.folderOf(b);
   row.addEventListener("click", e => {
@@ -54,7 +57,11 @@ function bookmarkRow(b) {
         wake(selected);
         load(selected, b.url);
       }
+      let focused = $("bookmarks").contains(document.activeElement);
       $("bookmarks").hidden = true;
+      if (focused) {
+        selected?.browser?.focus();
+      }
     }
   });
   row.addEventListener("contextmenu", e => {
@@ -76,13 +83,14 @@ function folderGroup(name, list) {
   if (bmEdit === name) {
     row = folderNameField(name);
   } else {
-    row = el("div", { class: "row folder", "aria-expanded": String(open) },
-      el("span", { class: "k", text: open ? "\u25be" : "\u25b8" }),
-      el("span", { class: "pico", text: "\uE8B7" }),
-      el("span", { class: "t", text: name }),
+    let label = el("span", { class: "t", role: "button", tabindex: "0", "data-press": "", "data-key": "folder:" + name, "aria-expanded": String(open), text: name });
+    row = el("div", { class: "row folder" },
+      el("span", { class: "k", "aria-hidden": "true", text: open ? "\u25be" : "\u25b8" }),
+      el("span", { class: "pico", "aria-hidden": "true", text: "\uE8B7" }),
+      label,
       el("span", { class: "u", text: String(list.length) }),
-      el("button", { class: "x rename", type: "button", title: "Rename folder", text: "\u270e" }),
-      el("button", { class: "x delete", type: "button", title: "Delete folder (its bookmarks are kept)", text: "\u00d7" }));
+      el("button", { class: "x rename", type: "button", title: "Rename folder", "aria-label": "Rename folder " + name, "data-key": "rename:" + name, text: "\u270e" }),
+      el("button", { class: "x delete", type: "button", title: "Delete folder (its bookmarks are kept)", "aria-label": "Delete folder " + name + " (its bookmarks are kept)", "data-key": "delete:" + name, text: "\u00d7" }));
     row.dataset.folder = name;
     row.addEventListener("click", e => {
       if (e.target.classList.contains("rename")) {
@@ -143,10 +151,19 @@ function folderNameField(name) {
     renderBookmarks();
   };
   input.addEventListener("input", () => (bmDraft = input.value));
+  // after Enter or Esc the folder (or the button that made it) gets the focus back
+  const settle = () => {
+    let typed = input.value.trim();
+    let list = $("bookmarks-list");
+    let row = [...list.querySelectorAll("[data-key]")].find(n => n.dataset.key === "folder:" + typed)
+      || [...list.querySelectorAll("[data-key]")].find(n => n.dataset.key === "folder:" + name);
+    (row || $("bm-new-folder")).focus();
+  };
   input.addEventListener("keydown", e => {
     if (e.key === "Enter" || e.key === "Escape") {
       e.preventDefault();
       finish(e.key === "Enter");
+      settle();
     }
   });
   input.addEventListener("blur", () => {
@@ -194,6 +211,16 @@ function bookmarkMenu(b, e) {
   if (current) {
     items.push({ label: "Remove from folder", action: () => move("") });
   }
+  // what dragging does, for the keyboard
+  let peers = ColdFoxStore.bookmarks.filter(x => ColdFoxStore.folderOf(x) === current);
+  let at = peers.findIndex(x => x.url === b.url);
+  let order = before => {
+    ColdFoxStore.moveBookmark(b.url, current, before);
+    renderBookmarks();
+  };
+  items.push(
+    { label: "Move up", disabled: at <= 0, action: () => order(peers[at - 1].url) },
+    { label: "Move down", disabled: at < 0 || at === peers.length - 1, action: () => order(peers[at + 2]?.url ?? null) });
   if (items.length) {
     items.push({ sep: true });
   }

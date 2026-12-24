@@ -123,6 +123,7 @@ const Home = {
     if (input) {
       SearchService.init().then(() => {
         input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
+        input.setAttribute("aria-label", input.placeholder);
       }).catch(() => {});
     }
   },
@@ -144,7 +145,7 @@ const Home = {
         el("div", { id: "home-date", class: "date" })));
     }
     if (this.on("search")) {
-      let input = el("input", { id: "home-search", type: "text", spellcheck: "false", placeholder: "Search the web or type an address" });
+      let input = el("input", { id: "home-search", type: "text", spellcheck: "false", placeholder: "Search the web or type an address", "aria-label": "Search the web or type an address" });
       input.addEventListener("keydown", async e => {
         if (e.key === "Enter" && input.value.trim()) {
           let url = await resolveInput(input.value);
@@ -154,16 +155,17 @@ const Home = {
         }
       });
       parts.push(el("div", { class: "searchrow" }, el("img", { src: "chrome://branding/content/about-logo.svg", alt: "" }), input));
-      // Unless you are already typing in the address bar, as after Ctrl+T.
-      setTimeout(() => !focus || document.activeElement === $("urlbar") || input.focus(), 50);
+      // Unless you are already typing in the address bar, as after Ctrl+T, or walking
+      // the tabs with the keyboard.
+      setTimeout(() => !focus || document.activeElement?.closest?.("#urlbar, #tabs") || input.focus(), 50);
     }
     let grid = el("div", { class: "grid" });
     if (this.on("links")) {
       let sites = this.topSites();
       let tiles = sites.length ? el("div", { class: "tiles" }, ...sites.map(s => {
         let hue = [...s.host].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
-        let ico = el("span", { class: "ico", text: s.host[0].toUpperCase(), style: "background: hsl(" + hue + " 55% 42%)" });
-        let t = el("button", { class: "tile", type: "button", title: s.url },
+        let ico = el("span", { class: "ico", "aria-hidden": "true", text: s.host[0].toUpperCase(), style: "background: hsl(" + hue + " 55% 42%)" });
+        let t = el("button", { class: "tile", type: "button", title: s.url, "aria-label": s.host },
           ico,
           el("span", { class: "lbl", text: s.host }));
         t.addEventListener("click", () => load(selected, s.url));
@@ -187,7 +189,7 @@ const Home = {
       grid.append(this.card("Weather", "w-weather", el("div", { id: "weather-box" })));
     }
     if (this.on("notes")) {
-      let ta = el("textarea", { id: "home-notes", spellcheck: "false", placeholder: "Quick notes. Saved on this computer." });
+      let ta = el("textarea", { id: "home-notes", spellcheck: "false", placeholder: "Quick notes. Saved on this computer.", "aria-label": "Notes, saved on this computer" });
       ta.value = Services.prefs.getStringPref("coldfox.home.notestext", "");
       let timer = null;
       ta.addEventListener("input", () => {
@@ -219,7 +221,9 @@ const Home = {
     for (let d = 1; d <= days; d++) {
       cells.push(el("span", { class: "d" + (d === now.getDate() ? " today" : ""), text: String(d) }));
     }
-    let card = el("section", { class: "card w-cal" }, el("div", { class: "cal-head", text: now.toLocaleDateString([], { month: "long" }) }),
+    // Read as one line: thirty lone numbers would tell a screen reader nothing.
+    let today = "Calendar. Today is " + now.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    let card = el("section", { class: "card w-cal", role: "img", "aria-label": today }, el("div", { class: "cal-head", text: now.toLocaleDateString([], { month: "long" }) }),
       el("div", { class: "cal-grid" }, ...cells));
     return card;
   },
@@ -306,13 +310,19 @@ const Home = {
     if (!box) {
       return;
     }
+    let restore = globalThis.ColdFoxA11y?.keepFocus(box);
+    this.drawWeather(box);
+    restore?.();
+  },
+
+  drawWeather(box) {
     let place = this.place();
     // the city may have been changed in another window
     let data = this.weatherData?.where === place?.lat + "," + place?.lon ? this.weatherData : null;
     if (!place) {
-      let input = el("input", { type: "text", class: "field", placeholder: "Your city" });
+      let input = el("input", { type: "text", class: "field", placeholder: "Your city", "aria-label": "Your city" });
       let btn = el("button", { type: "button", class: "action primary", text: "Show weather" });
-      let msg = el("p", { class: "status" });
+      let msg = el("p", { class: "status", role: "status" });
       const go = async () => {
         msg.textContent = "Looking up " + input.value + "...";
         msg.textContent = await this.setCity(input.value);
