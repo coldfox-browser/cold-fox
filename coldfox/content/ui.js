@@ -74,7 +74,6 @@ function pinTab(tab, on) {
   $("tabs").insertBefore(tab.node, tabs[to + 1]?.node || $("new-tab"));
   if (on && tab.sleeping) {
     wake(tab);
-    tab.browser.hidden = tab !== selected;
   }
   paintPin(tab);
   savePinned();
@@ -332,6 +331,22 @@ function closeFind() {
   selected?.browser?.focus();
 }
 
+// The find bar stays open across tabs, but not the other tab's count and highlights. A
+// tab drawn by Cold Fox itself has nothing to search.
+function resetFind(previous, tab) {
+  try {
+    previous?.browser?.finder.removeSelection();
+    previous?.browser?.finder.highlight(false, "", false);
+  } catch (e) {
+    // no finder yet
+  }
+  $("find-count").textContent = "";
+  $("find-input").removeAttribute("bad");
+  if (!tab.browser) {
+    $("findbar").hidden = true;
+  }
+}
+
 function runFind(backwards, again) {
   let b = selected?.browser;
   let text = $("find-input").value;
@@ -402,7 +417,7 @@ function tabMenu(tab, e) {
     { label: "New private window", hint: "Ctrl+Shift+P", action: openPrivateWindow },
     { sep: true },
     { label: tab.pinned ? "Unpin tab" : "Pin tab", action: () => pinTab(tab, !tab.pinned) },
-    { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => tab.browser.reload() },
+    { label: "Reload tab", hint: "Ctrl+R", disabled: !tab.browser, action: () => ColdFoxSecurity.problem(tab) ? ColdFoxSecurity.retry(tab) : tab.browser.reload() },
     { label: "Duplicate tab", action: () => duplicateTab(tab) },
     { label: tab.sleeping ? "Wake tab" : "Put tab to sleep", disabled: !tab.sleeping && (tabs.length < 2 || !tab.browser), action: () => {
       if (tab.sleeping) {
@@ -631,7 +646,7 @@ function onKey(e) {
   } else if (k === "F6" || (k === "F4" && !e.altKey && !e.ctrlKey) || (ctrl && (k.toLowerCase() === "l" || k.toLowerCase() === "k" || k.toLowerCase() === "e")) || (e.altKey && !e.ctrlKey && k.toLowerCase() === "d")) {
     $("urlbar").focus();
   } else if (e.altKey && !e.ctrlKey && k === "ArrowLeft") {
-    selected?.browser?.goBack();
+    goBack(selected);
   } else if (e.altKey && !e.ctrlKey && k === "ArrowRight") {
     selected?.browser?.goForward();
   } else if (e.altKey && !e.ctrlKey && k === "Home") {

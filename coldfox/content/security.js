@@ -59,10 +59,11 @@ const ColdFoxSecurity = {
       }
     }, true);
     window.addEventListener("blur", () => this.closeCard());
-    // Reload after a refused certificate means "try that address again": the engine
-    // itself would reload the page that is still underneath.
+    // Reload on an error page means "try that address again": the engine itself would
+    // reload the page that is still underneath a refused certificate, or the page before
+    // an address it never put into the tab's history.
     const retry = e => {
-      if (selected?.tlsError && selected.tlsError.url === selected.url) {
+      if (this.problem(selected)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.retry(selected);
@@ -265,22 +266,33 @@ const ColdFoxSecurity = {
     }
   },
 
+  // A refused certificate (or a blocked port) never gets into the tab's history: the current
+  // entry is still the page you came from, and "back" means that page, not the one before it.
+  covers(tab) {
+    if (!this.problem(tab)) {
+      return false;
+    }
+    let history = tab.browser.browsingContext?.sessionHistory;
+    return !!history?.count && history.getEntryAtIndex(history.index).URI.spec !== tab.url;
+  },
+
   // Back to whatever was there before the address that failed.
   back(tab) {
     let b = tab.browser;
     let failed = tab.url;
     let shown = b.currentURI?.spec;
+    let covered = this.covers(tab);
     tab.tlsError = null;
-    if (shown !== failed && shown !== "about:blank") {
-      // A refused certificate leaves the previous page where it was.
+    if (covered) {
+      b.gotoIndex(b.browsingContext.sessionHistory.index);
+    } else if (shown !== failed && shown !== "about:blank") {
+      // The previous page is still on screen.
       tab.url = shown;
     } else if (b.canGoBack) {
       b.goBack();
     } else {
       // Nothing came before: the start page again.
-      b.remove();
-      Object.assign(tab, { browser: null, home: true, url: NEWTAB_URL, title: "New tab" });
-      updateHome();
+      showStartPage(tab);
     }
     refresh();
   },
