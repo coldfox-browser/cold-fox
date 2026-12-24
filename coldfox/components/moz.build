@@ -19,6 +19,8 @@ EXTRA_JS_MODULES += [
     "ColdFoxGlue.sys.mjs",
     "ColdFoxIconChild.sys.mjs",
     "ColdFoxIconParent.sys.mjs",
+    "ColdFoxReaderChild.sys.mjs",
+    "ColdFoxReaderParent.sys.mjs",
     "ContextChild.sys.mjs",
     "ContextParent.sys.mjs",
     "DownloadDialog.sys.mjs",
@@ -27,8 +29,6 @@ EXTRA_JS_MODULES += [
     "Permissions.sys.mjs",
     "PermissionsChild.sys.mjs",
     "PermissionsParent.sys.mjs",
-    "ColdFoxReaderChild.sys.mjs",
-    "ColdFoxReaderParent.sys.mjs",
     "Store.sys.mjs",
 ]
 
