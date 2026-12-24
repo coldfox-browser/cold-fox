@@ -115,14 +115,20 @@ var ColdFoxDialogs = {
 };
 
 // Registered before ui.js's shortcuts, so Esc closes the dialog without also stopping the page.
-window.addEventListener("keydown", e => {
-  let node = e.key === "Escape" && e.target.closest?.(".pagedialog");
-  if (node) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    ColdFoxDialogs.items.get(node)?.finish(false);
-  }
-}, true);
+// The dialog goes when the key comes up: the engine, which leaves full screen on Esc, has
+// to see the whole key press while the dialog still holds it.
+for (let type of ["keydown", "keyup"]) {
+  window.addEventListener(type, e => {
+    let node = e.key === "Escape" && e.target.closest?.(".pagedialog");
+    if (node) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (type === "keyup") {
+        ColdFoxDialogs.items.get(node)?.finish(false);
+      }
+    }
+  }, true);
+}
 
 window.addEventListener("DOMContentLoaded", () => {
   try {
