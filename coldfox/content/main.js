@@ -324,6 +324,9 @@ function selectTab(tab) {
   let previous = selected;
   selected = tab;
   tab.lastActive = Date.now();
+  if (previous && previous !== tab) {
+    previous.lastActive = Date.now(); // idle time counts from when you leave a tab
+  }
   if (previous !== tab) {
     $("urlbar").blur(); // text being typed there belonged to the other tab
     ExtBridge.emitTab("activated", tab, { previous });
@@ -368,7 +371,11 @@ function sleep(tab) {
     return;
   }
   tab.title = tab.browser.contentTitle || tab.title;
-  tab.url = tab.browser.currentURI?.spec || tab.url;
+  // A first load that has not arrived yet still shows about:blank; keep the asked-for address.
+  let spec = tab.browser.currentURI?.spec;
+  if (spec && spec !== "about:blank") {
+    tab.url = spec;
+  }
   tab.browser.remove();
   tab.browser = null;
   tab.sleeping = true;
@@ -459,6 +466,11 @@ function isMediaPlaying(tab) {
   }
 }
 
+// A page still on its way is left alone, so a link opened in the background gets to load.
+function isLoading(tab) {
+  return !!tab.browser?.browsingContext?.webProgress?.isLoadingDocument;
+}
+
 let sweepTimer = null;
 function scheduleSweep() {
   if (!sweepTimer) {
@@ -473,7 +485,7 @@ function sleepSweep() {
   let minutes = Services.prefs.getIntPref(PREF_SLEEP, 3);
   let maxAwake = Services.prefs.getIntPref("coldfox.sleep.maxAwake", 3);
   let slept = false;
-  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t);
+  let canSleep = t => t !== selected && !t.sleeping && t.browser && !isMediaPlaying(t) && !isLoading(t);
   if (minutes > 0) {
     let limit = Date.now() - minutes * 60000;
     for (let t of tabs) {
