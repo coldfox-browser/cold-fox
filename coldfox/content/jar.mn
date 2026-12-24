@@ -34,5 +34,6 @@ coldfox.jar:
   content/coldfox/devtools.js       (devtools.js)
   content/coldfox/security.js       (security.js)
   content/coldfox/fullscreen.js     (fullscreen.js)
+  content/coldfox/formpopup.js      (formpopup.js)
   content/coldfox/prefs.js          (prefs.js)
   content/newtab/newtab.html        (newtab.html)

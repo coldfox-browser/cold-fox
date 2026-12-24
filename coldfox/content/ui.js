@@ -204,7 +204,7 @@ function openFile() {
 }
 
 function clearBrowsingData() {
-  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, cookies and cached files?")) {
+  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, typed form entries, cookies and cached files?")) {
     return;
   }
   // Saved site icons tell which sites were visited, so they go with the history.
@@ -212,6 +212,8 @@ function clearBrowsingData() {
   IconStore.clear().catch(console.error);
   const C = Ci.nsIClearDataService;
   Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES, { onDataDeleted() {} });
+  const { FormHistory } = ChromeUtils.importESModule("resource://gre/modules/FormHistory.sys.mjs");
+  FormHistory.update({ op: "remove" }).catch(console.error); // what was typed into forms
   ColdFoxStore.clearHistory();
   showToast("Browsing data cleared");
 }
