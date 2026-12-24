@@ -18,8 +18,13 @@ export class PromptParent extends JSWindowActorParent {
       return undefined;
     }
     let browser = this.browsingContext.top.embedderElement;
-    let win = browser?.documentGlobal;
-    let isTab = browser?.getAttribute("messagemanagergroup") === "browsers";
+    // The tab was closed or put to sleep while the question was on its way. Nobody is left
+    // to answer, and the dialog window below would block whatever window is in front.
+    if (!browser?.isConnected) {
+      return undefined;
+    }
+    let win = browser.documentGlobal;
+    let isTab = browser.getAttribute("messagemanagergroup") === "browsers";
     if (isTab && win.ColdFoxDialogs && PAGE_DIALOGS.has(data.promptType) && data.modalType !== Services.prompt.MODAL_TYPE_WINDOW) {
       if (!this.windowContext.isActiveInTab) {
         return undefined;

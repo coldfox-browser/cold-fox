@@ -48,3 +48,22 @@ test("the start page shows no tile for a bookmarked file or data: page", () => {
   vm.runInContext("var Home = {\n" + home.slice(start, home.indexOf("\n  },", start)) + "\n  },\n};", ctx);
   assert.deepEqual([...ctx.Home.topSites().map(s => s.host)], ["example.com"]);
 });
+
+test("an alert() from a tab that is already gone opens no window", async () => {
+  let source = fs.readFileSync(new URL("../components/ColdFoxPromptParent.sys.mjs", import.meta.url), "utf8")
+    .replace("export class PromptParent", "PromptParent = class");
+  let opened = 0;
+  let ctx = vm.createContext({
+    ChromeUtils: { defineESModuleGetters: lazy => (lazy.PromptUtils = { objectToPropBag: d => d, propBagToObject: () => {} }) },
+    Services: { prompt: { MODAL_TYPE_WINDOW: 3 }, ww: { openWindow: () => opened++ } },
+    JSWindowActorParent: class {},
+    PromptParent: null,
+  });
+  vm.runInContext(source, ctx);
+  for (let browser of [null, { isConnected: false }]) {
+    let actor = new ctx.PromptParent();
+    actor.browsingContext = { top: { embedderElement: browser } };
+    await actor.receiveMessage({ name: "Prompt:Open", data: { promptType: "alert" } });
+  }
+  assert.equal(opened, 0);
+});
