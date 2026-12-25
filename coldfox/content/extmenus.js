@@ -217,4 +217,4 @@ window.addEventListener("DOMContentLoaded", () => {
       ColdFoxExt.buttonMenu(button.getAttribute("data-ext"), e.clientX, e.clientY);
     }
   });
-});
+}, { once: true });

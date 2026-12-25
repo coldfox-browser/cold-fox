@@ -67,3 +67,16 @@ test("window.close() closes the tab of a web page", () => {
 test("window.close() in an extension's tab closes that tab only", () => {
   assert.deepEqual(closing(b => b.local.contentWindow), { closed: [1], prevented: true });
 });
+
+// A page in this process (an extension's tab, the print preview) sends its load events up to
+// the window, where they look like the window's own: a handler that stays is run again.
+test("the window sets itself up once, whatever pages load inside it", () => {
+  let dir = new URL("../content/", import.meta.url);
+  for (let name of fs.readdirSync(dir).filter(n => n.endsWith(".js"))) {
+    let source = fs.readFileSync(new URL(name, dir), "utf8").replaceAll("\r\n", "\n");
+    // one line, or a block up to the line that starts with its closing brace
+    for (let [call] of source.matchAll(/^window\.addEventListener\("(?:DOMContentLoaded|load|pageshow)"(?:.*\);$|[\s\S]*?^\}.*$)/gm)) {
+      assert.match(call, /\{ once: true \}\)/, name + ": " + call.split("\n")[0]);
+    }
+  }
+});

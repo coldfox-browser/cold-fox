@@ -1365,7 +1365,7 @@ async function extensionsMenu() {
   showMenu(items, r.left - 140, r.bottom + 6);
 }
 
-window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener("click", extensionsMenu));
+window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener("click", extensionsMenu), { once: true });
 
 
 // ---------- extension toolbar buttons and their popups ----------
@@ -1547,7 +1547,7 @@ window.addEventListener("DOMContentLoaded", () => {
   ExtBridge.onActions(redraw);
   window.addEventListener("unload", () => ExtBridge.offActions(redraw), { once: true });
   renderExtActions();
-});
+}, { once: true });
 window.addEventListener("mousedown", e => {
   if (extPopup && !e.target.closest?.("#extpopup, .extact")) {
     closeExtPopup();

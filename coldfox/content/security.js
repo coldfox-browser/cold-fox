@@ -400,4 +400,4 @@ const ColdFoxSecurity = {
   },
 };
 
-window.addEventListener("DOMContentLoaded", () => ColdFoxSecurity.init());
+window.addEventListener("DOMContentLoaded", () => ColdFoxSecurity.init(), { once: true });
