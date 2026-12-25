@@ -72,7 +72,7 @@ No telemetry and no account. This is what it still connects to without you openi
 | When | Where | What for |
 | --- | --- | --- |
 | First start, then about once a day | `firefox.settings.services.mozilla.com`, `firefox-settings-attachments.cdn.mozilla.net`, `content-signature-2.cdn.mozilla.net` (all Mozilla) | Data the engine uses, such as tracking protection lists, search engines with their icons, revoked certificates, intermediate certificates and blocked extensions, and the signatures proving it comes from Mozilla |
-| About once a day, if you have extensions | `versioncheck-bg.addons.mozilla.org`, `addons.mozilla.org` (Mozilla) | Whether your extensions have a new version, and downloading it. Mozilla is sent each extension's id and version, the engine version, the operating system and language |
+| About once a day, if you have extensions | `versioncheck-bg.addons.mozilla.org`, `addons.mozilla.org` (Mozilla) | Whether your extensions have a new version, and downloading it. Mozilla is sent each extension's id and version, the engine version, the operating system and language. The request names Firefox as the application, because the service answers no other |
 | First start, then now and then | `location.services.mozilla.com` (Mozilla) | Which country you are in, for regional defaults. Mozilla sees your IP address |
 | First start, then weekly, and "Update filter lists" | `easylist.to` | The EasyList and EasyPrivacy ad blocking lists |
 | When you finish the setup wizard | `coldfox.pages.dev` | Opens a thank-you page in a tab |
