@@ -118,8 +118,8 @@ function placeTabNode(tab, to) {
 
 // What a screen reader calls a tab: its title and the states that only show as icons.
 function paintTabLabel(tab) {
-  let state = [tab.pinned && "pinned", tab.crashed ? "crashed" : tab.sleeping && "asleep", tab.muted ? "muted" : tab.node.querySelector(".audio") && "playing sound"];
-  let label = [tab.title || tab.url, ...state.filter(Boolean)].join(", ");
+  let state = [tab.pinned && tr("pinned"), tab.crashed ? tr("crashed") : tab.sleeping && tr("asleep"), tab.muted ? tr("muted") : tab.node.querySelector(".audio") && tr("playing sound")];
+  let label = [tab.home || tab.prefs ? tr(tab.title) : tab.title || tab.url, ...state.filter(Boolean)].join(", ");
   if (tab.node.getAttribute("aria-label") !== label) {
     tab.node.setAttribute("aria-label", label);
   }
@@ -215,7 +215,7 @@ function paintPin(tab) {
       // no host in this address
     }
     letter = (host || tab.title || "?")[0].toUpperCase();
-    tip = tab.title || tab.url;
+    tip = tab.home || tab.prefs ? tr(tab.title) : tab.title || tab.url;
   }
   if ((tab.node.dataset.letter || "") !== letter) {
     tab.node.dataset.letter = letter;
@@ -321,7 +321,7 @@ function openNewWindow() {
 
 function openFile() {
   let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-  fp.init(window.browsingContext, "Open file", Ci.nsIFilePicker.modeOpen);
+  fp.init(window.browsingContext, tr("Open file"), Ci.nsIFilePicker.modeOpen);
   fp.appendFilters(Ci.nsIFilePicker.filterHTML | Ci.nsIFilePicker.filterImages | Ci.nsIFilePicker.filterAll);
   fp.open(r => {
     if (r === Ci.nsIFilePicker.returnOK) {
@@ -331,7 +331,7 @@ function openFile() {
 }
 
 function clearBrowsingData() {
-  if (!Services.prompt.confirm(window, "Clear browsing data", "Delete history, the list of downloads, typed form entries, saved zoom levels, cookies and cached files? Downloaded files stay.")) {
+  if (!Services.prompt.confirm(window, tr("Clear browsing data"), tr("Delete history, the list of downloads, typed form entries, saved zoom levels, cookies and cached files? Downloaded files stay."))) {
     return;
   }
   // Saved site icons tell which sites were visited, so they go with the history.
@@ -550,9 +550,9 @@ function runFind(backwards, again) {
         }
         // past its limit the engine stops counting and says -1
         if (r.total === -1) {
-          $("find-count").textContent = "More than " + r.limit;
+          $("find-count").textContent = tr("More than {n}", { n: r.limit });
         } else if (r.total > 0) {
-          $("find-count").textContent = r.current + " of " + r.total;
+          $("find-count").textContent = tr("{current} of {total}", { current: r.current, total: r.total });
         }
       },
       onHighlightFinished() {},
@@ -599,7 +599,7 @@ function showMenu(items, x, y, again) {
     if (hint) {
       b.append(el("span", { class: "hint", text: hint }));
       // or the two run together
-      b.setAttribute("aria-label", it.label + (it.sub ? ", submenu" : it.checked ? "" : ", " + hint));
+      b.setAttribute("aria-label", (it.raw || it.extension ? it.label : tr(it.label)) + (it.sub ? tr(", submenu") : it.checked ? "" : ", " + tr(hint)));
     }
     if (it.role) {
       b.setAttribute("aria-checked", String(!!it.checked));
@@ -611,6 +611,9 @@ function showMenu(items, x, y, again) {
     }
     if (it.title) {
       b.title = it.title;
+    }
+    if (it.raw || it.extension) {
+      b.setAttribute("data-raw", ""); // not ours to translate
     }
     if (it.sub) {
       b.classList.add("sub");
@@ -733,7 +736,7 @@ function pageMenu(browser, d) {
     let short = d.selection.length > 28 ? d.selection.slice(0, 28) + "..." : d.selection;
     items.push(
       { label: "Copy", hint: "Ctrl+C", action: () => cmd("cmd_copy") },
-      { label: "Search for \u201c" + short + "\u201d", action: async () => newTab(await searchUrl(d.selection)) },
+      { label: tr("Search for \u201c{text}\u201d", { text: short }), action: async () => newTab(await searchUrl(d.selection)) },
       { sep: true });
   }
   // The page's own entries show when nothing in particular was clicked.
@@ -818,8 +821,8 @@ function mediaItems(browser, d, cmd) {
   if (url) {
     let principal = d.principal;
     items.push(
-      { label: "Copy " + kind + " address", action: () => copyText(url) },
-      { label: "Save " + kind, disabled: !(principal && pageCanReach(principal, url)), action: () => ColdFoxDownloads.saveUrl(url) });
+      { label: tr(kind === "audio" ? "Copy audio address" : "Copy video address"), action: () => copyText(url) },
+      { label: tr(kind === "audio" ? "Save audio" : "Save video"), disabled: !(principal && pageCanReach(principal, url)), action: () => ColdFoxDownloads.saveUrl(url) });
   }
   return items;
 }
@@ -846,7 +849,7 @@ function spellingItems(browser, d) {
   let above = [];
   if (word) {
     above = suggestions.length
-      ? suggestions.map(s => ({ label: String(s), action: () => send({ replace: String(s) }) }))
+      ? suggestions.map(s => ({ label: String(s), raw: true, action: () => send({ replace: String(s) }) }))
       : [{ label: "No suggestions", disabled: true }];
     above.push({ label: "Add to dictionary", action: () => {
       SpellCheck.addWord(word);
@@ -866,7 +869,7 @@ function spellingItems(browser, d) {
   } }];
   if (on && installed.length > 1) {
     options.push(...installed.map(code => ({
-      label: "Check in " + SpellCheck.name(code),
+      label: tr("Check in {language}", { language: SpellCheck.name(code, ColdFoxL10n.locale) }),
       hint: active.includes(code) ? "on" : "",
       disabled: active.length === 1 && active[0] === code,
       action: () => {
@@ -1342,7 +1345,7 @@ async function extensionsMenu() {
   let items = [];
   try {
     for (let x of await ExtManager.list()) {
-      items.push({ label: x.name, hint: x.enabled ? x.mb + " MB" : "off", action: () => {
+      items.push({ label: x.name, raw: true, hint: x.enabled ? x.mb + " MB" : "off", action: () => {
         Prefs.category = "extensions";
         Prefs.query = "";
         openSettings();

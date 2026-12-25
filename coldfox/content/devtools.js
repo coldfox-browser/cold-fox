@@ -109,7 +109,7 @@ const ColdFoxDevTools = {
     let out = $("dev-out");
     try {
       let dom = a ? await a.sendQuery("dom", inspect) : "";
-      let text = (inspect ? dom.text : dom) || "No page";
+      let text = (inspect ? dom.text : dom) || tr("No page");
       let tree = el("pre", { class: "devtree", text });
       let mark = null;
       if (inspect && dom.mark >= 0) {

@@ -12,6 +12,8 @@ coldfox.jar:
   content/coldfox/bench.js          (bench.js)
   content/coldfox/private.js        (private.js)
   content/coldfox/a11y.js           (a11y.js)
+  content/coldfox/l10n.js           (l10n.js)
+  content/coldfox/lang/             (lang/*.js)
   content/coldfox/store.js          (store.js)
   content/coldfox/import.js         (import.js)
   content/coldfox/defaultbrowser.js (defaultbrowser.js)

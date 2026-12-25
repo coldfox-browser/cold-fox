@@ -103,6 +103,7 @@ var ColdFoxExtSidebar = {
       let name = extLabel(d.name) || "Extension";
       items.push({
         label: extLabel(d.title) || name,
+        raw: true,
         title: name,
         ...(d.icon ? { icon: d.icon } : { letter: name[0].toUpperCase() }),
         role: "menuitemradio",
@@ -144,10 +145,10 @@ var ColdFoxExtSidebar = {
     let sig = JSON.stringify(d);
     if (sig !== this.painted) {
       this.painted = sig;
-      let name = extLabel(d.name) || "Extension";
+      let name = extLabel(d.name) || tr("Extension");
       let title = extLabel(d.title) || name;
       $("extsb-title").textContent = title;
-      $("extsb-from").textContent = title === name ? "Extension" : "Extension: " + name;
+      $("extsb-from").textContent = title === name ? tr("Extension") : tr("Extension: {name}", { name });
       $("extsb-head").title = title + " (" + name + ")";
       $("extsb-icon").replaceChildren(d.icon ? el("img", { src: d.icon, alt: "" }) : el("span", { text: name[0].toUpperCase() }));
       $("extsb-empty").hidden = !!d.panel;
@@ -226,7 +227,7 @@ var ColdFoxExtSidebar = {
     edge.setAttribute("aria-valuemin", String(ExtSidebarWidth.MIN));
     edge.setAttribute("aria-valuemax", String(ExtSidebarWidth.MAX));
     edge.setAttribute("aria-valuenow", String(width));
-    edge.setAttribute("aria-valuetext", width + " pixels");
+    edge.setAttribute("aria-valuetext", tr("{n} pixels", { n: width }));
   },
 
   setWidth(width) {

@@ -8,6 +8,9 @@ Only Node is needed (tested with Node 26): no npm, no packages, no browser build
 after the command runs only the files with it in their name, for example
 `node coldfox/tests/run.mjs sleep`.
 
+Use `run.mjs`, not a bare `node --test`: it preloads `content/l10n.js` (`tests/lib/with-l10n.mjs`)
+into every test window, as `main.xhtml` does, so `tr()` is there.
+
 The tests run Cold Fox's own JavaScript with stand-ins for the engine:
 
 - `coldfox/tests/lib/browser.mjs` opens pretend windows that run the real window scripts

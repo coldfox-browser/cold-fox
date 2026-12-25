@@ -101,7 +101,7 @@ var ColdFoxA11y = {
     if (bar.contains(document.activeElement)) {
       bar.querySelector(".perm-block").focus();
     }
-    this.announce(bar.querySelector("#perm-text").textContent + " Press F6 to answer.");
+    this.announce(tr("{question} Press F6 to answer.", { question: bar.querySelector("#perm-text").textContent }));
   },
 
   // Esc while the focus is in one of these closes it. The permission bar keeps waiting

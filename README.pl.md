@@ -44,12 +44,13 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 - Rozszerzenia Firefoksa z addons.mozilla.org, tylko podpisane, z przyciskami na pasku, okienkami, panelami bocznymi i limitem pamięci na rozszerzenie. Aktualizują się raz dziennie; aktualizacja, która chce nowych uprawnień, czeka, aż ją przyjmiesz w Ustawieniach.
 - Łącze z agentem AI: podłącz agenta, np. Claude (MCP), żeby czytał otwarte strony. Tylko odczyt, lokalnie, domyślnie wyłączone. Nie widzi okien prywatnych, a stron z polem hasła nie czyta, dopóki na to nie pozwolisz.
 - Własny instalator (Rust, `installer/`) w 8 językach.
+- Interfejs po angielsku i po polsku, zgodnie z Windows albo wyborem w ustawieniach (opis po angielsku w [`docs/localization.md`](docs/localization.md)).
 
 **Czego jeszcze nie ma**
 - Automatycznych aktualizacji samej przeglądarki.
 - Ostrzeżeń przed phishingiem i złośliwym oprogramowaniem w wersji zbudowanej bez klucza Google Safe Browsing (zobacz [`docs/setup-windows.md`](docs/setup-windows.md)).
 - Pełnych narzędzi deweloperskich: F12 otwiera małą konsolę i podgląd elementów.
-- Sama przeglądarka mówi tylko po angielsku. Na razie tylko Windows.
+- Na razie tylko Windows. Panel drukowania, przyciski trybu czytania i kilka innych części rysowanych przez silnik są tylko po angielsku.
 
 ## Pamięć
 

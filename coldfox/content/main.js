@@ -584,9 +584,9 @@ function askThenClose(tab) {
     if (!permit && !tab.crashed) {
       selectTab(tab); // so the question is about the page on screen
       const P = Services.prompt;
-      permit = P.confirmEx(window, "Leave this page?", "Changes you made may not be saved.",
+      permit = P.confirmEx(window, tr("Leave this page?"), tr("Changes you made may not be saved."),
         P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING,
-        "Leave page", "Stay", null, null, {}) === 0;
+        tr("Leave page"), tr("Stay"), null, null, {}) === 0;
     }
     if ((permit || tab.crashed) && tabs.includes(tab)) {
       closeTab(tab, true);
@@ -702,7 +702,7 @@ function refresh() {
     } else if (t.browser) {
       t.title = ColdFoxSecurity.problem(t)?.title || t.browser.contentTitle || t.title;
     }
-    let label = t.title || t.url;
+    let label = (t.home || t.prefs || t.title === "New tab" ? tr(t.title) : t.title) || t.url;
     if (t.shownTitle !== label) {
       t.shownTitle = label;
       t.node.querySelector(".title").textContent = label;
@@ -729,7 +729,7 @@ function refresh() {
   ColdFoxHang.render();
   renderShield();
   ColdFoxSecurity.render();
-  let winTitle = (selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? " (Private)" : "");
+  let winTitle = (selected.home || selected.prefs || selected.title === "New tab" ? tr(selected.title) : selected.title || "Cold Fox") + " \u2013 Cold Fox" + (PRIVATE ? tr(" (Private)") : "");
   if (document.title !== winTitle) {
     document.title = winTitle;
   }
@@ -1151,7 +1151,7 @@ function renderShield() {
     $("shield-count").textContent = cnt;
   }
   $("shield").toggleAttribute("off", !AdBlock.enabled);
-  $("shield").title = AdBlock.enabled ? (n === 1 ? "1 ad or tracker" : n + " ads and trackers") + " blocked on this page" : "Ad blocking is off";
+  $("shield").title = AdBlock.enabled ? (n === 1 ? tr("1 ad or tracker blocked on this page") : tr("{n} ads and trackers blocked on this page", { n })) : tr("Ad blocking is off");
 }
 
 // The browser's own pages cannot be bookmarked. One saved earlier can still be removed.
@@ -1180,7 +1180,7 @@ function showSuggestions() {
   }
   $("urlbar").removeAttribute("aria-activedescendant");
   box.replaceChildren(...items.map((it, i) => {
-    let name = it.title + ", " + it.url + (it.kind === "bookmark" ? ", bookmark" : it.kind === "tab" ? ", switch to tab" : "");
+    let name = it.title + ", " + it.url + (it.kind === "bookmark" ? tr(", bookmark") : it.kind === "tab" ? tr(", switch to tab") : "");
     let row = el("div", { class: "row", id: "suggestion-" + i, role: "option", "aria-selected": "false", "aria-label": name, "data-url": it.url },
       el("span", { class: "k", "aria-hidden": "true", text: it.kind === "tab" ? "\u29c9" : it.kind === "bookmark" ? "\u2605" : "\u25f7" }),
       el("span", { class: "t", text: it.title }),
@@ -1406,14 +1406,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("resource://gre/modules/Blocklist.sys.mjs").Blocklist.loadBlocklistAsync());
   await AdBlock.init();
   window.coldfoxExtensionPaused = (name, mb) => {
-    Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
+    Services.prompt.alert(window, tr("Extension turned off"), tr("{name} used {mb} MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.", { name, mb }));
   };
   window.coldfoxExtensionUpdate = name => showToast(name + " has an update that asks for more permissions. See Settings > Extensions.");
   ExtManager.start();
   window.coldfoxInstallUI = {
-    confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
-      lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions.")),
-    added: name => showToast(name + " added"),
+    confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, tr("Add {name}?", { name: tr(name) }),
+      lines.length ? tr("This extension can:") + "\n\n\u2022 " + ColdFoxL10n.permissionLines(lines).join("\n\u2022 ") : tr("This extension asks for no special permissions."))),
+    added: name => showToast(tr("{name} added", { name })),
     failed: text => showToast(text),
   };
   ExtManager.watchWebInstalls();

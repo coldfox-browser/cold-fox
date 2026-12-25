@@ -124,7 +124,7 @@ const Home = {
     let input = $("home-search");
     if (input) {
       SearchService.init().then(() => {
-        input.placeholder = "Search with " + SearchService.defaultEngine.name + " or type an address";
+        input.placeholder = tr("Search with {engine} or type an address", { engine: SearchService.defaultEngine.name });
         input.setAttribute("aria-label", input.placeholder);
       }).catch(() => {});
     }
@@ -216,7 +216,8 @@ const Home = {
     let first = new Date(now.getFullYear(), now.getMonth(), 1);
     let lead = (first.getDay() + 6) % 7;
     let days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    let cells = ["M", "T", "W", "T", "F", "S", "S"].map(d => el("span", { class: "dn", text: d }));
+    // 1 January 2024 was a Monday
+    let cells = [1, 2, 3, 4, 5, 6, 7].map(d => el("span", { class: "dn", text: new Date(2024, 0, d).toLocaleDateString(ColdFoxL10n.locale, { weekday: "narrow" }).toUpperCase() }));
     for (let i = 0; i < lead; i++) {
       cells.push(el("span", { class: "d off" }));
     }
@@ -224,8 +225,8 @@ const Home = {
       cells.push(el("span", { class: "d" + (d === now.getDate() ? " today" : ""), text: String(d) }));
     }
     // Read as one line: thirty lone numbers would tell a screen reader nothing.
-    let today = "Calendar. Today is " + now.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    let card = el("section", { class: "card w-cal", role: "img", "aria-label": today }, el("div", { class: "cal-head", text: now.toLocaleDateString([], { month: "long" }) }),
+    let today = tr("Calendar. Today is {date}", { date: now.toLocaleDateString(ColdFoxL10n.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) });
+    let card = el("section", { class: "card w-cal", role: "img", "aria-label": today }, el("div", { class: "cal-head", text: now.toLocaleDateString(ColdFoxL10n.locale, { month: "long" }) }),
       el("div", { class: "cal-grid" }, ...cells));
     return card;
   },
@@ -233,6 +234,7 @@ const Home = {
   // Writing the same text again still repaints the page, so only changes are written.
   put(id, text) {
     let e = $(id);
+    text = tr(text); // or the translated text would look changed every time
     if (e && e.textContent !== text) {
       e.textContent = text;
     }
@@ -244,8 +246,8 @@ const Home = {
     }
     let d = new Date();
     if ($("home-time")) {
-      this.put("home-time", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-      this.put("home-date", d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
+      this.put("home-time", d.toLocaleTimeString(ColdFoxL10n.locale, { hour: "2-digit", minute: "2-digit" }));
+      this.put("home-date", d.toLocaleDateString(ColdFoxL10n.locale, { weekday: "long", day: "numeric", month: "long" }));
       this.put("home-greet", this.greeting(d));
     }
     if (this.ticks++ % 5 === 0) {
@@ -258,8 +260,8 @@ const Home = {
     if (!$("stat-blocked")) {
       return;
     }
-    this.put("stat-blocked", this.lifetimeBlocked().toLocaleString());
-    this.put("stat-tabs", tabs.filter(t => t.sleeping && !t.crashed).length + " of " + tabs.length);
+    this.put("stat-blocked", this.lifetimeBlocked().toLocaleString(ColdFoxL10n.locale));
+    this.put("stat-tabs", tr("{current} of {total}", { current: tabs.filter(t => t.sleeping && !t.crashed).length, total: tabs.length }));
     try {
       let info = await ChromeUtils.requestProcInfo();
       let bytes = info.memory + info.children.reduce((a, c) => a + c.memory, 0);
@@ -285,7 +287,7 @@ const Home = {
       return "Type a city first.";
     }
     try {
-      let r = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + encodeURIComponent(name))).json();
+      let r = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + ColdFoxL10n.lang + "&format=json&name=" + encodeURIComponent(name))).json();
       let hit = r.results?.[0];
       if (!hit) {
         return "City not found.";
@@ -295,7 +297,7 @@ const Home = {
       this.weatherData = null;
       await this.refreshWeather(true);
       this.paintWeather();
-      return "Showing weather for " + label + ".";
+      return tr("Showing weather for {place}.", { place: label });
     } catch (e) {
       return "Could not reach the weather service.";
     }
@@ -326,7 +328,7 @@ const Home = {
       let btn = el("button", { type: "button", class: "action primary", text: "Show weather" });
       let msg = el("p", { class: "status", role: "status" });
       const go = async () => {
-        msg.textContent = "Looking up " + input.value + "...";
+        msg.textContent = tr("Looking up {place}...", { place: input.value });
         msg.textContent = await this.setCity(input.value);
       };
       btn.addEventListener("click", go);
@@ -335,7 +337,7 @@ const Home = {
       return;
     }
     if (!data) {
-      box.replaceChildren(el("p", { class: "empty", text: "Loading weather for " + place.name + "..." }));
+      box.replaceChildren(el("p", { class: "empty", text: tr("Loading weather for {place}...", { place: place.name }) }));
       return;
     }
     let change = el("button", { type: "button", class: "link", text: "Change city" });
@@ -345,7 +347,7 @@ const Home = {
     box.replaceChildren(
       el("div", { class: "wx" }, el("b", { class: "deg", text: Math.round(data.temp) + "\u00b0" }),
         el("div", {}, el("div", { text: WEATHER_CODES[data.code] || "Weather" }), el("span", { class: "sub", text: place.name }))),
-      el("p", { class: "sub", text: "High " + Math.round(data.max) + "\u00b0  Low " + Math.round(data.min) + "\u00b0  Wind " + Math.round(data.wind) + " km/h" }),
+      el("p", { class: "sub", text: tr("High {max}\u00b0  Low {min}\u00b0  Wind {wind} km/h", { max: Math.round(data.max), min: Math.round(data.min), wind: Math.round(data.wind) }) }),
       change);
   },
 

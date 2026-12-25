@@ -8,6 +8,8 @@ pref("toolkit.telemetry.enabled", false);
 pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("coldfox.setup.done", false);
 pref("coldfox.theme", "auto");
+// Interface language ("en", "pl"); empty follows the Windows display language.
+pref("coldfox.language", "");
 // Tab sleeping is off until the person turns it on: a few tabs going blank is more annoying than the memory.
 pref("coldfox.sleep.minutes", 0);
 pref("coldfox.adblock", true);

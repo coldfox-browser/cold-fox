@@ -86,7 +86,7 @@ const ColdFoxDefault = {
     this._write(cap, {
       ApplicationName: "Cold Fox",
       ApplicationIcon: exe + ",0", // the picture next to the name in Windows Settings
-      ApplicationDescription: "Light on memory, quick to start.",
+      ApplicationDescription: tr("Light on memory, quick to start."),
     });
     this._write(cap + "\\URLAssociations", { http: this.URL, https: this.URL });
     this._write(cap + "\\FileAssociations", { ".htm": this.HTML, ".html": this.HTML, ".xhtml": this.HTML });

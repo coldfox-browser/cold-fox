@@ -37,10 +37,10 @@ const ColdFoxPasswords = {
     }
     let host = login.origin.replace(/^https?:\/\//, "");
     let update = !!oldLogin;
-    let who = login.username || "this account";
+    let who = { user: login.username, site: host };
     this.bar.querySelector(".pw-text").textContent = update
-      ? "Update the saved password for " + who + " on " + host + "?"
-      : "Save the password for " + who + " on " + host + "?";
+      ? tr(login.username ? "Update the saved password for {user} on {site}?" : "Update the saved password for this account on {site}?", who)
+      : tr(login.username ? "Save the password for {user} on {site}?" : "Save the password for this account on {site}?", who);
     let yes = this.bar.querySelector(".pw-yes");
     let never = this.bar.querySelector(".pw-never");
     yes.textContent = update ? "Update" : "Save";
@@ -78,12 +78,12 @@ const ColdFoxPasswords = {
     }
     never.onclick = () => {
       Services.logins.setLoginSavingEnabled(login.origin, false);
-      showToast("Cold Fox will not ask again for " + host + ".");
+      showToast(tr("Cold Fox will not ask again for {site}.", { site: host }));
       this.hide();
     };
     this.pending = browser;
     this.bar.hidden = false;
-    globalThis.ColdFoxA11y?.announce(this.bar.querySelector(".pw-text").textContent + " Press F6 to answer.");
+    globalThis.ColdFoxA11y?.announce(tr("{question} Press F6 to answer.", { question: this.bar.querySelector(".pw-text").textContent }));
     return { dismiss: () => this.hide() };
   },
 
@@ -105,9 +105,9 @@ const ColdFoxPasswords = {
       this.hide();
       return;
     }
-    this.bar.querySelector(".pw-text").textContent = "Which account on " + host + " should get the new password?";
+    this.bar.querySelector(".pw-text").textContent = tr("Which account on {site} should get the new password?", { site: host });
     for (let account of accounts) {
-      let button = el("button", { type: "button", class: "pw-account", text: account.username || "(no username)" });
+      let button = el("button", { type: "button", class: "pw-account", text: account.username || tr("(no username)") });
       button.onclick = () => apply(account);
       this.bar.querySelector(".pw-never").before(button);
     }
@@ -126,8 +126,7 @@ const ColdFoxPasswords = {
 
 const SIGN_IN_HOLDS_MS = 5 * 60 * 1000;
 
-const EXPORT_WARNING = "The file will hold every saved password as readable text. Anyone, and any program, " +
-  "that can open it can sign in as you. Keep it only as long as you need it, then delete it.";
+const EXPORT_WARNING = "The file will hold every saved password as readable text. Anyone, and any program, that can open it can sign in as you. Keep it only as long as you need it, then delete it.";
 
 const IMPORT_ERRORS = {
   FILE_FORMAT_ERROR: "That file is not a password list. It needs the columns url, username and password.",
@@ -144,7 +143,7 @@ var ColdFoxPasswordPage = {
     }
     const { OSKeyStore } = ChromeUtils.importESModule("resource://gre/modules/OSKeyStore.sys.mjs");
     // false: only ask, do not put a key into the Windows credential store.
-    let { authenticated } = await OSKeyStore.ensureLoggedIn(reason, "Cold Fox", window, false);
+    let { authenticated } = await OSKeyStore.ensureLoggedIn(tr(reason), "Cold Fox", window, false);
     if (authenticated) {
       this.unlockedUntil = Date.now() + SIGN_IN_HOLDS_MS;
     }
@@ -154,8 +153,8 @@ var ColdFoxPasswordPage = {
   // Resolves to the chosen path, or null when the person cancels.
   pickFile(save, title) {
     let picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-    picker.init(window.browsingContext, title, save ? Ci.nsIFilePicker.modeSave : Ci.nsIFilePicker.modeOpen);
-    picker.appendFilter("CSV files (*.csv)", "*.csv");
+    picker.init(window.browsingContext, tr(title), save ? Ci.nsIFilePicker.modeSave : Ci.nsIFilePicker.modeOpen);
+    picker.appendFilter(tr("CSV files (*.csv)"), "*.csv");
     if (save) {
       picker.defaultString = "passwords.csv";
       picker.defaultExtension = "csv";
@@ -221,7 +220,7 @@ var ColdFoxPasswordPage = {
       if (edit?.guid === guid) {
         return editRow(l);
       }
-      let who = (l.username || "no username") + " on " + hostOf(l);
+      let account = tr("{user} on {site}", { user: l.username || tr("no username"), site: hostOf(l) });
       let action = (key, text, label, fn) => button(text, () => {
         if (key !== "remove") {
           removing = null;
@@ -234,10 +233,10 @@ var ColdFoxPasswordPage = {
       return el("div", { class: "pwrow" },
         el("div", { class: "pwwho" },
           el("b", { text: hostOf(l) }),
-          el("span", { text: l.username || "(no username)" }),
+          el("span", { text: l.username || tr("(no username)") }),
           ...(visible ? [el("code", { class: "pwsecret", text: l.password })] : [])),
         el("div", { class: "pwact" },
-          action("show", visible ? "Hide" : "Show", (visible ? "Hide" : "Show") + " the password for " + who, async () => {
+          action("show", visible ? "Hide" : "Show", tr(visible ? "Hide the password for {account}" : "Show the password for {account}", { account }), async () => {
             if (!shown.delete(guid)) {
               if (!await this.verify("To show a saved password, Cold Fox needs your Windows sign-in.")) {
                 return;
@@ -246,20 +245,20 @@ var ColdFoxPasswordPage = {
             }
             draw();
           }),
-          action("copy", "Copy", "Copy the password for " + who, async () => {
+          action("copy", "Copy", tr("Copy the password for {account}", { account }), async () => {
             if (await this.verify("To copy a saved password, Cold Fox needs your Windows sign-in.")) {
               this.copy(l.password);
               note.textContent = "Password copied.";
             }
           }),
-          action("edit", "Edit", "Change the password for " + who, async () => {
+          action("edit", "Edit", tr("Change the password for {account}", { account }), async () => {
             if (await this.verify("To change a saved password, Cold Fox needs your Windows sign-in.")) {
               edit = { guid, username: l.username, password: l.password, error: "" };
               draw();
               list.querySelector(".pwname")?.focus();
             }
           }),
-          action("remove", asked ? "Really remove?" : "Remove", (asked ? "Confirm removing" : "Remove") + " the password for " + who, async () => {
+          action("remove", asked ? "Really remove?" : "Remove", tr(asked ? "Confirm removing the password for {account}" : "Remove the password for {account}", { account }), async () => {
             if (!asked) {
               removing = guid;
               draw();
@@ -314,8 +313,8 @@ var ColdFoxPasswordPage = {
       return el("div", { class: "pwrow pwedit" },
         el("b", { text: hostOf(l) }),
         el("div", { class: "pwfields" },
-          field("username", "Username for " + hostOf(l), "pwname"),
-          field("password", "Password for " + hostOf(l), "pwpass"),
+          field("username", tr("Username for {site}", { site: hostOf(l) }), "pwname"),
+          field("password", tr("Password for {site}", { site: hostOf(l) }), "pwpass"),
           button("Save", save, { class: "pbtn primary pwbtn pwsave", "data-key": edit.guid + ":save" }),
           button("Cancel", cancel, { class: "pbtn pwbtn pwcancel", "data-key": edit.guid + ":cancel" })),
         ...(edit.error ? [el("span", { class: "pwerror", role: "alert", text: edit.error })] : []));
@@ -366,8 +365,8 @@ var ColdFoxPasswordPage = {
         let report = await LoginCSVImport.importFromCSV(path);
         let count = result => report.filter(r => r.result === result).length;
         let added = count("added"), updated = count("modified"), same = count("no_change");
-        note.textContent = "Imported: " + added + " added, " + updated + " updated, " + same + " kept as they were, " +
-          (report.length - added - updated - same) + " skipped. The file still holds the passwords as readable text.";
+        note.textContent = tr("Imported: {added} added, {updated} updated, {same} kept as they were, {skipped} skipped. The file still holds the passwords as readable text.",
+          { added, updated, same, skipped: report.length - added - updated - same });
       } catch (e) {
         note.textContent = IMPORT_ERRORS[e.errorType] || "Could not import that file.";
       } finally {

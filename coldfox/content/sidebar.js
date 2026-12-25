@@ -41,7 +41,7 @@ function paintSidebar(state = sideState()) {
   edge.setAttribute("aria-valuemin", String(SideWidth.RAIL));
   edge.setAttribute("aria-valuemax", String(SideWidth.MAX));
   edge.setAttribute("aria-valuenow", String(rail ? SideWidth.RAIL : state.width));
-  edge.setAttribute("aria-valuetext", rail ? "Collapsed" : state.width + " pixels");
+  edge.setAttribute("aria-valuetext", rail ? "Collapsed" : tr("{n} pixels", { n: state.width }));
 
   // in the rail every tab shows a letter and needs its title as a tooltip
   if (changed) {

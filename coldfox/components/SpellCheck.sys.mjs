@@ -139,9 +139,9 @@ export const SpellCheck = {
     return activeDictionaries(this.installed(), Services.prefs.getStringPref(PREF_LANGUAGES, ""));
   },
 
-  name(code) {
+  name(code, locale = "en-US") {
     try {
-      return new Intl.DisplayNames("en-US", { type: "language" }).of(code);
+      return new Intl.DisplayNames(locale, { type: "language" }).of(code);
     } catch (e) {
       return code; // a dictionary with a name that is not a language code
     }

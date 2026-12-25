@@ -74,11 +74,11 @@ var ColdFoxPermissionBar = {
       ColdFoxFullscreen.leave();
     }
     let { keys, origin, embeddedIn, canRemember } = this.shown.info;
-    this.bar.querySelector(".perm-origin").textContent = origin;
-    this.bar.querySelector(".perm-what").textContent = " wants to " + PERMISSION_WORDS[keys.join()] + ".";
+    this.bar.querySelector(".perm-origin").textContent = tr(origin); // or "This local file"
+    this.bar.querySelector(".perm-what").textContent = tr(" wants to {what}.", { what: tr(PERMISSION_WORDS[keys.join()]) });
     let note = this.bar.querySelector(".perm-note");
     note.hidden = !embeddedIn;
-    note.textContent = embeddedIn ? "It is a frame inside " + embeddedIn + ", which gets the permission too." : "";
+    note.textContent = embeddedIn ? tr("It is a frame inside {site}, which gets the permission too.", { site: tr(embeddedIn) }) : "";
     this.bar.querySelector(".perm-remember").hidden = !canRemember;
     this.bar.querySelector("input").checked = false;
     // A page can time its request so the button lands under a click already on its

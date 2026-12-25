@@ -48,12 +48,13 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons, popups, sidebars and a memory limit per extension. They are updated once a day; an update that asks for more permissions waits until you accept it in Settings.
 - AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default. It never sees private windows, and pages with a password field stay hidden unless you allow them.
 - Own installer (Rust, `installer/`) in 8 languages.
+- Interface in English and Polish, following Windows or your choice (see [`docs/localization.md`](docs/localization.md)).
 
 **Not there yet**
 - No automatic updates of the browser itself.
 - No phishing or malware warnings in a build without a Google Safe Browsing key (see [`docs/setup-windows.md`](docs/setup-windows.md)).
 - No full developer tools: F12 opens a small console and element outline.
-- The browser itself speaks English only. Windows only for now.
+- Windows only for now. The print panel, reader view controls and a few other parts drawn by the engine are English only.
 
 ## Memory
 

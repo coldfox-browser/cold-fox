@@ -154,14 +154,15 @@ var ColdFoxHang = {
       }
       return;
     }
-    let text = found.report.addonId ? "An extension on this page is not responding."
-      : found.tab === selected ? "This page is not responding."
-        : (found.tab ? "\u201c" + found.tab.title + "\u201d" : "A page in another window") + " is not responding and holds up this tab.";
+    let text = found.report.addonId ? tr("An extension on this page is not responding.")
+      : found.tab === selected ? tr("This page is not responding.")
+        : found.tab ? tr("\u201c{title}\u201d is not responding and holds up this tab.", { title: found.tab.title })
+          : tr("A page in another window is not responding and holds up this tab.");
     let news = bar.hidden || $("hang-text").textContent !== text;
     bar.hidden = false;
     if (news) {
       $("hang-text").textContent = text;
-      globalThis.ColdFoxA11y?.announce(text + " Press F6 to answer.");
+      globalThis.ColdFoxA11y?.announce(tr("{question} Press F6 to answer.", { question: text }));
     }
   },
 

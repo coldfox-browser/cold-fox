@@ -56,7 +56,7 @@ const ColdFoxAgent = {
     }
     let last = this.server.lastUse;
     if (last && Date.now() - last < 120000) {
-      return "On. An agent used the link " + Math.max(1, Math.round((Date.now() - last) / 1000)) + " s ago.";
+      return tr("On. An agent used the link {n} s ago.", { n: Math.max(1, Math.round((Date.now() - last) / 1000)) });
     }
     return "On. Waiting for an agent to connect.";
   },

@@ -30,7 +30,7 @@ function renderPopups() {
     return;
   }
   document.getElementById("popup-count").textContent = count ? String(count) : "";
-  btn.title = count ? count + " pop-up" + (count > 1 ? "s" : "") + " blocked on this page" : "A redirect was blocked on this page";
+  btn.title = count ? (count === 1 ? tr("1 pop-up blocked on this page") : tr("{n} pop-ups blocked on this page", { n: count })) : "A redirect was blocked on this page";
   if (b && !popupToasted.has(b.browsingContext?.currentWindowGlobal || b)) {
     popupToasted.add(b.browsingContext?.currentWindowGlobal || b);
     showToast(count ? "Pop-up blocked. Click the icon in the toolbar to allow it." : "Redirect blocked. Click the icon in the toolbar to allow it.");
@@ -47,7 +47,7 @@ async function popupMenu() {
   let popups = await blocker.getBlockedPopups();
   for (let p of popups.slice(0, 8)) {
     let label = p.popupWindowURISpec || "about:blank";
-    items.push({ label: "Open " + (label.length > 46 ? label.slice(0, 44) + "\u2026" : label), action: () => blocker.unblockPopup(p.browsingContext, p.innerWindowId, p.reportIndex) });
+    items.push({ label: tr("Open {address}", { address: label.length > 46 ? label.slice(0, 44) + "\u2026" : label }), action: () => blocker.unblockPopup(p.browsingContext, p.innerWindowId, p.reportIndex) });
   }
   if (popups.length > 1) {
     items.push({ label: "Open all", action: () => blocker.unblockAllPopups() });
@@ -60,10 +60,10 @@ async function popupMenu() {
     host = b.currentURI.host;
   } catch (e) {}
   if (host) {
-    items.push({ sep: true }, { label: "Always allow pop-ups from " + host, action: () => {
+    items.push({ sep: true }, { label: tr("Always allow pop-ups from {site}", { site: host }), action: () => {
       Services.perms.addFromPrincipal(b.contentPrincipal, "popup", Services.perms.ALLOW_ACTION);
       blocker.unblockAllPopups();
-      showToast("Pop-ups from " + host + " are allowed from now on.");
+      showToast(tr("Pop-ups from {site} are allowed from now on.", { site: host }));
     } });
   }
   items.push({ label: "Hide this icon", action: () => {
