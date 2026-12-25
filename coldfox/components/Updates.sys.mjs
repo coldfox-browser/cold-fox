@@ -86,7 +86,7 @@ export const ColdFoxUpdates = {
       if (!res.ok) {
         throw new Error("HTTP " + res.status);
       }
-      let version = /^v?(\d+(\.\d+){1,3})$/.exec((await res.json()).tag_name)?.[1];
+      let version = /^v?(\d{1,6}(\.\d{1,6}){1,3})$/.exec((await res.json()).tag_name)?.[1];
       if (version) {
         Services.prefs.setStringPref(PREF_LATEST, version);
       }

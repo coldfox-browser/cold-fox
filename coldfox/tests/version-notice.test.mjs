@@ -116,6 +116,7 @@ test("a failed or odd answer changes nothing and is not retried until the next d
     release("nightly"),
     release("v100.0.0-rc1"),
     release('<img src="x">'),
+    release("v1" + "0".repeat(200000) + ".0"), // would fill the settings row
     release(undefined),
   ];
   for (answer of bad) {
