@@ -45,12 +45,12 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 **Privacy and add-ons**
 - Built-in ad and tracker blocking (EasyList and EasyPrivacy), pop-up blocking, DuckDuckGo by default, no telemetry.
 - Site isolation (a separate process per site) and a content sandbox at Firefox's Windows level.
-- Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons, popups, sidebars and a memory limit per extension.
+- Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons, popups, sidebars and a memory limit per extension. They are updated once a day; an update that asks for more permissions waits until you accept it in Settings.
 - AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default. It never sees private windows, and pages with a password field stay hidden unless you allow them.
 - Own installer (Rust, `installer/`) in 8 languages.
 
 **Not there yet**
-- No automatic updates, of the browser or of extensions.
+- No automatic updates of the browser itself.
 - No phishing or malware warnings in a build without a Google Safe Browsing key (see [`docs/setup-windows.md`](docs/setup-windows.md)).
 - No full developer tools: F12 opens a small console and element outline.
 - The browser itself speaks English only. Windows only for now.
@@ -69,7 +69,8 @@ No telemetry and no account. This is what it still connects to without you openi
 
 | When | Where | What for |
 | --- | --- | --- |
-| First start, then about once a day | `firefox.settings.services.mozilla.com`, `firefox-settings-attachments.cdn.mozilla.net`, `content-signature-2.cdn.mozilla.net` (all Mozilla) | Data the engine uses, such as tracking protection lists and search engines with their icons, and the signatures proving it comes from Mozilla |
+| First start, then about once a day | `firefox.settings.services.mozilla.com`, `firefox-settings-attachments.cdn.mozilla.net`, `content-signature-2.cdn.mozilla.net` (all Mozilla) | Data the engine uses, such as tracking protection lists, search engines with their icons, revoked certificates, intermediate certificates and blocked extensions, and the signatures proving it comes from Mozilla |
+| About once a day, if you have extensions | `versioncheck-bg.addons.mozilla.org`, `addons.mozilla.org` (Mozilla) | Whether your extensions have a new version, and downloading it. Mozilla is sent each extension's id and version, the engine version, the operating system and language |
 | First start, then now and then | `location.services.mozilla.com` (Mozilla) | Which country you are in, for regional defaults. Mozilla sees your IP address |
 | First start, then weekly, and "Update filter lists" | `easylist.to` | The EasyList and EasyPrivacy ad blocking lists |
 | When you finish the setup wizard | `coldfox.pages.dev` | Opens a thank-you page in a tab |
@@ -77,9 +78,9 @@ No telemetry and no account. This is what it still connects to without you openi
 | After your network changes | `firefox-portal-detection.com`, DNS lookups of `example.org` and `cloudflare-dns.com` | The engine checks whether IPv4, IPv6 and DNS work |
 | Opening some HTTPS sites | The site's certificate authority | The engine asks whether the certificate was revoked (OCSP) |
 
-The last two rows come from reading the engine's code and settings, the others were recorded on a fresh
+The extensions row and the last two rows come from reading the engine's code and settings, the others were recorded on a fresh
 profile. The start page asks no site for anything: quick link icons are saved while you have the page open. Extensions you install make their own connections. Cold Fox does not yet check for new versions
-of itself or of installed extensions; the plan is in [`docs/roadmap.md`](docs/roadmap.md#updates).
+of itself; the plan is in [`docs/roadmap.md`](docs/roadmap.md#updates).
 
 ## Layout
 

@@ -33,6 +33,10 @@ const PERMISSION_TEXT = {
 
 export const ExtManager = {
   paused: new Map(), // id -> MB it used when it was switched off
+  // Updates that ask for new permissions, waiting for the person: id -> { name, version, lines, resolve, reject }
+  updates: new Map(),
+  _told: new Set(), // "id version" already announced, so a declined update is not announced every day
+  onUpdateWaiting: name => Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxExtensionUpdate?.(name),
   // callback(name, mb). Told in the window used last: a window's function kept here would keep
   // that window in memory after it closed.
   onPaused: (name, mb) => Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxExtensionPaused?.(name, mb),
@@ -46,6 +50,46 @@ export const ExtManager = {
     if (!this._timer) {
       this._timer = setInterval(() => this.enforce().catch(console.error), 60000);
       this.enforceSignatures().catch(console.error);
+      Services.obs.addObserver({ observe: subject => this.askAboutUpdate(subject.wrappedJSObject) }, "webextension-update-permission-prompt");
+    }
+  },
+
+  // The engine updates extensions by itself, but an update that wants more than the extension
+  // has waits for an answer. Firefox's front end gives it; with nobody listening the update
+  // would never be installed. One that asks for nothing worth a warning goes straight on.
+  askAboutUpdate(info) {
+    try {
+      const { ExtensionData } = ChromeUtils.importESModule("resource://gre/modules/Extension.sys.mjs");
+      let strings = ExtensionData.formatPermissionStrings({ addon: info.addon, permissions: info.permissions, type: "update" });
+      let lines = [...strings.msgs, strings.dataCollectionPermissions?.msg].filter(Boolean);
+      if (!lines.length) {
+        info.resolve();
+        return;
+      }
+      let id = info.existingAddon.id;
+      let { name, version } = info.addon;
+      this.updates.set(id, { name, version, lines, resolve: info.resolve, reject: info.reject });
+      if (!this._told.has(id + " " + version)) {
+        this._told.add(id + " " + version);
+        this.onUpdateWaiting(name);
+      }
+    } catch (e) {
+      console.error(e);
+      info.reject(); // never give out a permission nobody was asked about
+    }
+  },
+
+  // confirm(name, lines) -> Promise<boolean>. "No" drops this update; the next check offers it again.
+  async reviewUpdate(id, confirm) {
+    let update = this.updates.get(id);
+    if (!update) {
+      return;
+    }
+    let ok = await confirm(update.name, update.lines);
+    // answered meanwhile in another window, or the extension was removed
+    if (this.updates.get(id) === update) {
+      this.updates.delete(id);
+      ok ? update.resolve() : update.reject();
     }
   },
 
@@ -75,6 +119,7 @@ export const ExtManager = {
       enabled: a.isActive,
       mb: Math.round((usage.get(a.id) || 0) / 1048576),
       pausedMB: this.paused.get(a.id) || 0,
+      update: this.updates.get(a.id)?.version || "",
       unsigned: a.appDisabled && a.signedState <= AddonManager.SIGNEDSTATE_MISSING,
     }));
   },
@@ -157,6 +202,8 @@ export const ExtManager = {
   },
 
   async remove(id) {
+    this.updates.get(id)?.reject();
+    this.updates.delete(id);
     let addon = await AddonManager.getAddonByID(id);
     await addon?.uninstall();
     this.paused.delete(id);
@@ -205,7 +252,8 @@ export const ExtManager = {
     Services.obs.addObserver(observer, "addon-install-failed");
     AddonManager.addInstallListener({
       onInstallEnded: (install, addon) => {
-        if (addon && addon.type === "extension") {
+        // an update, such as the engine's daily one, is not an extension being added
+        if (addon && addon.type === "extension" && !install.existingAddon) {
           uiFor()?.added(addon.name);
         }
       },
