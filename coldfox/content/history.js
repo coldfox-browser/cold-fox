@@ -235,10 +235,24 @@ function hsRedraw(at, hadFocus) {
   }
 }
 
+// The engine writes a history of its own too (it colours visited links by it). What is
+// deleted here goes from that one as well, or the addresses would stay in the profile.
+function hsEngine(remove) {
+  try {
+    const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+    remove(PlacesUtils.history).catch(console.error);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 function hsRemove(match, row, closedToo) {
   let at = Math.max(0, hsRows().indexOf(row));
   let hadFocus = $("hist").contains(document.activeElement);
   let removed = ColdFoxStore.removeHistory(match);
+  if (removed.length) {
+    hsEngine(history => history.remove(removed.map(h => h.url)));
+  }
   hsForget(removed, closedToo);
   hsRedraw(at, hadFocus);
   showToast("Deleted " + hsPlural(removed.length) + " from history");
@@ -261,6 +275,8 @@ function hsDeleteSite(row) {
     return;
   }
   hsRemove(h => on(h.url), row, on);
+  // also what only the engine knows of: redirects and downloads of the site
+  hsEngine(history => history.removeByFilter({ host: "." + site }));
 }
 
 function hsDeleteRange(range) {
@@ -268,6 +284,7 @@ function hsDeleteRange(range) {
   let count = ColdFoxStore.history.filter(match).length;
   if (hsConfirm("Delete " + hsPlural(count) + " visited " + range.said + "?")) {
     hsRemove(match, null);
+    hsEngine(history => history.removeVisitsByFilter({ beginDate: new Date(range.from) }));
   }
 }
 
@@ -276,6 +293,7 @@ function hsDeleteAll() {
     return;
   }
   ColdFoxStore.clearHistory();
+  hsEngine(history => history.clear());
   ExtBridge.forgetClosed();
   const { IconStore } = ChromeUtils.importESModule("resource:///modules/ColdFoxIconParent.sys.mjs");
   IconStore.clear().catch(console.error);
