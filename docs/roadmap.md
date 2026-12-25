@@ -37,6 +37,9 @@ running it over the old one. Planned, in this order:
 6. Engine security fixes: build from a Firefox release branch instead of `mozilla-central`, and publish a
    release after each Firefox security release.
 
+Steps 3 and 4 are done: the number is in `coldfox/components/Updates.sys.mjs` (see
+[`installer/README.md`](../installer/README.md) for a release) and the notice is in Settings > About.
+
 ## Open questions
 - Base branch: current `main` or an ESR/release branch. ESR is steadier, `main` is newer.
 - Where to host builds and updates.

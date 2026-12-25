@@ -299,6 +299,8 @@ const Prefs = {
     });
     const home = pref => this.toggle(pref.get, pref.set);
     const cats = {};
+    const { ColdFoxUpdates } = ChromeUtils.importESModule("resource:///modules/Updates.sys.mjs");
+    const versions = () => el("span", { class: "pstatus", text: tr("Version {version} \u2022 Gecko {gecko}", { version: ColdFoxUpdates.version, gecko: Services.appinfo.version }) });
 
     // General
     let homepage = this.input("https://example.com", G("homepage"), 280);
@@ -352,7 +354,7 @@ const Prefs = {
             dir.launch();
           }))),
       this.section("About",
-        this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", el("span", { class: "pstatus", text: "Gecko " + Services.appinfo.version }))),
+        this.row("Cold Fox", "A browser on the Gecko engine with its own interface. Leave tracks in snow, not on the web.", versions())),
     ];
 
     // Appearance
@@ -561,10 +563,10 @@ const Prefs = {
         });
         let buttons = [toggle, remove];
         if (x.update) {
-          note = "Version " + x.update + " asks for more permissions";
+          note = tr("Version {version} asks for more permissions", { version: x.update });
           buttons.unshift(this.button("Review update", async () => {
-            await ExtManager.reviewUpdate(x.id, (name, lines) => Services.prompt.confirm(window, "Update " + name + "?",
-              "The new version can also:\n\n\u2022 " + lines.join("\n\u2022 ")));
+            await ExtManager.reviewUpdate(x.id, (name, lines) => Services.prompt.confirm(window, tr("Update {name}?", { name }),
+              tr("The new version can also:") + "\n\n\u2022 " + lines.join("\n\u2022 ")));
             refreshExt();
           }, "primary"));
         }
@@ -665,10 +667,32 @@ const Prefs = {
         this.row("", "The link only works on this computer and needs the access key. Nothing is sent anywhere by Cold Fox.", "")),
     ];
 
+    // The button is there only when a newer version has been released.
+    let updateStatus = el("span", { class: "pstatus" });
+    let updateButton = this.button("", () => newTab(ColdFoxUpdates.page), "primary");
+    const paintUpdate = () => {
+      let newer = ColdFoxUpdates.newer;
+      updateStatus.textContent = !ColdFoxUpdates.enabled ? "Checking is turned off."
+        : newer ? tr("Cold Fox {version} is out.", { version: newer })
+        : ColdFoxUpdates.latest ? "No newer version has been released." : "Not checked yet.";
+      updateButton.textContent = tr("Get version {version}", { version: newer });
+      updateButton.hidden = !newer;
+    };
+    paintUpdate();
+    this.syncers.push(paintUpdate);
     cats.about = [
       this.section("Cold Fox \u00d7 Vexocode",
-        this.row("Cold Fox", "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", el("span", { class: "pstatus", text: "Gecko " + Services.appinfo.version })),
+        this.row("Cold Fox", "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.", versions()),
         this.row("Made together with Vexocode", "A hobby project: no company, no revenue. Made by Cold Fox and Vexocode.", this.button("Vexocode on Discord", open("https://dsc.gg/vexocode")))),
+      this.section("Updates",
+        this.row("Check for new versions", "Asks github.com once a day which release is the latest. Nothing is downloaded or installed.",
+          this.toggle(() => ColdFoxUpdates.enabled, v => {
+            Services.prefs.setBoolPref("coldfox.update.check", v);
+            paintUpdate();
+            ColdFoxUpdates.check().then(paintUpdate);
+          })),
+        this.row("New version", "To update, download the installer from the release page and run it over this copy. Your data stays.",
+          el("div", { class: "pstack" }, updateButton, updateStatus))),
       this.section("Project",
         this.row("Open source", "Cold Fox is open source (MPL 2.0). Code, issues and releases are on GitHub.", this.button("Open GitHub", open("https://github.com/coldfox-browser/cold-fox"))),
         this.row("Report a problem", "Found a bug or want a feature? Tell us on GitHub.", this.button("Report", open("https://github.com/coldfox-browser/cold-fox/issues"))),

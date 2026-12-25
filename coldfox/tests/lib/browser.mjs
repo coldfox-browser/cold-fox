@@ -434,6 +434,7 @@ class Window {
     }, { get: (known, name) => known[name] || {} });
     let modules = {
       E10SUtils: { E10SUtils: { DEFAULT_REMOTE_TYPE: "web" } },
+      Updates: { ColdFoxUpdates: { start: nothing } },
       SearchService: { SearchService: { init: async () => {}, defaultEngine: { getSubmission: q => ({ uri: { spec: "https://search.example/?q=" + encodeURIComponent(q) } }) } } },
       AdBlock: { AdBlock: { init: async () => {}, enabled: true, resetFor: nothing, countFor: () => 0 } },
       SpellCheck: { SpellCheck: { start: nothing, forgetSites: nothing } },

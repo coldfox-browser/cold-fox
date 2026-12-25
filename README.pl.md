@@ -45,6 +45,7 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 - Łącze z agentem AI: podłącz agenta, np. Claude (MCP), żeby czytał otwarte strony. Tylko odczyt, lokalnie, domyślnie wyłączone. Nie widzi okien prywatnych, a stron z polem hasła nie czyta, dopóki na to nie pozwolisz.
 - Własny instalator (Rust, `installer/`) w 8 językach.
 - Interfejs po angielsku i po polsku, zgodnie z Windows albo wyborem w ustawieniach (opis po angielsku w [`docs/localization.md`](docs/localization.md)).
+- W Settings > About pojawia się przycisk, gdy wyjdzie nowsza wersja Cold Fox. Instalujesz ją samodzielnie, a sprawdzanie można wyłączyć.
 
 **Czego jeszcze nie ma**
 - Automatycznych aktualizacji samej przeglądarki.
@@ -63,6 +64,8 @@ Instalator na Windows: [najnowsze wydanie](https://github.com/coldfox-browser/co
 ## Połączenia
 
 Bez telemetrii i bez konta. Spis tego, z czym Cold Fox łączy się sam, jest w [angielskim README](README.md#connections-cold-fox-makes-by-itself).
+
+Mniej więcej raz dziennie Cold Fox pyta `api.github.com` o numer najnowszego wydania (można to wyłączyć w Settings > About). GitHub widzi Twój adres IP; ciasteczka nie są wysyłane.
 
 ## Budowanie
 

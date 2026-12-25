@@ -1408,7 +1408,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   window.coldfoxExtensionPaused = (name, mb) => {
     Services.prompt.alert(window, tr("Extension turned off"), tr("{name} used {mb} MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.", { name, mb }));
   };
-  window.coldfoxExtensionUpdate = name => showToast(name + " has an update that asks for more permissions. See Settings > Extensions.");
+  window.coldfoxExtensionUpdate = name => showToast(tr("{name} has an update that asks for more permissions. See Settings > Extensions.", { name }));
   ExtManager.start();
   window.coldfoxInstallUI = {
     confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, tr("Add {name}?", { name: tr(name) }),
@@ -1417,6 +1417,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     failed: text => showToast(text),
   };
   ExtManager.watchWebInstalls();
+  // the "new version" notice in Settings > About
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("resource:///modules/Updates.sys.mjs").ColdFoxUpdates.start());
   await Promise.all([ColdFoxStore.load(), SiteZoom.load()]);
   clearDataIfAsked();
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);

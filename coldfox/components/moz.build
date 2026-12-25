@@ -36,6 +36,7 @@ EXTRA_JS_MODULES += [
     "SiteZoom.sys.mjs",
     "SpellCheck.sys.mjs",
     "Store.sys.mjs",
+    "Updates.sys.mjs",
 ]
 
 # Page dialogs: the engine's "Prompt" actor.
