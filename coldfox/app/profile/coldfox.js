@@ -14,6 +14,8 @@ pref("coldfox.adblock", true);
 // Spell checking: languages to check, as dictionary codes ("en-US,pl"); empty means every
 // installed one. The on/off switch is the engine's layout.spellcheckDefault.
 pref("coldfox.spell.languages", "");
+// Ask GitHub once a day whether a newer Cold Fox has been released (Settings, About).
+pref("coldfox.update.check", true);
 
 // ---- Memory: fewer content processes and smaller caches ----
 pref("dom.ipc.processCount", 2);

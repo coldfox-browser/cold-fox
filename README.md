@@ -48,6 +48,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Firefox WebExtensions from addons.mozilla.org, signed ones only, with toolbar buttons, popups, sidebars and a memory limit per extension.
 - AI agent link: connect an agent such as Claude (MCP) so it can read your open pages. Read-only, local, off by default. It never sees private windows, and pages with a password field stay hidden unless you allow them.
 - Own installer (Rust, `installer/`) in 8 languages.
+- Settings > About shows a button when a newer Cold Fox has been released. You install it yourself, and the check can be switched off.
 
 **Not there yet**
 - No automatic updates, of the browser or of extensions.
@@ -74,12 +75,13 @@ No telemetry and no account. This is what it still connects to without you openi
 | First start, then weekly, and "Update filter lists" | `easylist.to` | The EasyList and EasyPrivacy ad blocking lists |
 | When you finish the setup wizard | `coldfox.pages.dev` | Opens a thank-you page in a tab |
 | Weather widget, after you enter a city | `geocoding-api.open-meteo.com`, `api.open-meteo.com` | The city name is looked up once, then its coordinates are sent for the forecast |
+| About once a day, unless switched off in Settings > About | `api.github.com` (GitHub) | The number of the latest Cold Fox release. GitHub sees your IP address. No cookies are sent |
 | After your network changes | `firefox-portal-detection.com`, DNS lookups of `example.org` and `cloudflare-dns.com` | The engine checks whether IPv4, IPv6 and DNS work |
 | Opening some HTTPS sites | The site's certificate authority | The engine asks whether the certificate was revoked (OCSP) |
 
 The last two rows come from reading the engine's code and settings, the others were recorded on a fresh
 profile. The start page asks no site for anything: quick link icons are saved while you have the page open. Extensions you install make their own connections. Cold Fox does not yet check for new versions
-of itself or of installed extensions; the plan is in [`docs/roadmap.md`](docs/roadmap.md#updates).
+of installed extensions; the plan is in [`docs/roadmap.md`](docs/roadmap.md#updates).
 
 ## Layout
 

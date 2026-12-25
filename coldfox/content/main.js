@@ -1408,6 +1408,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     failed: text => showToast(text),
   };
   ExtManager.watchWebInstalls();
+  // the "new version" notice in Settings > About
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("resource:///modules/Updates.sys.mjs").ColdFoxUpdates.start());
   await Promise.all([ColdFoxStore.load(), SiteZoom.load()]);
   clearDataIfAsked();
   let first = !Services.prefs.getBoolPref(PREF_SETUP_DONE, false);
