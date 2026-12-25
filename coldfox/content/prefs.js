@@ -559,13 +559,22 @@ const Prefs = {
             refreshExt();
           }
         });
-        for (let b of [toggle, remove]) {
+        let buttons = [toggle, remove];
+        if (x.update) {
+          note = "Version " + x.update + " asks for more permissions";
+          buttons.unshift(this.button("Review update", async () => {
+            await ExtManager.reviewUpdate(x.id, (name, lines) => Services.prompt.confirm(window, "Update " + name + "?",
+              "The new version can also:\n\n\u2022 " + lines.join("\n\u2022 ")));
+            refreshExt();
+          }, "primary"));
+        }
+        for (let b of buttons) {
           b.dataset.key = b.textContent + x.id;
           b.setAttribute("aria-label", tr(b.textContent) + " " + x.name);
         }
         return el("div", { class: "pext" },
           el("div", { class: "ptext" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })),
-          toggle, remove);
+          ...buttons);
       }) : [el("p", { class: "pstatus", text: "No extensions yet." })]));
       restore();
     };

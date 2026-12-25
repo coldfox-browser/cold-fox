@@ -156,6 +156,9 @@ export class App {
   prefObservers = [];
   contexts = 0;
   errors = [];
+  // What a window leaves for when it is idle, and the engine services started then.
+  idle = [];
+  started = [];
   bookmarks = new Set();
   // What the store answers the address bar with; a test about suggestions puts its own.
   search = () => [];
@@ -440,6 +443,9 @@ class Window {
       ExtensionParent: { ExtensionParent: {} },
       ExtBridge: { ExtBridge },
       ContextParent: { ColdFoxContextHook: {} },
+      SafeBrowsing: { SafeBrowsing: { init: () => app.started.push("block lists") } },
+      RemoteSecuritySettings: { RemoteSecuritySettings: { init: () => app.started.push("certificate revocation") } },
+      Blocklist: { Blocklist: { loadBlocklistAsync: () => app.started.push("blocked extensions") } },
       Store: { ColdFoxStore: {
         load: async () => {}, bookmarks: [], history: [], recordVisit: nothing, clearHistory: nothing, folderNames: () => [], folderOf: () => "",
         search: (query, limit, open) => app.search(query, limit, open),
@@ -483,7 +489,7 @@ class Window {
         importESModule: url => modules[url.split("/").pop().split(".")[0]] || {},
         generateQI: () => nothing,
         registerWindowActor: nothing,
-        idleDispatch: nothing,
+        idleDispatch: fn => app.idle.push(fn),
       },
       Ci,
       Cc: new Proxy({}, { get: () => ({ getService: () => ({ copyString: nothing }) }) }),
