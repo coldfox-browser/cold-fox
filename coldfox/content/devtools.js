@@ -79,6 +79,7 @@ const ColdFoxDevTools = {
       $("dev-tab-" + id).setAttribute("aria-pressed", String(id === this.tab));
     }
     $("dev-input").hidden = this.tab !== "console";
+    globalThis.ColdFoxDevStyles?.sync(this.tab);
   },
 
   line(text, cls) {
@@ -119,8 +120,10 @@ const ColdFoxDevTools = {
       }
       out.replaceChildren(tree);
       mark?.scrollIntoView({ block: "center" });
+      globalThis.ColdFoxDevStyles?.show(dom && a, tree, mark ? dom.mark : -1);
     } catch (e) {
       out.replaceChildren(el("pre", { class: "devtree", text: String(e) }));
+      globalThis.ColdFoxDevStyles?.show(null);
     }
   },
 };

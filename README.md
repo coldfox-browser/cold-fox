@@ -54,7 +54,9 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 **Not there yet**
 - No automatic updates of the browser itself.
 - No phishing or malware warnings in a build without a Google Safe Browsing key (see [`docs/setup-windows.md`](docs/setup-windows.md)).
-- No full developer tools: F12 opens a small console and element outline.
+- No full developer tools: F12 opens a small console and an element outline. Picking an element
+  there shows its style rules with their source and what is overridden, computed values and the
+  box model, and highlights it on the page. Nothing can be edited.
 - Windows only for now. The print panel, reader view controls and a few other parts drawn by the engine are English only.
 
 ## Memory

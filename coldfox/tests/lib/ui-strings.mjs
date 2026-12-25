@@ -91,7 +91,7 @@ const CLASS_NAMES = /\bclass: ([^,{}]*[?:+] )?$/;
 const CODE = /^(https?:|chrome:|resource:|about:|moz-|coldfox[.:]|@|#|\.|\[|<|%|\\)|^[a-z0-9_.:-]+$|[a-z]\(\)|=no,|^--/;
 // Key names, shortcuts, names of things, what a list is for the agent, and errors no one reads.
 const NOT_TEXT = new Set(["use strict", "Escape", "Enter", "Tab", "Home", "End", "Shift", "Ctrl", "Aa", "Cold Fox", "English", "Polski",
-  "Cold Fox \u00d7 Vexocode", "Gecko", "Prompt", "Mozilla Save to PDF", "Popups open as tabs", "no page size", "no picture", "not a list of sites",
+  "!important", "Cold Fox \u00d7 Vexocode", "Gecko", "Prompt", "Mozilla Save to PDF", "Popups open as tabs", "no page size", "no picture", "not a list of sites",
   "https://example.com", "addons.mozilla.org", "Access data on", "Install failed (code",
   "claude mcp add --transport http cold-fox", "settings", "web", "start page", "no such tab", "that tab crashed", "that tab is asleep",
   "that tab is not loaded yet", "that tab is a Cold Fox page, not a website", "only websites can be read", "the page is not ready",

@@ -1,0 +1,41 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* The developer panel's styles pane, beside the element outline (devstyles.js). */
+#devpanel[data-styles]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: min(360px, 55vh); }
+#devpanel[data-styles] .devhead { grid-column: 1 / -1; }
+.devstyles { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
+.devstyles-head { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+.devstyles-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px; font: calc(12.5px * var(--ts))/1.5 Consolas, monospace; user-select: text; overflow-wrap: anywhere; }
+.devrow { cursor: pointer; }
+.devrow:hover { background: var(--hover); }
+.devrow[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.devnote { margin: 4px 0; color: var(--muted); }
+.devpicked { font-weight: 700; margin-bottom: 4px; }
+.devfrom { margin: 8px 0 4px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.devrule { margin-bottom: 8px; }
+.devrule.ua { color: var(--muted); }
+.devat { color: var(--muted); }
+.devrule-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.devsel { color: var(--accent); min-width: 0; }
+.devsrc { color: var(--muted); flex: none; max-width: 50%; }
+.devdecl { padding-left: 14px; white-space: pre-wrap; }
+.devdecl.over > .devprop, .devdecl.over > .devvalue { text-decoration: line-through; }
+.devdecl.over { color: var(--muted); }
+.devpartly { padding-left: 14px; color: var(--warn); }
+.devprop { font-weight: 700; }
+.devall { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+/* box model: each ring is a 3 x 3 grid with the next one in the middle */
+.devbm { display: grid; grid-template-columns: minmax(34px, auto) 1fr minmax(34px, auto); grid-template-areas: "name top ." "left in right" ". bottom ."; align-items: center; justify-items: center; gap: 2px; padding: 3px; border: 1px dashed var(--line); }
+.devbm-margin { max-width: 440px; background: rgba(246,178,107,.18); }
+.devbm-border { background: rgba(255,217,102,.22); }
+.devbm-padding { background: rgba(147,196,125,.22); }
+.devbm-content { padding: 4px 10px; background: rgba(111,168,220,.3); border: 1px solid var(--line); white-space: nowrap; }
+.devbm-name { grid-area: name; justify-self: start; color: var(--muted); }
+.devbm-top { grid-area: top; }
+.devbm-left { grid-area: left; }
+.devbm-in { grid-area: in; justify-self: stretch; display: grid; justify-items: stretch; text-align: center; }
+.devbm-right { grid-area: right; }
+.devbm-bottom { grid-area: bottom; }
+.devbm-facts { color: var(--muted); }
