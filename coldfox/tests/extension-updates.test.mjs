@@ -19,7 +19,7 @@ const WORDS = { history: "Access browsing history", downloads: "Download files" 
 
 globalThis.ChromeUtils = {
   importESModule: url => url.includes("AddonManager")
-    ? { AddonManager: { getAddonsByTypes: async () => addons, getAddonByID: async id => addons.find(a => a.id === id) } }
+    ? { AddonManager: { PENDING_UNINSTALL: 4, getAddonsByTypes: async () => addons, getAddonByID: async id => addons.find(a => a.id === id) } }
     : url.endsWith("/Extension.sys.mjs")
       ? { ExtensionData: { formatPermissionStrings: ({ permissions, type }) => {
         assert.equal(type, "update");
@@ -39,10 +39,10 @@ const told = [];
 ExtManager.onUpdateWaiting = name => told.push(name);
 
 // The engine asking whether an update may have what it wants.
-function ask(id, version, permissions) {
+function ask(id, version, permissions, from = "1.0") {
   let answer = [];
   observers.get("webextension-update-permission-prompt").observe({ wrappedJSObject: {
-    existingAddon: { id },
+    existingAddon: { id, version: from },
     addon: { name: id, version },
     permissions: { origins: [], permissions },
     resolve: () => answer.push("yes"),
@@ -98,6 +98,43 @@ test("removing an extension drops its waiting update, and a question answered la
   });
   assert.deepEqual(answer, ["no"]);
   assert.equal(ExtManager.updates.size, 0);
+});
+
+test("a later update takes the place of the one still waiting", async () => {
+  addons = [addon("newer")];
+  let first = ask("newer", "2.0", ["history"]);
+  let second = ask("newer", "2.1", ["history"]);
+  assert.deepEqual(first, ["no"]);
+  assert.equal((await ExtManager.list())[0].update, "2.1");
+  // and one that needs no question leaves nothing to say yes to
+  let third = ask("newer", "2.2", ["storage"]);
+  assert.deepEqual([second, third], [["no"], ["yes"]]);
+  assert.equal(ExtManager.updates.size, 0);
+});
+
+test("yes is not taken for an extension that has changed since the question", async () => {
+  // a newer version installed by hand: the old update would put 2.0 back over 3.0
+  addons = [addon("byhand")];
+  let answer = ask("byhand", "2.0", ["history"]);
+  addons = [addon("byhand", "3.0")];
+  assert.equal((await ExtManager.list())[0].update, "");
+  assert.deepEqual(answer, ["no"]);
+
+  // removed by the engine or by itself: the update would install it again
+  for (let change of [() => (addons = []), () => (addons = [addon("byhand", "3.0")]),
+    () => (addons[0].pendingOperations = 4)]) {
+    addons = [addon("byhand")];
+    answer = ask("byhand", "2.0", ["history"]);
+    change();
+    await ExtManager.reviewUpdate("byhand", async () => assert.fail("asked"));
+    assert.deepEqual(answer, ["no"]);
+  }
+
+  // changed while the question was on the screen
+  addons = [addon("byhand")];
+  answer = ask("byhand", "2.0", ["history"]);
+  await ExtManager.reviewUpdate("byhand", async () => (addons = [], true));
+  assert.deepEqual(answer, ["no"]);
 });
 
 test("a question that cannot be put into words is a no", t => {

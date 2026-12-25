@@ -33,7 +33,8 @@ const PERMISSION_TEXT = {
 
 export const ExtManager = {
   paused: new Map(), // id -> MB it used when it was switched off
-  // Updates that ask for new permissions, waiting for the person: id -> { name, version, lines, resolve, reject }
+  // Updates that ask for new permissions, waiting for the person:
+  // id -> { name, version, from (the version it would replace), lines, resolve, reject }
   updates: new Map(),
   _told: new Set(), // "id version" already announced, so a declined update is not announced every day
   onUpdateWaiting: name => Services.wm.getMostRecentWindow("coldfox:main")?.coldfoxExtensionUpdate?.(name),
@@ -59,6 +60,8 @@ export const ExtManager = {
   // would never be installed. One that asks for nothing worth a warning goes straight on.
   askAboutUpdate(info) {
     try {
+      let id = info.existingAddon.id;
+      this._drop(id); // this update takes the place of one still waiting
       const { ExtensionData } = ChromeUtils.importESModule("resource://gre/modules/Extension.sys.mjs");
       let strings = ExtensionData.formatPermissionStrings({ addon: info.addon, permissions: info.permissions, type: "update" });
       let lines = [...strings.msgs, strings.dataCollectionPermissions?.msg].filter(Boolean);
@@ -66,9 +69,8 @@ export const ExtManager = {
         info.resolve();
         return;
       }
-      let id = info.existingAddon.id;
       let { name, version } = info.addon;
-      this.updates.set(id, { name, version, lines, resolve: info.resolve, reject: info.reject });
+      this.updates.set(id, { name, version, from: info.existingAddon.version, lines, resolve: info.resolve, reject: info.reject });
       if (!this._told.has(id + " " + version)) {
         this._told.add(id + " " + version);
         this.onUpdateWaiting(name);
@@ -79,15 +81,31 @@ export const ExtManager = {
     }
   },
 
+  _drop(id) {
+    this.updates.get(id)?.reject();
+    this.updates.delete(id);
+  },
+
+  // The update waiting for this extension, while the question still holds. After another version
+  // was installed, or the extension removed, a yes would put the old update back.
+  _waiting(id, addon) {
+    let update = this.updates.get(id);
+    if (update && (!addon || addon.version !== update.from || addon.pendingOperations & AddonManager.PENDING_UNINSTALL)) {
+      this._drop(id);
+      return undefined;
+    }
+    return update;
+  },
+
   // confirm(name, lines) -> Promise<boolean>. "No" drops this update; the next check offers it again.
   async reviewUpdate(id, confirm) {
-    let update = this.updates.get(id);
+    let update = this._waiting(id, await AddonManager.getAddonByID(id));
     if (!update) {
       return;
     }
     let ok = await confirm(update.name, update.lines);
-    // answered meanwhile in another window, or the extension was removed
-    if (this.updates.get(id) === update) {
+    // answered meanwhile in another window, or the extension was changed or removed
+    if (this._waiting(id, await AddonManager.getAddonByID(id)) === update) {
       this.updates.delete(id);
       ok ? update.resolve() : update.reject();
     }
@@ -119,7 +137,7 @@ export const ExtManager = {
       enabled: a.isActive,
       mb: Math.round((usage.get(a.id) || 0) / 1048576),
       pausedMB: this.paused.get(a.id) || 0,
-      update: this.updates.get(a.id)?.version || "",
+      update: this._waiting(a.id, a)?.version || "",
       unsigned: a.appDisabled && a.signedState <= AddonManager.SIGNEDSTATE_MISSING,
     }));
   },
@@ -202,8 +220,7 @@ export const ExtManager = {
   },
 
   async remove(id) {
-    this.updates.get(id)?.reject();
-    this.updates.delete(id);
+    this._drop(id);
     let addon = await AddonManager.getAddonByID(id);
     await addon?.uninstall();
     this.paused.delete(id);
