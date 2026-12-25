@@ -81,7 +81,10 @@ async function panel(history = SEED, { confirm = true } = {}) {
   box.append(search, status, list, $("hist-delete"), $("hist-close"));
   box.hidden = true;
   list.fromMarkup = false;
-  let log = { loads: [], tabs: [], toasts: [], menu: null, asked: [], icons: [], closed: [], copied: [] };
+  let log = { loads: [], tabs: [], toasts: [], menu: null, asked: [], icons: [], closed: [], copied: [], engine: [] };
+  // the engine's own history
+  let engine = Object.fromEntries(["remove", "removeByFilter", "removeVisitsByFilter", "clear"]
+    .map(name => [name, async what => log.engine.push([name, what])]));
   let context = vm.createContext({
     window: new Target(),
     document,
@@ -109,7 +112,12 @@ async function panel(history = SEED, { confirm = true } = {}) {
     },
     URL,
     Services: { prompt: { confirm: (win, title, text) => (log.asked.push(text), confirm) } },
-    ChromeUtils: { importESModule: () => ({ IconStore: { remove: async o => log.icons.push(...o), clear: async () => log.icons.push("all") } }) },
+    ChromeUtils: {
+      importESModule: () => ({
+        IconStore: { remove: async o => log.icons.push(...o), clear: async () => log.icons.push("all") },
+        PlacesUtils: { history: engine },
+      }),
+    },
     ExtBridge: {
       forgetClosedWhere: match => log.closed.push(match),
       forgetClosed: () => log.closed.push(() => true),
@@ -317,6 +325,25 @@ test("all history goes at once", async () => {
   assert.deepEqual(p.log.icons, ["all"]);
   await p.store.flush();
   assert.deepEqual(onDisk(), []);
+});
+
+// The engine keeps a history of its own in the profile: deleting here must reach it.
+test("what is deleted goes from the engine's history too", async () => {
+  let p = await panel();
+  p.key("Inbox", "Delete");
+  assert.deepEqual(JSON.parse(JSON.stringify(p.log.engine)), [["remove", ["https://mail.example.com/inbox"]]]);
+  p.log.engine.length = 0;
+  p.list.emit("contextmenu", { target: p.row("News"), clientX: 1, clientY: 1 });
+  p.menu("Delete all from example.com").action();
+  assert.deepEqual(JSON.parse(JSON.stringify(p.log.engine.at(-1))), ["removeByFilter", { host: ".example.com" }]);
+  p.log.engine.length = 0;
+  p.context.hsRangeMenu();
+  p.menu("Today").action();
+  assert.deepEqual(p.log.engine.map(e => e[0]), ["remove", "removeVisitsByFilter"]);
+  p.log.engine.length = 0;
+  p.context.hsRangeMenu();
+  p.menu("All history").action();
+  assert.deepEqual(p.log.engine.map(e => e[0]), ["clear"]);
 });
 
 test("50,000 visits: only what is looked at is drawn", async () => {

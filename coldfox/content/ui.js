@@ -343,7 +343,8 @@ function clearBrowsingData() {
   }
   const C = Ci.nsIClearDataService;
   // CLEAR_DOWNLOADS takes finished, failed and canceled downloads off the list; the files stay.
-  Services.clearData.deleteData(C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES | C.CLEAR_DOWNLOADS, { onDataDeleted() {} });
+  // CLEAR_HISTORY: the engine's own history (the one Cold Fox shows is cleared below).
+  Services.clearData.deleteData(C.CLEAR_HISTORY | C.CLEAR_COOKIES | C.CLEAR_DOM_QUOTA | C.CLEAR_ALL_CACHES | C.CLEAR_DOWNLOADS, { onDataDeleted() {} });
   const { FormHistory } = ChromeUtils.importESModule("resource://gre/modules/FormHistory.sys.mjs");
   FormHistory.update({ op: "remove" }).catch(console.error); // what was typed into forms
   ColdFoxStore.clearHistory();
