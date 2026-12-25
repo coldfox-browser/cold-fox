@@ -1528,8 +1528,13 @@ async function openExtPopupInner(extension, url, anchor) {
     stylesheets: [],
   });
   window.__popupErr = "loading " + url + " remote=" + extension.remote + " ready=" + browser.isConnectedAndReady;
+  // window.close() in the popup closes the popup, never anything of the window's
+  browser.addEventListener("DOMWindowClose", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeExtPopup();
+  });
   browser.fixupAndLoadURIString(url, { triggeringPrincipal: extension.principal });
-  browser.addEventListener("DOMWindowClose", closeExtPopup);
   globalThis.ColdFoxA11y?.opened(panel, browser);
 }
 

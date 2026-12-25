@@ -107,7 +107,9 @@ const ColdFoxPageTools = {
 
 // window.close() in a page closes its tab. The engine only lets a page close a tab it opened.
 window.addEventListener("DOMContentLoaded", () => $("content").addEventListener("DOMWindowClose", e => {
-  let tab = tabs.find(t => t.browser === e.target);
+  // From a content process the event names the <browser>; a page of this process (an
+  // extension's own) names its window. Left alone, that one closes the whole Cold Fox window.
+  let tab = tabs.find(t => t.browser && (t.browser === e.target || t.browser.contentWindow === e.target));
   if (tab) {
     e.preventDefault();
     closeTab(tab);

@@ -8,16 +8,18 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
 import { App } from "./lib/browser.mjs";
 
-const URL = "https://example.com/help";
+const HELP = "https://example.com/help";
 const NEWTAB = 3;
 
 async function open(isRemote) {
   let win = await new App().open({ urls: ["https://one.example/"] });
   let before = win.tabs.length;
   let openWindowInfo = { isRemote };
-  let context = win.run("window").browserDOMWindow.createContentWindow({ spec: URL }, openWindowInfo, NEWTAB, 0, {});
+  let context = win.run("window").browserDOMWindow.createContentWindow({ spec: HELP }, openWindowInfo, NEWTAB, 0, {});
   return { win, before, context, openWindowInfo };
 }
 
@@ -35,4 +37,33 @@ test("a page in this process gets a tab for the window it opens", async () => {
 test("a web page's window keeps its content process", async () => {
   let { win } = await open(true);
   assert.equal(win.tabs.at(-1).browser.getAttribute("remote"), "true");
+});
+
+// What happens when a page calls window.close(). target says what the event names.
+function closing(target) {
+  let remote = { contentWindow: null };
+  let local = { contentWindow: { name: "extension page" } };
+  let tabs = [{ browser: remote }, { browser: local }, { browser: null }];
+  let closed = [];
+  let listener, ready;
+  let context = vm.createContext({
+    tabs,
+    closeTab: tab => closed.push(tabs.indexOf(tab)),
+    window: { addEventListener: (type, fn) => (ready = fn) },
+    $: () => ({ addEventListener: (type, fn) => (listener = fn) }),
+  });
+  vm.runInContext(fs.readFileSync(new URL("../content/pagetools.js", import.meta.url), "utf8"), context);
+  ready();
+  let prevented = false;
+  listener({ target: target({ remote, local }), preventDefault: () => (prevented = true) });
+  return { closed, prevented };
+}
+
+test("window.close() closes the tab of a web page", () => {
+  assert.deepEqual(closing(b => b.remote), { closed: [0], prevented: true });
+});
+
+// Not prevented, the engine closes the whole window with every tab in it.
+test("window.close() in an extension's tab closes that tab only", () => {
+  assert.deepEqual(closing(b => b.local.contentWindow), { closed: [1], prevented: true });
 });

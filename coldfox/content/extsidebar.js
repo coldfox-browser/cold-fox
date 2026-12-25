@@ -185,6 +185,7 @@ var ColdFoxExtSidebar = {
     keepLoadEvents(browser);
     // window.close() in the page closes the sidebar, not anything of the window's
     browser.addEventListener("DOMWindowClose", e => {
+      e.preventDefault();
       e.stopPropagation();
       this.hide();
     });
