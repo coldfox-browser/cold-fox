@@ -320,7 +320,7 @@ async function buildPages() {
       sToggle("Calendar", "This month at a glance", () => Home.on("calendar"), v => Services.prefs.setBoolPref("coldfox.home.calendar", v)),
       sGroup("Weather city"), ...cityRow(),
       sToggle("Browser stats", "Ads blocked, memory in use, sleeping tabs", () => Home.on("stats"), v => Services.prefs.setBoolPref("coldfox.home.stats", v)),
-      sToggle("Weather", "Asks for your city once, then sends its coordinates to open-meteo.com", () => Home.on("weather"), v => Services.prefs.setBoolPref("coldfox.home.weather", v)),
+      sToggle("Weather", "open-meteo.com gets the city name you type, then the coordinates of that city", () => Home.on("weather"), v => Services.prefs.setBoolPref("coldfox.home.weather", v)),
       sToggle("Notes", "A small notepad stored on this computer", () => Home.on("notes"), v => Services.prefs.setBoolPref("coldfox.home.notes", v))];
   };
 
@@ -420,7 +420,7 @@ async function buildPages() {
         Services.prefs.setIntPref("coldfox.ext.limitMB", v);
         ExtManager.enforce().catch(console.error); // not only at the next minute's check
       }),
-      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as sidebars) and will only partly work." })];
+      el("p", { class: "status", text: "Some extensions need browser features Cold Fox does not provide yet (such as bookmarks, history or their own new tab page) and will only partly work." })];
   };
 
   const importPage = () => {

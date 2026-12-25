@@ -10,6 +10,7 @@
 - WebExtensions with toolbar buttons, popups and a memory limit; AI agent link.
 - Content sandbox level 9, site isolation, Mozilla-signed extensions only.
 - Windows installer and first-run setup.
+- The browser's interface in English and Polish ([`localization.md`](localization.md)).
 
 ## Next
 
@@ -18,7 +19,7 @@
   ([`setup-windows.md`](setup-windows.md#phishing-and-malware-protection-optional)).
 - Measure again: memory with today's defaults, cold start time, 10 and 50 tabs, Speedometer, a page load set.
 - Faster startup.
-- Translations of the browser's own interface.
+- More languages for the browser's own interface.
 - Linux and macOS.
 
 ## Updates
