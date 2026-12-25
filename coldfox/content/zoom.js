@@ -109,7 +109,7 @@ function renderZoom() {
     button.textContent = percent + "%";
   }
   if (show) {
-    button.title = "Zoom " + percent + "%. Reset to " + defaultZoom() + "% (Ctrl+0)";
+    button.title = tr("Zoom {percent}%. Reset to {normal}% (Ctrl+0)", { percent, normal: defaultZoom() });
     button.setAttribute("aria-label", button.title);
   }
 }

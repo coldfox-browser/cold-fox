@@ -169,11 +169,11 @@ const Prefs = {
       let restore = ColdFoxA11y.keepFocus(box);
       box.replaceChildren(...items.map(p => {
         let remove = this.button("Remove", () => Services.perms.removePermission(p));
-        remove.setAttribute("aria-label", "Remove " + ColdFoxPermissions.LABELS[p.type] + " answer for " + p.principal.originNoSuffix);
+        remove.setAttribute("aria-label", tr("Remove {permission} answer for {site}", { permission: tr(ColdFoxPermissions.LABELS[p.type]), site: p.principal.originNoSuffix }));
         return el("div", { class: "pwrow" },
-          el("span", { text: p.principal.originNoSuffix + "  \u2022  " + ColdFoxPermissions.LABELS[p.type] + ": " +
-            (p.capability === Services.perms.DENY_ACTION ? "blocked" : "allowed") +
-            (p.expireType === Services.perms.EXPIRE_SESSION ? " until Cold Fox closes" : "") }),
+          el("span", { text: p.principal.originNoSuffix + "  \u2022  " + tr(ColdFoxPermissions.LABELS[p.type]) + ": " +
+            (p.capability === Services.perms.DENY_ACTION ? tr("blocked") : tr("allowed")) +
+            (p.expireType === Services.perms.EXPIRE_SESSION ? tr(" until Cold Fox closes") : "") }),
           remove);
       }));
       if (!items.length) {
@@ -208,7 +208,7 @@ const Prefs = {
           Services.prefs.setStringPref("coldfox.spell.languages", toggledLanguages(installed, setting, code));
           draw();
         });
-        return el("label", {}, input, el("span", {}, el("b", { text: SpellCheck.name(code) })));
+        return el("label", {}, input, el("span", {}, el("b", { text: SpellCheck.name(code, ColdFoxL10n.locale) })));
       }));
       if (!installed.length) {
         box.append(el("span", { class: "pstatus", text: "No dictionaries found." }));
@@ -242,7 +242,7 @@ const Prefs = {
       el("div", { class: "ptext" }, el("b", { id: id + "-title", text: title }), desc ? el("span", { id: id + "-desc", text: desc }) : ""),
       el("div", { class: "pctl" }, control || ""));
     this.name(control, id, title, desc);
-    r.dataset.text = (title + " " + (desc || "")).toLowerCase();
+    r.dataset.text = (title + " " + (desc || "") + " " + tr(title) + " " + tr(desc || "")).toLowerCase(); // search finds both
     return r;
   },
 
@@ -316,6 +316,11 @@ const Prefs = {
     paintDefault();
     this.syncers.push(paintDefault);
     cats.general = [
+      this.section("Language",
+        this.row("Interface language", "Changes at once in every open window.", this.select([
+          { value: "", label: "Follow Windows" },
+          ...ColdFoxL10n.LANGUAGES.map(([value, label]) => ({ value, label })),
+        ], () => G("language"), v => S("language", v)))),
       this.section("Startup",
         this.row("When Cold Fox opens", "", this.select([
           { value: "newtab", label: "Show the start page" },
@@ -331,7 +336,7 @@ const Prefs = {
               ColdFoxDefault.openWindowsSettings();
               defStatus.textContent = "Windows Settings is open. Set Cold Fox as your web browser there.";
             } catch (e) {
-              defStatus.textContent = "Could not register Cold Fox: " + e.message;
+              defStatus.textContent = tr("Could not register Cold Fox: {error}", { error: e.message });
             }
           }, "primary"), defStatus))),
       this.section("Spelling",
@@ -354,7 +359,7 @@ const Prefs = {
     let zoomStatus = el("span", { class: "pstatus" });
     const paintZoomed = () => {
       let n = SiteZoom.count;
-      zoomStatus.textContent = n ? (n === 1 ? "1 site has its own zoom." : n + " sites have their own zoom.") : "No site has its own zoom.";
+      zoomStatus.textContent = n ? (n === 1 ? "1 site has its own zoom." : tr("{n} sites have their own zoom.", { n })) : "No site has its own zoom.";
     };
     paintZoomed();
     this.syncers.push(paintZoomed);
@@ -401,7 +406,7 @@ const Prefs = {
 
     // New tab page
     let cityInput = this.input("Your city, for example Warsaw", Home.place()?.name || "", 240);
-    let cityStatus = el("span", { class: "pstatus", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
+    let cityStatus = el("span", { class: "pstatus", text: Home.place() ? tr("Showing weather for {place}.", { place: Home.place().name }) : "No city set yet." });
     let shownCity = Home.place()?.name || "";
     this.syncers.push(() => {
       let name = Home.place()?.name || "";
@@ -409,12 +414,12 @@ const Prefs = {
         shownCity = name;
         if (cityInput.value !== name) { // or this page made the change and has said so
           cityInput.value = name;
-          cityStatus.textContent = name ? "Showing weather for " + name + "." : "No city set yet.";
+          cityStatus.textContent = name ? tr("Showing weather for {place}.", { place: name }) : "No city set yet.";
         }
       }
     });
     const saveCity = async () => {
-      cityStatus.textContent = "Looking up " + cityInput.value + "...";
+      cityStatus.textContent = tr("Looking up {place}...", { place: cityInput.value });
       cityStatus.textContent = await Home.setCity(cityInput.value);
     };
     cityInput.addEventListener("keydown", e => e.key === "Enter" && saveCity());
@@ -459,18 +464,18 @@ const Prefs = {
             let engine = await SearchService.addUserEngine({ name: engineName.value.trim(), url: engineUrl.value.trim().replace("%s", "{searchTerms}") });
             await SearchService.setDefault(engine, 0);
             await this.refresh(); // the new engine joins the list above
-            engineStatus.textContent = engineName.value.trim() + " added and set as default.";
+            engineStatus.textContent = tr("{name} added and set as default.", { name: engineName.value.trim() });
             engineName.value = "";
             engineUrl.value = "";
           } catch (e) {
-            engineStatus.textContent = "Could not add the engine: " + e.message;
+            engineStatus.textContent = tr("Could not add the engine: {error}", { error: e.message });
           }
         }, "primary"), engineStatus))),
     ];
 
     // Privacy & security
-    const adSummary = () => AdBlock.ruleCount + " filter rules active." +
-      (AdBlock.updated ? " Lists updated " + new Date(AdBlock.updated).toLocaleDateString("en-US", { dateStyle: "medium" }) + "." : "");
+    const adSummary = () => tr("{n} filter rules active.", { n: AdBlock.ruleCount }) +
+      (AdBlock.updated ? " " + tr("Lists updated {date}.", { date: new Date(AdBlock.updated).toLocaleDateString(ColdFoxL10n.locale, { dateStyle: "medium" }) }) : "");
     let adStatus = el("span", { class: "pstatus", text: adSummary() });
     this.syncers.push(() => {
       if (/^\d/.test(adStatus.textContent)) {
@@ -500,9 +505,9 @@ const Prefs = {
           adStatus.textContent = "Downloading lists...";
           try {
             await AdBlock.update();
-            adStatus.textContent = "Done. " + adSummary();
+            adStatus.textContent = tr("Done.") + " " + adSummary();
           } catch (e) {
-            adStatus.textContent = "Update failed: " + e.message;
+            adStatus.textContent = tr("Update failed: {error}", { error: tr(e.message) });
           }
         }), adStatus))),
       this.section("Passwords",
@@ -539,24 +544,24 @@ const Prefs = {
       try {
         items = await ExtManager.list();
       } catch (e) {
-        extStatus.textContent = "Could not read extensions: " + e.message;
+        extStatus.textContent = tr("Could not read extensions: {error}", { error: e.message });
       }
       let restore = ColdFoxA11y.keepFocus(extList);
       extList.replaceChildren(...(items.length ? items.map(x => {
-        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? tr("Turned off: it used {mb} MB, over your limit", { mb: x.pausedMB }) : x.enabled ? tr("{mb} MB in use", { mb: x.mb }) : "Off";
         let toggle = this.button(x.enabled ? "Turn off" : "Turn on", async () => {
           await ExtManager.setEnabled(x.id, !x.enabled);
           refreshExt();
         });
         let remove = this.button("Remove", async () => {
-          if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
+          if (Services.prompt.confirm(window, tr("Remove {name}?", { name: x.name }), tr("The extension and its data will be deleted."))) {
             await ExtManager.remove(x.id);
             refreshExt();
           }
         });
         for (let b of [toggle, remove]) {
           b.dataset.key = b.textContent + x.id;
-          b.setAttribute("aria-label", b.textContent + " " + x.name);
+          b.setAttribute("aria-label", tr(b.textContent) + " " + x.name);
         }
         return el("div", { class: "pext" },
           el("div", { class: "ptext" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })),
@@ -566,14 +571,14 @@ const Prefs = {
     };
     this.syncers.push(() => refreshExt().catch(console.error));
     refreshExt();
-    const extConfirm = (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",
-      lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions."));
+    const extConfirm = (name, lines) => Promise.resolve(Services.prompt.confirm(window, tr("Add {name}?", { name }),
+      lines.length ? tr("This extension can:") + "\n\n\u2022 " + ColdFoxL10n.permissionLines(lines).join("\n\u2022 ") : tr("This extension asks for no special permissions.")));
     const runExt = async p => {
       try {
         extStatus.textContent = "Working...";
-        extStatus.textContent = (await p).name + " added.";
+        extStatus.textContent = tr("{name} added.", { name: (await p).name });
       } catch (e) {
-        extStatus.textContent = e.message;
+        extStatus.textContent = ColdFoxL10n.from(e.message, "Install failed (code {code}).");
       }
       refreshExt();
     };
@@ -586,8 +591,8 @@ const Prefs = {
           this.button("Add from address", () => runExt(ExtManager.installFromUrl(extUrl.value, extConfirm)), "primary"))),
         this.row("From a file", "An .xpi file you downloaded.", this.button("Choose a file...", () => {
           let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-          fp.init(window.browsingContext, "Choose an extension", Ci.nsIFilePicker.modeOpen);
-          fp.appendFilter("Extensions (*.xpi)", "*.xpi");
+          fp.init(window.browsingContext, tr("Choose an extension"), Ci.nsIFilePicker.modeOpen);
+          fp.appendFilter(tr("Extensions (*.xpi)"), "*.xpi");
           fp.open(r => r === Ci.nsIFilePicker.returnOK && runExt(ExtManager.installFromFile(fp.file.path, extConfirm)));
         })),
         this.row("", "", extStatus)),
@@ -610,15 +615,15 @@ const Prefs = {
       this.section("Import from another browser",
         ...(this.importSources.length ? this.importSources.map(src => this.row(src.label, src.kind === "firefox" ? "Bookmarks, history and cookies, so you stay signed in. Saved passwords are not copied." : "Bookmarks and history. Sign-ins and passwords are not copied.",
           Object.assign(this.button("Import", async () => {
-            importStatus.textContent = "Importing from " + src.label + "...";
+            importStatus.textContent = tr("Importing from {browser}...", { browser: src.label });
             try {
               let r = await ColdFoxImport.run(src);
-              importStatus.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " cookies from " + src.label + "." + (r.errors.length ? " Some data could not be read." : "");
+              importStatus.textContent = tr("Imported {bookmarks} new bookmarks, {history} history entries and {cookies} cookies from {browser}.", { bookmarks: r.bookmarks, history: r.history, cookies: r.cookies, browser: src.label }) + (r.errors.length ? " " + tr("Some data could not be read.") : "");
               renderBookmarks();
             } catch (e) {
-              importStatus.textContent = "Import failed: " + e.message;
+              importStatus.textContent = tr("Import failed: {error}", { error: e.message });
             }
-          }), { ariaLabel: "Import from " + src.label }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
+          }), { ariaLabel: tr("Import from {browser}", { browser: src.label }) }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
         this.row("", "", importStatus)),
     ];
     // About
@@ -738,7 +743,7 @@ const Prefs = {
     let found = 0;
     for (let c of this.CATEGORIES) {
       for (let sec of cats[c.id]) {
-        let rows = [...sec.querySelectorAll(".prow")].filter(r => r.dataset.text.includes(q) || sec.firstChild.textContent.toLowerCase().includes(q));
+        let rows = [...sec.querySelectorAll(".prow")].filter(r => r.dataset.text.includes(q) || (sec.firstChild.textContent + " " + tr(sec.firstChild.textContent)).toLowerCase().includes(q));
         if (!rows.length) {
           continue;
         }
@@ -748,7 +753,7 @@ const Prefs = {
       }
     }
     if (!found) {
-      body.append(el("p", { class: "pstatus", text: "Nothing matches \u201c" + q + "\u201d." }));
+      body.append(el("p", { class: "pstatus", text: tr("Nothing matches \u201c{query}\u201d.", { query: q }) }));
     }
   },
 };

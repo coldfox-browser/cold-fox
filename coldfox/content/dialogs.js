@@ -31,7 +31,7 @@ var ColdFoxDialogs = {
     let id = "pagedialog-" + ++this.asked;
     input?.setAttribute("aria-labelledby", id + "-text");
     let card = el("div", { class: "pagedialog-card", role: "dialog", "aria-modal": "true", "aria-labelledby": id + "-title", "aria-describedby": id + "-text" },
-      el("h2", { id: id + "-title", text: (host || "This page") + " says" }),
+      el("h2", { id: id + "-title", text: tr("{site} says", { site: host || tr("This page") }) }),
       el("p", { id: id + "-text", text: String(args.text ?? "").slice(0, 10000) }),
       ...(input ? [input] : []),
       ...(check ? [el("label", {}, check, " " + args.checkLabel)] : []),

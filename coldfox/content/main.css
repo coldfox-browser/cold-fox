@@ -221,8 +221,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 :root[private][data-theme] { --bg:#1B1130; --panel:#2A1D47; --field:#1B1130; --line:#47356E;
   --text:#F0E9FF; --muted:#C2B2E6; --accent:#C4A1FF; --on-accent:#1B1130; --hover:rgba(196,161,255,.16); --warn:#F0A94A; --danger:#FF8A8F; }
 :root[private][data-theme] body { background: var(--bg); }
-:root[private] #brand-name::after { content: "Private"; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: calc(11px * var(--ts)); font-weight: 700; vertical-align: 2px; }
-:root[private] #home .home-inner::before { content: "Private window. Cold Fox keeps no history, tabs or new passwords from here, and cookies are forgotten when the last private window closes. Downloads and bookmarks you make stay. Sites and your network can still see you."; display: block; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; line-height: 1.5; text-align: center; }
+:root[private] #brand-name::after { content: var(--l10n-private, "Private"); margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: calc(11px * var(--ts)); font-weight: 700; vertical-align: 2px; }
+:root[private] #home .home-inner::before { content: var(--l10n-private-note, "Private window. Cold Fox keeps no history, tabs or new passwords from here, and cookies are forgotten when the last private window closes. Downloads and bookmarks you make stay. Sites and your network can still see you."); display: block; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 12px; line-height: 1.5; text-align: center; }
 /* extensions stay out of private windows */
 :root[private] #ext-btn, :root[private] #ext-actions { display: none; }
 
@@ -311,6 +311,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:fo
 #find-count { min-width: 56px; color: var(--muted); font-size: calc(12.5px * var(--ts)); text-align: center; }
 #findbar button { width: 28px; height: 28px; }
 #findbar button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#findbar #find-all { width: auto; min-width: 28px; padding: 0 6px; } /* its word is longer in some languages */
 #main #findbar { top: 50px; }
 /* the drop-down panels start under an open find bar, not behind it */
 #main #findbar:not([hidden]) ~ :is(#bookmarks, #hist, #tabsearch) { top: 100px; }

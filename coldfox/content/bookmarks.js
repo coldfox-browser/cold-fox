@@ -45,7 +45,7 @@ function bookmarkRow(b) {
   let row = el("div", { class: "row" },
     el("span", { class: "t", role: "link", tabindex: "0", "data-press": "", "data-key": b.url, "aria-description": b.url, text: b.title || b.url }),
     el("span", { class: "u", text: b.url }),
-    el("button", { class: "x", type: "button", title: "Remove", "aria-label": "Remove bookmark " + b.title, "data-key": "remove:" + b.url, text: "\u00d7" }));
+    el("button", { class: "x", type: "button", title: "Remove", "aria-label": tr("Remove bookmark {title}", { title: b.title }), "data-key": "remove:" + b.url, text: "\u00d7" }));
   row.dataset.url = b.url;
   row.dataset.folder = ColdFoxStore.folderOf(b);
   row.addEventListener("click", e => {
@@ -88,8 +88,8 @@ function folderGroup(name, list) {
       el("span", { class: "pico", "aria-hidden": "true", text: "\uE8B7" }),
       label,
       el("span", { class: "u", text: String(list.length) }),
-      el("button", { class: "x rename", type: "button", title: "Rename folder", "aria-label": "Rename folder " + name, "data-key": "rename:" + name, text: "\u270e" }),
-      el("button", { class: "x delete", type: "button", title: "Delete folder (its bookmarks are kept)", "aria-label": "Delete folder " + name + " (its bookmarks are kept)", "data-key": "delete:" + name, text: "\u00d7" }));
+      el("button", { class: "x rename", type: "button", title: "Rename folder", "aria-label": tr("Rename folder {name}", { name }), "data-key": "rename:" + name, text: "\u270e" }),
+      el("button", { class: "x delete", type: "button", title: "Delete folder (its bookmarks are kept)", "aria-label": tr("Delete folder {name} (its bookmarks are kept)", { name }), "data-key": "delete:" + name, text: "\u00d7" }));
     row.dataset.folder = name;
     row.addEventListener("click", e => {
       if (e.target.classList.contains("rename")) {
@@ -204,7 +204,7 @@ function bookmarkMenu(b, e) {
     renderBookmarks();
   };
   let items = ColdFoxStore.folderNames().filter(name => name !== current).map(name => ({
-    label: "Move to \u201c" + (name.length > 28 ? name.slice(0, 28) + "..." : name) + "\u201d",
+    label: tr("Move to \u201c{folder}\u201d", { folder: name.length > 28 ? name.slice(0, 28) + "..." : name }),
     action: () => move(name),
   }));
   if (current) {

@@ -38,10 +38,10 @@ function hsDayName(time, now) {
   if (new Date(time).getFullYear() !== new Date(now).getFullYear()) {
     options.year = "numeric";
   }
-  return new Date(time).toLocaleDateString("en-US", options);
+  return new Date(time).toLocaleDateString(ColdFoxL10n.locale, options);
 }
 
-const hsPlural = n => (n === 1 ? "1 page" : n.toLocaleString("en-US") + " pages");
+const hsPlural = n => (n === 1 ? tr("1 page") : tr("{count} pages", { n, count: n.toLocaleString(ColdFoxL10n.locale) }));
 
 // What "Delete..." offers. A visit with no date is only deleted with everything.
 function hsRanges(now) {
@@ -57,12 +57,12 @@ function hsRanges(now) {
 // ---------- drawing ----------
 function hsRow(entry) {
   let title = entry.title || entry.url;
-  let time = entry.time ? new Date(entry.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  let time = entry.time ? new Date(entry.time).toLocaleTimeString(ColdFoxL10n.locale, { hour: "2-digit", minute: "2-digit" }) : "";
   let row = el("div", { class: "row", role: "listitem" },
     el("span", { class: "t", role: "link", tabindex: "-1", "data-press": "", "aria-description": time ? entry.url + ", " + time : entry.url, text: title }),
     el("span", { class: "u", text: entry.url }),
     el("span", { class: "when", "aria-hidden": "true", text: time }),
-    el("button", { class: "x", type: "button", tabindex: "-1", title: "Delete from history", "aria-label": "Delete " + title + " from history", text: "\u00d7" }));
+    el("button", { class: "x", type: "button", tabindex: "-1", title: "Delete from history", "aria-label": tr("Delete {title} from history", { title }), text: "\u00d7" }));
   row.entry = entry;
   return row;
 }
@@ -124,7 +124,7 @@ function renderHistory(count = HS_CHUNK) {
     list.append(el("p", { class: "empty", text: query ? "Nothing in your history fits." : "Nothing here yet." }));
   }
   hsCurrent(list.querySelector(".row"));
-  $("hist-status").textContent = query ? (hsList.length ? hsPlural(hsList.length) + " found" : "No pages found") : "";
+  $("hist-status").textContent = query ? (hsList.length ? tr("{pages} found", { pages: hsPlural(hsList.length) }) : "No pages found") : "";
 }
 
 // ---------- the panel ----------
@@ -241,7 +241,7 @@ function hsRemove(match, row, closedToo) {
   let removed = ColdFoxStore.removeHistory(match);
   hsForget(removed, closedToo);
   hsRedraw(at, hadFocus);
-  showToast("Deleted " + hsPlural(removed.length) + " from history");
+  showToast(tr("Deleted {pages} from history", { pages: hsPlural(removed.length) }));
 }
 
 function hsDeleteEntry(row) {
@@ -250,14 +250,14 @@ function hsDeleteEntry(row) {
 }
 
 function hsConfirm(text) {
-  return Services.prompt.confirm(window, "Delete history", text + " This cannot be undone.");
+  return Services.prompt.confirm(window, tr("Delete history"), text + " " + tr("This cannot be undone."));
 }
 
 function hsDeleteSite(row) {
   let site = ColdFoxStore.siteOf(row.entry.url);
   let on = url => ColdFoxStore.onSite(url, site);
   let count = ColdFoxStore.history.filter(h => on(h.url)).length;
-  if (count > 1 && !hsConfirm("Delete " + hsPlural(count) + " of " + site + " from history?")) {
+  if (count > 1 && !hsConfirm(tr("Delete {pages} of {site} from history?", { pages: hsPlural(count), site }))) {
     return;
   }
   hsRemove(h => on(h.url), row, on);
@@ -266,13 +266,13 @@ function hsDeleteSite(row) {
 function hsDeleteRange(range) {
   let match = h => h.time >= range.from;
   let count = ColdFoxStore.history.filter(match).length;
-  if (hsConfirm("Delete " + hsPlural(count) + " visited " + range.said + "?")) {
+  if (hsConfirm(tr("Delete {pages} visited {when}?", { pages: hsPlural(count), when: tr(range.said) }))) {
     hsRemove(match, null);
   }
 }
 
 function hsDeleteAll() {
-  if (!hsConfirm("Delete all of your history? Cookies, downloads and bookmarks stay.")) {
+  if (!hsConfirm(tr("Delete all of your history? Cookies, downloads and bookmarks stay."))) {
     return;
   }
   ColdFoxStore.clearHistory();
@@ -308,7 +308,7 @@ function hsRowMenu(row, e) {
     { label: "Copy address", action: () => copyText(entry.url) },
     { sep: true },
     { label: "Delete from history", hint: "Delete", action: () => hsDeleteEntry(row) },
-    ...(site ? [{ label: "Delete all from " + (site.length > 28 ? site.slice(0, 28) + "..." : site), action: () => hsDeleteSite(row) }] : []),
+    ...(site ? [{ label: tr("Delete all from {site}", { site: site.length > 28 ? site.slice(0, 28) + "..." : site }), action: () => hsDeleteSite(row) }] : []),
   ], at.x, at.y);
 }
 

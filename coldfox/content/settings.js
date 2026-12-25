@@ -8,6 +8,7 @@
 // Settings screen. Every choice is applied (and saved) immediately.
 
 const SettingsPrefs = {
+  language: ["coldfox.language", ""],
   theme: ["coldfox.theme", "auto"],
   layout: ["coldfox.layout", "left"],
   density: ["coldfox.density", "comfortable"],
@@ -198,7 +199,10 @@ async function buildPages() {
     console.error(e);
   }
 
-  const welcome = () => sHeading("Welcome to Cold Fox", "Light on memory, quick to start. Leave tracks in snow, not on the web. A few quick choices and you are browsing. You can change all of this later in Settings.");
+  const welcome = () => [...sHeading("Welcome to Cold Fox", "Light on memory, quick to start. Leave tracks in snow, not on the web. A few quick choices and you are browsing. You can change all of this later in Settings."),
+    sGroup("Language"),
+    sChoices([{ value: "", label: "Follow Windows" }, ...ColdFoxL10n.LANGUAGES.map(([value, label]) => ({ value, label }))],
+      () => getSetting("language"), v => setSetting("language", v))];
 
   const look = () => [...sHeading("Pick a look", "Ice blue, in the dark or the light. Auto follows your system."),
     sChoices([
@@ -271,11 +275,11 @@ async function buildPages() {
         let fresh = engineList();
         list.replaceWith(fresh);
         list = fresh;
-        status.textContent = name.value.trim() + " added and set as default.";
+        status.textContent = tr("{name} added and set as default.", { name: name.value.trim() });
         name.value = "";
         url.value = "";
       } catch (e) {
-        status.textContent = "Could not add the engine: " + e.message;
+        status.textContent = tr("Could not add the engine: {error}", { error: e.message });
       }
     });
     return [...sHeading("Search engine", "Used when you type something that is not an address."),
@@ -290,9 +294,9 @@ async function buildPages() {
     });
     const cityRow = () => {
       let input = sInput("Your city, for example Warsaw", Home.place()?.name || "");
-      let status = el("p", { class: "status", text: Home.place() ? "Showing weather for " + Home.place().name + "." : "No city set yet." });
+      let status = el("p", { class: "status", text: Home.place() ? tr("Showing weather for {place}.", { place: Home.place().name }) : "No city set yet." });
       let save = sButton("Save city", async () => {
-        status.textContent = "Looking up " + input.value + "...";
+        status.textContent = tr("Looking up {place}...", { place: input.value });
         status.textContent = await Home.setCity(input.value);
       }, "primary");
       input.addEventListener("keydown", e => e.key === "Enter" && save.click());
@@ -332,21 +336,21 @@ async function buildPages() {
     sToggle("Clear cookies and site data on close", "Wiped the next time Cold Fox starts. Bookmarks and history stay", () => getSetting("clearOnExit"), v => setSetting("clearOnExit", v))];
 
   const adblockUpdate = () => {
-    let status = el("p", { class: "status", text: AdBlock.ruleCount + " filter rules active." });
+    let status = el("p", { class: "status", text: tr("{n} filter rules active.", { n: AdBlock.ruleCount }) });
     return el("div", {}, sButton("Update filter lists", async () => {
       status.textContent = "Downloading lists...";
       try {
         let n = await AdBlock.update();
-        status.textContent = "Done. " + n + " filter rules active.";
+        status.textContent = tr("Done.") + " " + tr("{n} filter rules active.", { n });
       } catch (e) {
-        status.textContent = "Update failed: " + e.message;
+        status.textContent = tr("Update failed: {error}", { error: tr(e.message) });
       }
     }), status);
   };
 
   const extConfirm = (name, lines) => {
-    let text = lines.length ? "This extension can:\n\n\u2022 " + lines.join("\n\u2022 ") : "This extension asks for no special permissions.";
-    return Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?", text));
+    let text = lines.length ? tr("This extension can:") + "\n\n\u2022 " + ColdFoxL10n.permissionLines(lines).join("\n\u2022 ") : tr("This extension asks for no special permissions.");
+    return Promise.resolve(Services.prompt.confirm(window, tr("Add {name}?", { name }), text));
   };
 
   const extensionsPage = () => {
@@ -357,14 +361,14 @@ async function buildPages() {
       try {
         items = await ExtManager.list();
       } catch (e) {
-        status.textContent = "Could not read extensions: " + e.message;
+        status.textContent = tr("Could not read extensions: {error}", { error: e.message });
       }
       if (!items.length) {
         list.replaceChildren(el("p", { class: "empty", text: "No extensions yet." }));
         return;
       }
       list.replaceChildren(...items.map(x => {
-        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? "Turned off: it used " + x.pausedMB + " MB, over your limit" : x.enabled ? x.mb + " MB in use" : "Off";
+        let note = x.unsigned ? "Turned off: not signed by Mozilla" : x.pausedMB ? tr("Turned off: it used {mb} MB, over your limit", { mb: x.pausedMB }) : x.enabled ? tr("{mb} MB in use", { mb: x.mb }) : "Off";
         let row = el("div", { class: "extrow" },
           el("div", { class: "extinfo" }, el("b", { text: x.name + " " + x.version }), el("span", { text: note })));
         row.append(
@@ -373,7 +377,7 @@ async function buildPages() {
             refreshList();
           }),
           sButton("Remove", async () => {
-            if (Services.prompt.confirm(window, "Remove " + x.name + "?", "The extension and its data will be deleted.")) {
+            if (Services.prompt.confirm(window, tr("Remove {name}?", { name: x.name }), tr("The extension and its data will be deleted."))) {
               await ExtManager.remove(x.id);
               refreshList();
             }
@@ -385,9 +389,9 @@ async function buildPages() {
       try {
         status.textContent = "Working...";
         let addon = await p;
-        status.textContent = addon.name + " added.";
+        status.textContent = tr("{name} added.", { name: addon.name });
       } catch (e) {
-        status.textContent = e.message;
+        status.textContent = ColdFoxL10n.from(e.message, "Install failed (code {code}).");
       }
       refreshList();
     };
@@ -395,8 +399,8 @@ async function buildPages() {
     let addBtn = sButton("Add from address", () => run(ExtManager.installFromUrl(url.value, extConfirm)), "primary");
     let fileBtn = sButton("Choose a file...", () => {
       let fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-      fp.init(window.browsingContext, "Choose an extension", Ci.nsIFilePicker.modeOpen);
-      fp.appendFilter("Extensions (*.xpi)", "*.xpi");
+      fp.init(window.browsingContext, tr("Choose an extension"), Ci.nsIFilePicker.modeOpen);
+      fp.appendFilter(tr("Extensions (*.xpi)"), "*.xpi");
       fp.open(r => {
         if (r === Ci.nsIFilePicker.returnOK) {
           run(ExtManager.installFromFile(fp.file.path, extConfirm));
@@ -430,13 +434,13 @@ async function buildPages() {
       let b = el("button", { class: "choice", type: "button" },
         el("div", {}, el("b", { text: src.label }), el("span", { text: "Bookmarks and history" })));
       b.addEventListener("click", async () => {
-        status.textContent = "Importing from " + src.label + "...";
+        status.textContent = tr("Importing from {browser}...", { browser: src.label });
         try {
           let r = await ColdFoxImport.run(src);
-          status.textContent = "Imported " + r.bookmarks + " new bookmarks, " + r.history + " history entries and " + r.cookies + " cookies from " + src.label + "." + (src.kind === "chromium" ? " Sign-ins from Chromium browsers are encrypted and cannot be copied: sign in once here." : "") + (r.errors.length ? " Some data could not be read." : "");
+          status.textContent = tr("Imported {bookmarks} new bookmarks, {history} history entries and {cookies} cookies from {browser}.", { bookmarks: r.bookmarks, history: r.history, cookies: r.cookies, browser: src.label }) + (src.kind === "chromium" ? " " + tr("Sign-ins from Chromium browsers are encrypted and cannot be copied: sign in once here.") : "") + (r.errors.length ? " " + tr("Some data could not be read.") : "");
           renderBookmarks();
         } catch (e) {
-          status.textContent = "Import failed: " + e.message;
+          status.textContent = tr("Import failed: {error}", { error: e.message });
         }
       });
       box.append(b);
@@ -460,7 +464,7 @@ async function buildPages() {
           ColdFoxDefault.openWindowsSettings();
           status.textContent = "Windows Settings is open. Set Cold Fox as your web browser there.";
         } catch (e) {
-          status.textContent = "Could not register Cold Fox: " + e.message;
+          status.textContent = tr("Could not register Cold Fox: {error}", { error: e.message });
         }
       }, "primary"),
       status,
@@ -511,7 +515,7 @@ async function showSettings(mode) {
         node.setAttribute("role", "status");
       }
     }
-    globalThis.ColdFoxA11y?.announce("Step " + (step + 1) + " of " + pages.length + ": " + heading + ". " + ($("setup-pages").querySelector("p")?.textContent || ""));
+    globalThis.ColdFoxA11y?.announce(tr("Step {step} of {total}", { step: step + 1, total: pages.length }) + ": " + tr(heading) + ". " + tr($("setup-pages").querySelector("p")?.textContent || ""));
     $("setup-pages").classList.remove("swap");
     void $("setup-pages").offsetWidth;
     $("setup-pages").classList.add("swap");

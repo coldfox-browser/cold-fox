@@ -204,17 +204,17 @@ const ColdFoxSecurity = {
         code,
         cert,
         info: tls.info,
-        title: cert ? "Certificate problem" : "Secure connection failed",
+        title: tr(cert ? "Certificate problem" : "Secure connection failed"),
         text: cert
-          ? (CERT_PROBLEMS[code] || "The site's certificate could not be verified.") +
-            " Someone could be pretending to be this site, so Cold Fox did not open it."
+          ? tr(CERT_PROBLEMS[code] || "The site's certificate could not be verified.") + " " +
+            tr("Someone could be pretending to be this site, so Cold Fox did not open it.")
           : "Cold Fox and the site could not set up an encrypted connection.",
       };
     }
     let doc = b.documentURI?.spec || "";
     if (doc.startsWith("about:neterror?") && b.currentURI?.spec === tab.url) {
       let code = new URLSearchParams(doc.slice(doc.indexOf("?") + 1)).get("e") || "";
-      return { url: tab.url, code, cert: false, title: "Page not loaded", text: NET_PROBLEMS[code] || "Cold Fox could not load this page." };
+      return { url: tab.url, code, cert: false, title: tr("Page not loaded"), text: NET_PROBLEMS[code] || "Cold Fox could not load this page." };
     }
     return null;
   },
@@ -309,7 +309,7 @@ const ColdFoxSecurity = {
     let rows = [["Site", uri.hostPort]];
     // A plain http page has no certificate of its own.
     if (cert && !uri.schemeIs("http")) {
-      const day = micros => new Date(micros / 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+      const day = micros => new Date(micros / 1000).toLocaleDateString(ColdFoxL10n.locale, { year: "numeric", month: "short", day: "numeric" });
       rows.push(
         ["Issued to", cert.commonName || cert.subjectName],
         ["Issued by", [cert.issuerOrganization, cert.issuerCommonName].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")],

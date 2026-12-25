@@ -26,5 +26,6 @@ if (!files.length) {
   process.exit(1);
 }
 const options = args.filter(a => a.startsWith("-"));
-const run = spawnSync(process.execPath, ["--test", ...options, ...files], { stdio: "inherit", windowsHide: true });
+const l10n = new URL("lib/with-l10n.mjs", import.meta.url).href;
+const run = spawnSync(process.execPath, ["--import", l10n, "--test", ...options, ...files], { stdio: "inherit", windowsHide: true });
 process.exit(run.status ?? 1);

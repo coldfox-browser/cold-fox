@@ -21,9 +21,9 @@ function fmtBytes(n) {
     return (n / 1024).toFixed(0) + " KB";
   }
   if (n < 1073741824) {
-    return (n / 1048576).toFixed(1) + " MB";
+    return ColdFoxL10n.decimal((n / 1048576).toFixed(1)) + " MB";
   }
-  return (n / 1073741824).toFixed(2) + " GB";
+  return ColdFoxL10n.decimal((n / 1073741824).toFixed(2)) + " GB";
 }
 
 // How much longer at this speed.
@@ -32,10 +32,10 @@ function fmtLeft(seconds) {
     return "";
   }
   if (seconds <= 59) {
-    return Math.max(1, Math.ceil(seconds)) + " s left";
+    return tr("{s} s left", { s: Math.max(1, Math.ceil(seconds)) });
   }
   let min = Math.ceil(seconds / 60);
-  return (min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min") + " left";
+  return min < 60 ? tr("{min} min left", { min }) : tr("{h} h {min} min left", { h: Math.floor(min / 60), min: min % 60 });
 }
 
 // Whether a download can go on from where it is. The engine keeps what it saved even of a
@@ -126,7 +126,7 @@ const ColdFoxDownloads = {
       onDownloadChanged: d => {
         if (d.succeeded && !d._cfDone) {
           d._cfDone = true;
-          showToast("Download finished: " + this.name(d));
+          showToast(tr("Download finished: {name}", { name: this.name(d) }));
           if (typeof sfx === "function") {
             sfx("bookmark");
           }
@@ -196,17 +196,18 @@ const ColdFoxDownloads = {
     let lost = n - kept;
     let text;
     if (!lost) {
-      text = (n === 1 ? "It will be paused. You can resume it" : "They will be paused. You can resume them") + " the next time you open Cold Fox.";
+      text = tr(n === 1 ? "It will be paused. You can resume it the next time you open Cold Fox." : "They will be paused. You can resume them the next time you open Cold Fox.");
     } else if (!kept) {
       text = n === 1 ? "It will be canceled and its unfinished file removed." : "They will be canceled and their unfinished files removed.";
     } else {
-      text = kept + " will be paused, to resume next time. " + lost + " will be canceled and " + (lost === 1 ? "its unfinished file" : "their unfinished files") + " removed.";
+      text = tr("{kept} will be paused, to resume next time.", { kept }) + " " +
+        tr(lost === 1 ? "{lost} will be canceled and its unfinished file removed." : "{lost} will be canceled and their unfinished files removed.", { lost });
     }
     const P = Ci.nsIPromptService;
     // the second button is the default, and what Esc answers: a slip stops nothing
     let flags = P.BUTTON_POS_0 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1 * P.BUTTON_TITLE_IS_STRING + P.BUTTON_POS_1_DEFAULT;
-    return Services.prompt.confirmEx(window, n === 1 ? "A download is still running" : n + " downloads are still running",
-      text, flags, "Close anyway", "Keep downloading", null, null, {}) === 0;
+    return Services.prompt.confirmEx(window, n === 1 ? tr("A download is still running") : tr("{n} downloads are still running", { n }),
+      tr(text), flags, tr("Close anyway"), tr("Keep downloading"), null, null, {}) === 0;
   },
 
   name(d) {
@@ -255,7 +256,7 @@ const ColdFoxDownloads = {
     btn.toggleAttribute("active", active.length > 0);
     let pct = active.length && active.every(d => d.hasProgress) ? Math.round(active.reduce((a, d) => a + d.progress, 0) / active.length) : -1;
     $("dl-pct").textContent = pct >= 0 ? pct + "%" : "";
-    btn.title = active.length ? "Downloading " + active.length + " file" + (active.length > 1 ? "s" : "") : "Downloads (Ctrl+J)";
+    btn.title = active.length ? (active.length === 1 ? tr("Downloading 1 file") : tr("Downloading {n} files", { n: active.length })) : "Downloads (Ctrl+J)";
     if (!this.panel.hidden) {
       this.render();
     }
@@ -263,14 +264,14 @@ const ColdFoxDownloads = {
 
   status(d) {
     if (d.succeeded) {
-      return "Done" + (d.totalBytes > 0 ? " \u00b7 " + fmtBytes(d.totalBytes) : "");
+      return tr("Done") + (d.totalBytes > 0 ? " \u00b7 " + fmtBytes(d.totalBytes) : "");
     }
-    let got = d.totalBytes > 0 ? fmtBytes(d.currentBytes) + " of " + fmtBytes(d.totalBytes) : fmtBytes(d.currentBytes);
+    let got = d.totalBytes > 0 ? tr("{current} of {total}", { current: fmtBytes(d.currentBytes), total: fmtBytes(d.totalBytes) }) : fmtBytes(d.currentBytes);
     if (d.error) {
-      return "Failed" + (resumable(d) ? " \u00b7 " + got + " saved" : "");
+      return tr("Failed") + (resumable(d) ? " \u00b7 " + tr("{size} saved", { size: got }) : "");
     }
     if (d.canceled) {
-      return resumable(d) ? "Paused \u00b7 " + got : "Canceled";
+      return resumable(d) ? tr("Paused") + " \u00b7 " + got : tr("Canceled");
     }
     if (!(d.speed > 0)) {
       return got;
@@ -313,7 +314,7 @@ const ColdFoxDownloads = {
       await d.launch();
     } catch (e) {
       console.error(e);
-      showToast("Could not open " + this.name(d));
+      showToast(tr("Could not open {name}", { name: this.name(d) }));
     }
   },
 
@@ -326,7 +327,7 @@ const ColdFoxDownloads = {
   async stillThere(d) {
     let there = await IOUtils.exists(d.target.path);
     if (!there) {
-      showToast(this.name(d) + " was moved or deleted");
+      showToast(tr("{name} was moved or deleted", { name: this.name(d) }));
     }
     return there;
   },
@@ -388,7 +389,7 @@ const ColdFoxDownloads = {
       el("div", { class: "dlact" }));
     let act = r.querySelector(".dlact");
     const btn = (label, fn, spoken = label) => {
-      let b = el("button", { type: "button", class: "dlbtn", "aria-label": spoken + " " + this.name(d), "data-key": this._keys.get(d) + label, text: label });
+      let b = el("button", { type: "button", class: "dlbtn", "aria-label": tr(spoken) + " " + this.name(d), "data-key": this._keys.get(d) + label, text: label });
       b.addEventListener("click", e => {
         e.stopPropagation();
         Promise.resolve(fn()).catch(console.error);

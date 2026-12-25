@@ -48,7 +48,7 @@ const ColdFoxPageTools = {
       try {
         let file = await this.targetFile(".pdf", title);
         await pv.browsingContext.print(this.pdfSettings(file, url));
-        showToast("Saved PDF: " + PathUtils.filename(file.path));
+        showToast(tr("Saved PDF: {name}", { name: PathUtils.filename(file.path) }));
       } catch (e) {
         console.error(e);
         showToast("Could not save the PDF");
@@ -100,7 +100,7 @@ const ColdFoxPageTools = {
         onError(status) { (window.__ptlog ||= []).push("startPersistence error " + status); resolve(null); },
       });
     });
-    showToast(path ? "Saved: " + PathUtils.filename(path) : "Could not save the page");
+    showToast(path ? tr("Saved: {name}", { name: PathUtils.filename(path) }) : "Could not save the page");
     return path;
   },
 };

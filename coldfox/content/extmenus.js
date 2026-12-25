@@ -79,7 +79,7 @@ var ColdFoxExt = {
       if (direct) {
         out.push(...tree.map(node => this.entry(p, node, ctx, true)));
       } else {
-        out.push({ label: p.name, title: p.name, ...this.mark(p, p.icon), sub: tree.map(node => this.entry(p, node, ctx, false)) });
+        out.push({ label: p.name, raw: true, title: p.name, ...this.mark(p, p.icon), sub: tree.map(node => this.entry(p, node, ctx, false)) });
       }
     }
     return out;

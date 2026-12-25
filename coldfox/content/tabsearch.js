@@ -17,7 +17,7 @@ function tabEntries() {
   return tabs.map(tab => ({
     tab,
     win: window,
-    title: tab.prefs ? "Settings" : tab.home ? "New tab" : tab.browser?.contentTitle || tab.title || tab.url,
+    title: tab.prefs ? tr("Settings") : tab.home ? tr("New tab") : tab.browser?.contentTitle || tab.title || tab.url,
     url: tab.prefs ? SETTINGS_URL : tab.home ? "" : shownUrl(ColdFoxReader.pageUrl(tabAddress(tab)) || ""),
     lastActive: tab.lastActive,
   }));
@@ -154,7 +154,7 @@ function renderTabSearch() {
 }
 
 function tabSearchRow(glyph, title, url, note, run) {
-  let name = [title, url, note].filter(Boolean).join(", ");
+  let name = [title, url, tr(note)].filter(Boolean).join(", ");
   let node = el("div", { class: "row", id: "ts-row-" + tsRows.length, role: "option", "aria-selected": "false", "aria-label": name },
     el("span", { class: "k", "aria-hidden": "true", text: glyph }),
     el("span", { class: "t", text: title }),

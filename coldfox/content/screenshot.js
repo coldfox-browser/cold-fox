@@ -39,7 +39,7 @@ function shotRegion(from, to, box, pixelWidth, pixelHeight) {
 
 function shotFileName(date) {
   let two = n => String(n).padStart(2, "0");
-  return "Screenshot " + date.getFullYear() + "-" + two(date.getMonth() + 1) + "-" + two(date.getDate()) +
+  return tr("Screenshot") + " " + date.getFullYear() + "-" + two(date.getMonth() + 1) + "-" + two(date.getDate()) +
     " " + two(date.getHours()) + two(date.getMinutes()) + two(date.getSeconds());
 }
 
@@ -271,7 +271,7 @@ var ColdFoxScreenshot = {
     this.picture = canvas;
     this.show(canvas, "done");
     let size = canvas.width + " \u00d7 " + canvas.height;
-    this.bar(cut ? size + ". The page is too long: only its top is here." : size, [
+    this.bar(cut ? size + ". " + tr("The page is too long: only its top is here.") : size, [
       ["Save as PNG", () => this.save(), true],
       ["Copy", () => this.copy()],
       ["Back", () => this.choose()],
@@ -309,7 +309,7 @@ var ColdFoxScreenshot = {
       return null;
     }
     this.close();
-    showToast("Saved: " + PathUtils.filename(file.path));
+    showToast(tr("Saved: {name}", { name: PathUtils.filename(file.path) }));
     return file.path;
   },
 

@@ -59,7 +59,7 @@ var ColdFoxFullscreen = {
       // no host: a data: or file: page
     }
     this.hint?.remove();
-    let hint = el("div", { id: "fs-hint", popover: "manual", text: (host || "This page") + " is full screen. Press Esc to leave." });
+    let hint = el("div", { id: "fs-hint", popover: "manual", text: tr("{site} is full screen. Press Esc to leave.", { site: host || tr("This page") }) });
     this.hint = hint;
     document.documentElement.append(hint);
     hint.showPopover();
