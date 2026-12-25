@@ -74,4 +74,4 @@ async function popupMenu() {
   showMenu(items, r.left - 120, r.bottom + 6);
 }
 
-window.addEventListener("DOMContentLoaded", () => document.getElementById("popup-btn").addEventListener("click", popupMenu));
+window.addEventListener("DOMContentLoaded", () => document.getElementById("popup-btn").addEventListener("click", popupMenu), { once: true });

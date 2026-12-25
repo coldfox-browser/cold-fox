@@ -1091,8 +1091,14 @@ function installBrowserDOMWindow() {
   let where = NB.OPEN_NEWTAB;
   window.browserDOMWindow = {
     QueryInterface: ChromeUtils.generateQI(["nsIBrowserDOMWindow"]),
-    createContentWindow() {
-      throw Components.Exception("Popups open as tabs", Cr.NS_ERROR_NOT_IMPLEMENTED);
+    // Pages in this process (extensions' own: popups, sidebars, their tabs) come here for
+    // window.open and target=_blank. The engine loads the page itself once it has the tab.
+    createContentWindow(uri, openWindowInfo, w) {
+      if (w === NB.OPEN_PRINT_BROWSER) {
+        return ColdFoxPrint.printForPage(openWindowInfo).browsingContext;
+      }
+      where = w;
+      return open(uri, { openWindowInfo }, false).browsingContext;
     },
     createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
       if (w === NB.OPEN_PRINT_BROWSER) {
@@ -1101,9 +1107,10 @@ function installBrowserDOMWindow() {
       where = w;
       return open(uri, params, false, nextRemoteTabId);
     },
-    openURI(uri, info, w) {
+    // unlike the InFrame pair, the principal comes as an argument of its own
+    openURI(uri, openWindowInfo, w, flags, triggeringPrincipal) {
       where = w;
-      return open(uri, info, true).contentWindow ?? null;
+      return open(uri, { openWindowInfo, triggeringPrincipal }, true).browsingContext;
     },
     openURIInFrame(uri, params, w) {
       where = w;
@@ -1360,7 +1367,7 @@ async function extensionsMenu() {
   showMenu(items, r.left - 140, r.bottom + 6);
 }
 
-window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener("click", extensionsMenu));
+window.addEventListener("DOMContentLoaded", () => $("ext-btn").addEventListener("click", extensionsMenu), { once: true });
 
 
 // ---------- extension toolbar buttons and their popups ----------
@@ -1523,8 +1530,13 @@ async function openExtPopupInner(extension, url, anchor) {
     stylesheets: [],
   });
   window.__popupErr = "loading " + url + " remote=" + extension.remote + " ready=" + browser.isConnectedAndReady;
+  // window.close() in the popup closes the popup, never anything of the window's
+  browser.addEventListener("DOMWindowClose", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeExtPopup();
+  });
   browser.fixupAndLoadURIString(url, { triggeringPrincipal: extension.principal });
-  browser.addEventListener("DOMWindowClose", closeExtPopup);
   globalThis.ColdFoxA11y?.opened(panel, browser);
 }
 
@@ -1537,7 +1549,7 @@ window.addEventListener("DOMContentLoaded", () => {
   ExtBridge.onActions(redraw);
   window.addEventListener("unload", () => ExtBridge.offActions(redraw), { once: true });
   renderExtActions();
-});
+}, { once: true });
 window.addEventListener("mousedown", e => {
   if (extPopup && !e.target.closest?.("#extpopup, .extact")) {
     closeExtPopup();
