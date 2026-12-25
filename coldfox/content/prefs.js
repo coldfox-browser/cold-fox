@@ -300,7 +300,7 @@ const Prefs = {
     const home = pref => this.toggle(pref.get, pref.set);
     const cats = {};
     const { ColdFoxUpdates } = ChromeUtils.importESModule("resource:///modules/Updates.sys.mjs");
-    const versions = () => el("span", { class: "pstatus", text: "Version " + ColdFoxUpdates.version + " \u2022 Gecko " + Services.appinfo.version });
+    const versions = () => el("span", { class: "pstatus", text: tr("Version {version} \u2022 Gecko {gecko}", { version: ColdFoxUpdates.version, gecko: Services.appinfo.version }) });
 
     // General
     let homepage = this.input("https://example.com", G("homepage"), 280);
@@ -563,10 +563,10 @@ const Prefs = {
         });
         let buttons = [toggle, remove];
         if (x.update) {
-          note = "Version " + x.update + " asks for more permissions";
+          note = tr("Version {version} asks for more permissions", { version: x.update });
           buttons.unshift(this.button("Review update", async () => {
-            await ExtManager.reviewUpdate(x.id, (name, lines) => Services.prompt.confirm(window, "Update " + name + "?",
-              "The new version can also:\n\n\u2022 " + lines.join("\n\u2022 ")));
+            await ExtManager.reviewUpdate(x.id, (name, lines) => Services.prompt.confirm(window, tr("Update {name}?", { name }),
+              tr("The new version can also:") + "\n\n\u2022 " + lines.join("\n\u2022 ")));
             refreshExt();
           }, "primary"));
         }
@@ -673,9 +673,9 @@ const Prefs = {
     const paintUpdate = () => {
       let newer = ColdFoxUpdates.newer;
       updateStatus.textContent = !ColdFoxUpdates.enabled ? "Checking is turned off."
-        : newer ? "Cold Fox " + newer + " is out."
+        : newer ? tr("Cold Fox {version} is out.", { version: newer })
         : ColdFoxUpdates.latest ? "No newer version has been released." : "Not checked yet.";
-      updateButton.textContent = "Get version " + newer;
+      updateButton.textContent = tr("Get version {version}", { version: newer });
       updateButton.hidden = !newer;
     };
     paintUpdate();

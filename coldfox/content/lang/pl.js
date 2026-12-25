@@ -831,6 +831,27 @@ this.words = {
   "View licenses": "Zobacz licencje",
   "Leave tracks in snow, not on the web. A fast, low-memory browser on the Gecko engine, with its own interface.": "Ślady zostawiaj na śniegu, nie w sieci. Szybka, oszczędna przeglądarka na silniku Gecko z własnym interfejsem.",
 
+  // ---------- updates ----------
+  "{name} has an update that asks for more permissions. See Settings > Extensions.":
+    "Aktualizacja rozszerzenia {name} chce nowych uprawnień. Zobacz Ustawienia > Rozszerzenia.",
+  "Version {version} asks for more permissions": "Wersja {version} chce nowych uprawnień",
+  "Review update": "Przejrzyj aktualizację",
+  "Update {name}?": "Zaktualizować {name}?",
+  "The new version can also:": "Nowa wersja będzie też mogła:",
+  "Version {version} • Gecko {gecko}": "Wersja {version} • Gecko {gecko}",
+  "Updates": "Aktualizacje",
+  "Check for new versions": "Sprawdzaj nowe wersje",
+  "Asks github.com once a day which release is the latest. Nothing is downloaded or installed.":
+    "Raz dziennie pyta github.com o najnowsze wydanie. Niczego nie pobiera ani nie instaluje.",
+  "New version": "Nowa wersja",
+  "To update, download the installer from the release page and run it over this copy. Your data stays.":
+    "Aby zaktualizować, pobierz instalator ze strony wydania i zainstaluj go na obecnej wersji. Dane zostają.",
+  "Checking is turned off.": "Sprawdzanie jest wyłączone.",
+  "Cold Fox {version} is out.": "Jest już Cold Fox {version}.",
+  "No newer version has been released.": "Nie ma nowszej wersji.",
+  "Not checked yet.": "Jeszcze nie sprawdzono.",
+  "Get version {version}": "Pobierz wersję {version}",
+
   // ---------- first-run setup (and its pages) ----------
   "Cold Fox setup": "Konfiguracja Cold Fox",
   "Step {step} of {total}": "Krok {step} z {total}",

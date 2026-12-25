@@ -1404,7 +1404,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   window.coldfoxExtensionPaused = (name, mb) => {
     Services.prompt.alert(window, tr("Extension turned off"), tr("{name} used {mb} MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.", { name, mb }));
   };
-  window.coldfoxExtensionUpdate = name => showToast(name + " has an update that asks for more permissions. See Settings > Extensions.");
+  window.coldfoxExtensionUpdate = name => showToast(tr("{name} has an update that asks for more permissions. See Settings > Extensions.", { name }));
   ExtManager.start();
   window.coldfoxInstallUI = {
     confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, tr("Add {name}?", { name: tr(name) }),

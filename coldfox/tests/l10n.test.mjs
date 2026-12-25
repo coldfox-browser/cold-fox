@@ -25,8 +25,8 @@ const holes = text => [...new Set(text.match(/\{\w+\}/g))].sort();
 
 for (let code of LANGUAGES) {
   let words = catalogue(code);
-  // the text as it stands, or without the space around it (how the window is matched)
-  let has = text => Object.hasOwn(words, text) || Object.hasOwn(words, text.trim());
+  // exactly as written: "Update " in front of a name is not the button's "Update"
+  let has = text => Object.hasOwn(words, text);
 
   test(code + ": every text in the window's markup has an entry", () => {
     assert.deepEqual(markupStrings().filter(text => !has(text)), []);
