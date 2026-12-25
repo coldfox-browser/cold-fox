@@ -39,6 +39,17 @@ test("a web page's window keeps its content process", async () => {
   assert.equal(win.tabs.at(-1).browser.getAttribute("remote"), "true");
 });
 
+// The address is the page's choice, so it must never be loaded with the browser's rights.
+test("openURI loads with the principal of the page that asked", async () => {
+  let win = await new App().open({ urls: ["https://one.example/"] });
+  let asked = { name: "the page" };
+  let loaded;
+  let context = win.run("window").browserDOMWindow;
+  win.run("window").document.createXULElement = (create => () => Object.assign(create(), { loadURI: (uri, how) => (loaded = how) }))(win.document.createXULElement);
+  context.openURI({ spec: HELP }, { isRemote: true }, NEWTAB, 0, asked);
+  assert.equal(loaded.triggeringPrincipal, asked);
+});
+
 // What happens when a page calls window.close(). target says what the event names.
 function closing(target) {
   let remote = { contentWindow: null };

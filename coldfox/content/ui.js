@@ -1106,9 +1106,10 @@ function installBrowserDOMWindow() {
       where = w;
       return open(uri, params, false, nextRemoteTabId);
     },
-    openURI(uri, info, w) {
+    // unlike the InFrame pair, the principal comes as an argument of its own
+    openURI(uri, openWindowInfo, w, flags, triggeringPrincipal) {
       where = w;
-      return open(uri, info, true).browsingContext;
+      return open(uri, { openWindowInfo, triggeringPrincipal }, true).browsingContext;
     },
     openURIInFrame(uri, params, w) {
       where = w;
