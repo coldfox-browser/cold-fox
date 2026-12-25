@@ -266,6 +266,8 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       return this.evalCode(data);
     } else if (name === "dom") {
       return this.domOutline(data);
+    } else if (name === "styles") {
+      return ChromeUtils.importESModule("resource:///modules/DevStyles.sys.mjs").DevStyles.receive(this, data);
     }
     return undefined;
   }
@@ -333,9 +335,11 @@ export class ColdFoxContextChild extends JSWindowActorChild {
   }
 
   // A plain indented outline of the page's elements. With markTarget it also says which
-  // line is the right-clicked element, and never cuts the way down to it.
+  // line is the right-clicked element, and never cuts the way down to it. The element of
+  // each line is remembered for the styles pane (DevStyles.sys.mjs).
   domOutline(markTarget) {
     let out = [];
+    this.outline = [];
     let mark = -1;
     let target = markTarget ? this.target : null;
     // The outline does not look into shadow trees: mark the element that holds one.
@@ -355,8 +359,11 @@ export class ColdFoxContextChild extends JSWindowActorChild {
       }
       let id = node.id ? "#" + node.id : "";
       let cls = typeof node.className === "string" && node.className.trim() ? "." + node.className.trim().split(/\s+/).join(".") : "";
-      let own = [...node.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(" ").slice(0, 60);
-      out.push("  ".repeat(depth) + "<" + node.localName + id + cls + ">" + (own ? " " + own : ""));
+      let own = [...node.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(" ").replace(/\s+/g, " ").slice(0, 60);
+      let line = "<" + node.localName + id + cls + ">" + (own ? " " + own : "");
+      this.outline[out.length] = Cu.getWeakReference(node);
+      // one line each: the lines are counted to find the element again
+      out.push("  ".repeat(depth) + line.replace(/[\r\n]+/g, " "));
       for (let c of node.children) {
         walk(c, depth + 1);
       }
