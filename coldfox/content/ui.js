@@ -1090,8 +1090,14 @@ function installBrowserDOMWindow() {
   let where = NB.OPEN_NEWTAB;
   window.browserDOMWindow = {
     QueryInterface: ChromeUtils.generateQI(["nsIBrowserDOMWindow"]),
-    createContentWindow() {
-      throw Components.Exception("Popups open as tabs", Cr.NS_ERROR_NOT_IMPLEMENTED);
+    // Pages in this process (extensions' own: popups, sidebars, their tabs) come here for
+    // window.open and target=_blank. The engine loads the page itself once it has the tab.
+    createContentWindow(uri, openWindowInfo, w) {
+      if (w === NB.OPEN_PRINT_BROWSER) {
+        return ColdFoxPrint.printForPage(openWindowInfo).browsingContext;
+      }
+      where = w;
+      return open(uri, { openWindowInfo }, false).browsingContext;
     },
     createContentWindowInFrame(uri, params, w, flags, nextRemoteTabId) {
       if (w === NB.OPEN_PRINT_BROWSER) {
@@ -1102,7 +1108,7 @@ function installBrowserDOMWindow() {
     },
     openURI(uri, info, w) {
       where = w;
-      return open(uri, info, true).contentWindow ?? null;
+      return open(uri, info, true).browsingContext;
     },
     openURIInFrame(uri, params, w) {
       where = w;

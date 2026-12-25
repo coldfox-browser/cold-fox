@@ -132,9 +132,13 @@ function createBrowser(opts = {}) {
     b.setAttribute("nextRemoteTabId", opts.nextRemoteTabId);
   }
   b.setAttribute("type", "content");
-  b.setAttribute("remote", "true");
   b.setAttribute("maychangeremoteness", "true");
-  b.setAttribute("remoteType", E10SUtils.DEFAULT_REMOTE_TYPE);
+  // a window opened by a page of this process (an extension's own) starts out here too,
+  // or the engine could not hand it its opener
+  if (opts.openWindowInfo?.isRemote !== false) {
+    b.setAttribute("remote", "true");
+    b.setAttribute("remoteType", E10SUtils.DEFAULT_REMOTE_TYPE);
+  }
   b.setAttribute("messagemanagergroup", "browsers");
   b.setAttribute("nodefaultsrc", "true");
   b.setAttribute("autocompletepopup", "formpopup"); // see formpopup.js
