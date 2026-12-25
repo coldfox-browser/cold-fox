@@ -23,13 +23,13 @@
 
 ## Updates
 
-Today nothing updates by itself: the engine's updater is left out of the build, and a new version means
-downloading the installer and running it over the old one. Planned, in this order:
+Extensions and the certificate revocation data keep themselves current. The browser itself does not:
+the engine's updater is left out of the build, and a new version means downloading the installer and
+running it over the old one. Planned, in this order:
 
-1. Extension updates: set the addons.mozilla.org update addresses (`extensions.update.url` and
-   `extensions.update.background.url`), so installed extensions update again.
-2. Certificate revocation data: start the engine's `RemoteSecuritySettings` (Firefox does it in its own
-   front end), so the revocation lists are downloaded and kept current.
+1. Done: extension updates from addons.mozilla.org, once a day.
+2. Done: certificate revocation data (the engine's `RemoteSecuritySettings`) and the blocked
+   extensions list.
 3. Own version number for every release, separate from the engine's.
 4. "New version" notice: once a day ask the GitHub releases API for the latest version and show a button
    in Settings > About. Can be switched off, and gets its row in the README's list of connections.

@@ -41,12 +41,12 @@ Przy budowie Cold Fox korzystamy z pomocy AI. Spora część kodu powstaje z asy
 **Prywatność i dodatki**
 - Wbudowana blokada reklam i śledzenia (EasyList i EasyPrivacy), blokada wyskakujących okien, domyślnie DuckDuckGo, bez telemetrii.
 - Izolacja stron (osobny proces na każdą witrynę) i piaskownica treści na poziomie Firefoksa dla Windows.
-- Rozszerzenia Firefoksa z addons.mozilla.org, tylko podpisane, z przyciskami na pasku, okienkami, panelami bocznymi i limitem pamięci na rozszerzenie.
+- Rozszerzenia Firefoksa z addons.mozilla.org, tylko podpisane, z przyciskami na pasku, okienkami, panelami bocznymi i limitem pamięci na rozszerzenie. Aktualizują się raz dziennie; aktualizacja, która chce nowych uprawnień, czeka, aż ją przyjmiesz w Ustawieniach.
 - Łącze z agentem AI: podłącz agenta, np. Claude (MCP), żeby czytał otwarte strony. Tylko odczyt, lokalnie, domyślnie wyłączone. Nie widzi okien prywatnych, a stron z polem hasła nie czyta, dopóki na to nie pozwolisz.
 - Własny instalator (Rust, `installer/`) w 8 językach.
 
 **Czego jeszcze nie ma**
-- Automatycznych aktualizacji, ani przeglądarki, ani rozszerzeń.
+- Automatycznych aktualizacji samej przeglądarki.
 - Ostrzeżeń przed phishingiem i złośliwym oprogramowaniem w wersji zbudowanej bez klucza Google Safe Browsing (zobacz [`docs/setup-windows.md`](docs/setup-windows.md)).
 - Pełnych narzędzi deweloperskich: F12 otwiera małą konsolę i podgląd elementów.
 - Sama przeglądarka mówi tylko po angielsku. Na razie tylko Windows.

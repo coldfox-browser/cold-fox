@@ -1400,10 +1400,15 @@ window.addEventListener("DOMContentLoaded", async () => {
   // Loads the engine's block lists (tracking protection, and phishing and malware when the
   // build has a Google key). Firefox does this in its own front end.
   ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///toolkit/components/url-classifier/SafeBrowsing.sys.mjs").SafeBrowsing.init());
+  // The same goes for the certificate revocation lists and intermediate certificates, and for
+  // Mozilla's list of blocked extensions: without these two calls none of them is kept current.
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("moz-src:///security/manager/ssl/RemoteSecuritySettings.sys.mjs").RemoteSecuritySettings.init());
+  ChromeUtils.idleDispatch(() => ChromeUtils.importESModule("resource://gre/modules/Blocklist.sys.mjs").Blocklist.loadBlocklistAsync());
   await AdBlock.init();
   window.coldfoxExtensionPaused = (name, mb) => {
     Services.prompt.alert(window, "Extension turned off", name + " used " + mb + " MB and was turned off to keep Cold Fox light. You can turn it back on in Settings > Extensions.");
   };
+  window.coldfoxExtensionUpdate = name => showToast(name + " has an update that asks for more permissions. See Settings > Extensions.");
   ExtManager.start();
   window.coldfoxInstallUI = {
     confirm: (name, lines) => Promise.resolve(Services.prompt.confirm(window, "Add " + name + "?",

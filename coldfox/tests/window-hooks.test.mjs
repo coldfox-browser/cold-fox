@@ -67,6 +67,7 @@ test("news about an install goes to a window that is still open", () => {
   log.length = 0;
   recent = second; // the first window was closed
   installListeners.forEach(l => l.onInstallEnded({}, { type: "extension", name: "x" }));
+  installListeners.forEach(l => l.onInstallEnded({ existingAddon: {} }, { type: "extension", name: "x" })); // an update says nothing
   notify("addon-install-failed", {});
   assert.equal(installListeners.length, 1);
   assert.deepEqual(log, ["second says added", "second says failed"]);
