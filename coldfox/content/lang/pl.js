@@ -732,8 +732,6 @@ this.words = {
   "50 MB (strict)": "50 MB (ściśle)",
   "150 MB (balanced)": "150 MB (wyważony)",
   "300 MB (relaxed)": "300 MB (luźny)",
-  "Some extensions need browser features Cold Fox does not provide yet, such as sidebars, and will only partly work.":
-    "Część rozszerzeń wymaga funkcji, których Cold Fox jeszcze nie ma (np. paneli bocznych), i będzie działać tylko częściowo.",
   "No extensions yet.": "Nie ma jeszcze rozszerzeń.",
   "Working...": "Trwa…",
   "Turn on": "Włącz",
@@ -789,7 +787,7 @@ this.words = {
   "Some data could not be read.": "Części danych nie udało się odczytać.",
   "Import failed: {error}": "Import nieudany: {error}",
   "No other browsers found": "Nie znaleziono innych przeglądarek",
-  "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.": "Cold Fox szuka Chrome, Edge, Brave, Opery, Firefoksa, Zen i około 30 innych.",
+  "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and more than 20 others.": "Cold Fox szuka Chrome, Edge, Brave, Opery, Firefoksa, Zen i ponad 20 innych.",
 
   "Let an AI agent see my pages": "Pozwól agentowi AI widzieć strony",
   "Connect an agent such as Claude so it can read the pages you have open. It can only look: it cannot click, type or change anything. Off by default.":
@@ -897,7 +895,7 @@ this.words = {
   "Your bookmarks and most recent sites": "Zakładki i ostatnio odwiedzane witryny",
   "This month at a glance": "Bieżący miesiąc na jeden rzut oka",
   "Ads blocked, memory in use, sleeping tabs": "Zablokowane reklamy, zajęta pamięć, uśpione karty",
-  "Asks for your city once, then sends its coordinates to open-meteo.com": "Raz pyta o miasto, potem wysyła jego współrzędne do open-meteo.com",
+  "open-meteo.com gets the city name you type, then the coordinates of that city": "open-meteo.com dostaje wpisaną nazwę miasta, a potem jego współrzędne",
   "A small notepad stored on this computer": "Mały notatnik zapisany na tym komputerze",
   "Cold Fox sends nothing about you to us. These settings control what websites can do.": "Cold Fox nic o Tobie do nas nie wysyła. Te ustawienia określają, co mogą witryny.",
   "Block trackers that follow you across sites": "Blokuje elementy, które śledzą Cię między witrynami",
@@ -914,8 +912,8 @@ this.words = {
   "300 MB": "300 MB",
   "Relaxed": "Luźny",
   "Never switch extensions off": "Nigdy nie wyłączaj rozszerzeń",
-  "Some extensions need browser features Cold Fox does not provide yet (such as sidebars) and will only partly work.":
-    "Część rozszerzeń wymaga funkcji, których Cold Fox jeszcze nie ma (np. paneli bocznych), i będzie działać tylko częściowo.",
+  "Some extensions need browser features Cold Fox does not provide yet (such as bookmarks, history or their own new tab page) and will only partly work.":
+    "Część rozszerzeń wymaga funkcji, których Cold Fox jeszcze nie ma (np. zakładek, historii lub własnej strony nowej karty), i będzie działać tylko częściowo.",
   "Bring your things": "Przenieś swoje dane",
   "Import bookmarks and history from another browser on this PC. From Firefox-based browsers your cookies are copied too, so you stay signed in. Saved passwords are not copied.":
     "Zaimportuj zakładki i historię z innej przeglądarki na tym komputerze. Z przeglądarek na bazie Firefoksa kopiowane są też ciasteczka, więc logowania zostają. Zapisane hasła nie są kopiowane.",

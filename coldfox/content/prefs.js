@@ -617,7 +617,7 @@ const Prefs = {
           Services.prefs.setIntPref("coldfox.ext.limitMB", v);
           ExtManager.enforce().catch(console.error); // not only at the next minute's check
         })),
-        this.row("", "Some extensions need browser features Cold Fox does not provide yet, such as sidebars, and will only partly work.", "")),
+        this.row("", "Some extensions need browser features Cold Fox does not provide yet (such as bookmarks, history or their own new tab page) and will only partly work.", "")),
     ];
 
     // Import & data
@@ -634,7 +634,7 @@ const Prefs = {
             } catch (e) {
               importStatus.textContent = tr("Import failed: {error}", { error: e.message });
             }
-          }), { ariaLabel: tr("Import from {browser}", { browser: src.label }) }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and about 30 more.", "")]),
+          }), { ariaLabel: tr("Import from {browser}", { browser: src.label }) }))) : [this.row("No other browsers found", "Cold Fox looks for Chrome, Edge, Brave, Opera, Firefox, Zen and more than 20 others.", "")]),
         this.row("", "", importStatus)),
     ];
     // About

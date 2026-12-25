@@ -39,7 +39,7 @@ We use AI to help build Cold Fox. Much of the code is written with the help of a
 - Bookmarks in folders, reordered by dragging. The address bar suggests open tabs ("Switch to tab"), bookmarks and history, the pages you use most and last first.
 - History (Ctrl+H, or from the bookmarks panel): the last 50,000 pages by day, with search. Open in a new tab, or delete one page, a whole site or a stretch of time, by mouse or keyboard.
 - Saved passwords, and lists under form fields with saved logins and what you typed before. Settings lets you search, show, copy, change and remove them (after your Windows sign-in), and import or export them as CSV.
-- Import of bookmarks and history from about 40 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not copied from other browsers; export them there as CSV and import that file.
+- Import of bookmarks and history from about 30 browsers. From Firefox-based ones the sign-in cookies are copied too. Saved passwords are not copied from other browsers; export them there as CSV and import that file.
 - Own start page with widgets, real Settings page with search, first-run setup wizard.
 
 **Privacy and add-ons**
